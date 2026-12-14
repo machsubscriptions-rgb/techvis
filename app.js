@@ -10241,6 +10241,33 @@ async function put(key, info, arrays, onProgress) {
     return meta;
   } catch (err) { d.close(); await remove(key); throw err; }
 }
+// More arrays for a copy already kept, replacing any of the same name: the solid map of a scan saved before there was one.
+async function addArrays(key, arrays) {
+  const d = await db();
+  try {
+    const meta = await tx(d, 'meta', 'readonly', (t) => req(t.objectStore('meta').get(key)));
+    if (!meta || !meta.done) { d.close(); return null; }
+    for (const [name, a] of Object.entries(arrays)) {
+      if (!a || !ArrayBuffer.isView(a) || !a.length) continue;
+      const old = meta.arrays.find((x) => x.name === name);
+      if (old) {
+        await tx(d, 'chunk', 'readwrite', (t) => t.objectStore('chunk').delete(IDBKeyRange.bound(`${key}#${name}#`, `${key}#${name}#￿`)));
+        meta.arrays = meta.arrays.filter((x) => x !== old); meta.bytes -= old.bytes;
+      }
+      const u8 = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+      let c = 0;
+      for (let i = 0; i < u8.length; i += CHUNK, c++) {
+        const piece = u8.slice(i, Math.min(u8.length, i + CHUNK));
+        await tx(d, 'chunk', 'readwrite', (t) => t.objectStore('chunk').put(piece.buffer, `${key}#${name}#${String(c).padStart(5, '0')}`));
+      }
+      meta.arrays.push({ name, type: a.constructor.name, length: a.length, bytes: a.byteLength, chunks: c });
+      meta.bytes += a.byteLength;
+    }
+    await tx(d, 'meta', 'readwrite', (t) => t.objectStore('meta').put(meta, key));
+    d.close();
+    return meta;
+  } catch (err) { d.close(); throw err; }
+}
 async function get(key, onProgress) {
   let d;
   try {
@@ -10267,7 +10294,7 @@ async function get(key, onProgress) {
   } catch { try { d && d.close(); } catch { /* closed */ } return null; }
 }
 
-return { BUILD, keyFor, has, list, remove, put, get };
+return { BUILD, keyFor, has, list, remove, put, addArrays, get };
 })();
 // ---- src/viewer.js ----
 const __tvm_viewer = (() => {
@@ -10332,13 +10359,17 @@ function turnScan(sc) {
 function applyScan(sc) {
   const rt = RT.get(sc.id);
   if (!rt) return;
+  placeRoot(rt, sc);
+  rt.root.visible = sc.visible;
+  rt.up = sc.up; // the way up it stands now, so an Undo that turns it back can frame it again
+  if (rt.solid && !solidFits(rt, rt.solid)) resolid(rt); // scaled since its map was made
+  invalidate();
+}
+function placeRoot(rt, sc) {
   rt.root.position.fromArray(sc.pos);
   rt.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(sc.rotY)).multiply(UPQ[sc.up] || UPQ.yup);
   rt.root.scale.setScalar(sc.scale);
-  rt.root.visible = sc.visible;
   rt.root.updateMatrixWorld(true);
-  rt.up = sc.up; // the way up it stands now, so an Undo that turns it back can frame it again
-  invalidate();
 }
 function applyAllScans() { for (const sc of A.S.scans) applyScan(sc); }
 
@@ -10421,7 +10452,7 @@ async function loadScan(file, opts, handle) {
   const simple = !!(info && info.simple && info.isSplat), shMode = opts.sh === true ? 'full' : opts.sh || 'off';
   // opened before with these settings? then its ready-to-draw copy is on this computer
   const ckey = simple && !opts.noCache ? SC.keyFor(file, opts.stride || 1, shMode) : null;
-  let saved = null;
+  let saved = null, savedSolid = null;
   if (ckey && await SC.has(ckey)) {
     Object.assign(loadState, { title: `Opening ${file.name}`, sub: 'From the copy saved on this computer the last time it was loaded.', p: 0, busy: false }); viewerHooks.loading();
     saved = await SC.get(ckey, (p) => { loadState.p = p; viewerHooks.loading(); });
@@ -10449,7 +10480,8 @@ async function loadScan(file, opts, handle) {
   try {
     if (saved) {
       const probe = new SplatMesh({ extSplats: true }), Ext = probe.extSplats.constructor; try { probe.dispose(); } catch { /* empty */ }
-      const { ext0, ext1, samples: sm, ...extra } = saved.arrays;
+      const { ext0, ext1, samples: sm, solidKeys, solidBits, solidMeta, ...extra } = saved.arrays;
+      savedSolid = unpackSolid(solidKeys, solidBits, solidMeta);
       const lodSplats = new Ext({ extArrays: [ext0, ext1], numSplats: saved.info.lodCount, extra });
       mesh = new SplatMesh({ extSplats: new Ext({ lod: true, lodSplats }), worldModifier: fx.modifier });
       root.add(mesh);
@@ -10486,7 +10518,17 @@ async function loadScan(file, opts, handle) {
   }
   // A new scan stands the way its header says, or else the way its shape says: the floor at the bottom.
   if (fresh && !opts.up && !knownUp(info)) { rt.upRank = rankUp(rt.samples, sc.up); sc.up = rt.upRank[0]; }
-  rt.file = file; rt.load = { ...sc.load }; rt.count = sc.count; // kept to load it again at another detail, and to say what was loaded
+  rt.file = file; rt.load = { ...sc.load }; rt.count = sc.count; rt.ckey = ckey; // kept to load it again at another detail, and to say what was loaded
+  // The solid map (see buildSolid), under the same bar and before the scan joins the project, so an Undo meanwhile has
+  // nothing to lose, and the scan shows only once it is ready. It is made at the size the scan will stand at.
+  placeRoot(rt, sc); root.visible = false;
+  if (savedSolid && solidFits(rt, savedSolid)) rt.solid = savedSolid; // kept with the scan's copy
+  else {
+    Object.assign(loadState, { title: 'Finding what is solid', sub: 'So the Playbook knows where a camera can see. A few seconds for a big scan.', p: 0, busy: false }); viewerHooks.loading();
+    try { rt.solid = await buildSolid(rt, (p) => { loadState.p = p; viewerHooks.loading(); }); } catch { rt.solid = null; }
+    // a copy kept before there was a map, or at another size, gets this one, so the next opening skips this
+    if (saved && rt.solid) SC.addArrays(ckey, packSolid(rt.solid)).catch(() => { /* it is built again next time */ });
+  }
   RT.set(sc.id, rt);
   if (fresh) A.S.scans.push(sc); // the project as it is now: an undo or a new project may have swapped it during the load
   applyScan(sc);
@@ -10505,7 +10547,7 @@ async function loadScan(file, opts, handle) {
     // the arrays are allocated with room to spare: keep only the part in use
     const cap = L.extArrays[0].length / 4, n = L.numSplats;
     const trim = (a) => (cap > n && a.length % cap === 0 ? a.subarray(0, (a.length / cap) * n) : a);
-    const arrays = { ext0: trim(L.extArrays[0]), ext1: trim(L.extArrays[1]), samples: rt.samples instanceof Float32Array ? rt.samples : new Float32Array(rt.samples) };
+    const arrays = { ext0: trim(L.extArrays[0]), ext1: trim(L.extArrays[1]), samples: rt.samples instanceof Float32Array ? rt.samples : new Float32Array(rt.samples), ...(rt.solid ? packSolid(rt.solid) : {}) };
     for (const [k, a] of Object.entries(L.extra || {})) if (a && ArrayBuffer.isView(a) && a.length) arrays[k] = k === 'lodTree' ? a : trim(a);
     const full = { ext0: L.extArrays[0].length, ext1: L.extArrays[1].length };
     for (const k of Object.keys(arrays)) if (!full[k] && L.extra && L.extra[k]) full[k] = L.extra[k].length;
@@ -10581,6 +10623,189 @@ function castRay(origin, dir, { precise = true, far = 3000, clip = false } = {})
   const point = origin.clone().addScaledVector(dir, best.distance);
   return { point, distance: best.distance };
 }
+
+// ---------- the solid map ----------
+// Which 10 cm boxes of a scan are filled. The Playbook asks "can this camera see them?" and "how far is the wall?" many
+// times for each shot. A ray into the splats is exact for a click but slow on a big scan (a fifth of a second through
+// 4.5 million of them), and it can slip through the gaps between them. This map is built once, as the scan loads, and
+// answers in microseconds with the gaps closed. Each box adds up how opaque the splats around it get inside it (each at
+// the point of the box nearest to it, by its own size, shape and soft edge, the way they are drawn); a box is solid when that comes to at least half opaque and two
+// splats agree, or one big one (15 cm or more) does, so a lone speck floating in the air is not a wall. It is kept in the
+// scan's own space, so it moves, turns and scales with the scan.
+const SOLID = 0.1, BOFF = 32768, BMUL = 65536;
+const DEPTH = 16, SOLID_DEPTH = 11; // opacity kept as -ln(1 - a) in 1/16ths, up to 63; half opaque is ln 2 = 11/16
+const FALL = new Float32Array(257); // exp(-m2 / 2) for m2 from 0 to 4 (2 sigma), the soft edge of a splat
+for (let i = 0; i <= 256; i++) FALL[i] = Math.exp(-((i / 256) * 4) / 2);
+const bkey = (bx, by, bz) => ((bx + BOFF) * BMUL + (by + BOFF)) * BMUL + (bz + BOFF);
+async function buildSolid(rt, onP) {
+  const ex = rt.mesh.extSplats, L = ex && ex.lodSplats, src = ex && ex.numSplats ? ex : L && L.numSplats ? L : null;
+  if (!src || typeof src.getSplat !== 'function') return null;
+  const tree = src === L && L.extra ? L.extra.lodTree : null; // with detail levels, only the leaves are the scan's own splats
+  const ws = worldScale(rt);
+  // in the scan's own units: a box; a quarter box, the least thickness a splat is given (a flat one still reaches a box
+  // beside it on a slant); a big splat; a splat too wide to be anything but sky or haze (it counts only in the box it sits in)
+  const cell = SOLID / ws, inv = 1 / cell, thin = cell / 4, big = 0.15 / ws, cap = 1 / ws;
+  // per box, one byte: how opaque (low 6 bits) and how many splats agree (top 2 bits, a big splat counts as two)
+  const boxes = new Map();
+  let ck = NaN, ca = null;
+  const add = (ix, iy, iz, a, n) => {
+    if (a < 0.05) return;
+    const bx = ix >> 3, by = iy >> 3, bz = iz >> 3;
+    if (bx < -BOFF || bx >= BOFF || by < -BOFF || by >= BOFF || bz < -BOFF || bz >= BOFF) return;
+    const k = bkey(bx, by, bz);
+    if (k !== ck) { ck = k; ca = boxes.get(k); if (!ca) { ca = new Uint8Array(512); boxes.set(k, ca); } }
+    const j = (ix & 7) | ((iy & 7) << 3) | ((iz & 7) << 6), v = ca[j];
+    const d = (v & 63) + Math.max(1, Math.round(-Math.log(1 - a) * DEPTH)), m = (v >> 6) + n;
+    ca[j] = (d > 63 ? 63 : d) | ((m > 3 ? 3 : m) << 6);
+  };
+  const N = src.numSplats, CH = 100000;
+  for (let i0 = 0; i0 < N; i0 += CH) {
+    for (let i = i0, i1 = Math.min(N, i0 + CH); i < i1; i++) {
+      if (tree && tree[i * 4 + 2] !== 0) continue;
+      const g = src.getSplat(i), o = Math.min(0.99, g.opacity);
+      if (!(o >= 0.2)) continue; // what a ray into the splats skips too
+      const c = g.center, s = g.scales, sm = Math.max(s.x, s.y, s.z);
+      if (sm > cap) { add(Math.floor(c.x * inv), Math.floor(c.y * inv), Math.floor(c.z * inv), o, 1); continue; }
+      const n = sm >= big ? 2 : 1, sx = Math.max(s.x, thin), sy = Math.max(s.y, thin), sz = Math.max(s.z, thin);
+      const q = g.quaternion, q0 = q.x ?? q[0], q1 = q.y ?? q[1], q2 = q.z ?? q[2], q3 = q.w ?? q[3]; // a THREE.Quaternion
+      const ql = Math.hypot(q0, q1, q2, q3);
+      if (!(ql > 0)) continue;
+      const qx = q0 / ql, qy = q1 / ql, qz = q2 / ql, qw = q3 / ql;
+      const r00 = 1 - 2 * (qy * qy + qz * qz), r01 = 2 * (qx * qy - qz * qw), r02 = 2 * (qx * qz + qy * qw);
+      const r10 = 2 * (qx * qy + qz * qw), r11 = 1 - 2 * (qx * qx + qz * qz), r12 = 2 * (qy * qz - qx * qw);
+      const r20 = 2 * (qx * qz - qy * qw), r21 = 2 * (qy * qz + qx * qw), r22 = 1 - 2 * (qx * qx + qy * qy);
+      // the boxes within two sigma of it (its axes are the columns of r), each given the splat's opacity at the box's point
+      // nearest its centre: a wall along the face of a box is in that box, not 5 cm away at its middle
+      const hx = 2 * Math.hypot(r00 * sx, r01 * sy, r02 * sz), hy = 2 * Math.hypot(r10 * sx, r11 * sy, r12 * sz), hz = 2 * Math.hypot(r20 * sx, r21 * sy, r22 * sz);
+      const x0 = Math.floor((c.x - hx) * inv), x1 = Math.floor((c.x + hx) * inv), y0 = Math.floor((c.y - hy) * inv), y1 = Math.floor((c.y + hy) * inv);
+      const z0 = Math.floor((c.z - hz) * inv), z1 = Math.floor((c.z + hz) * inv);
+      for (let iz = z0; iz <= z1; iz++) for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+        const px = Math.min((ix + 1) * cell, Math.max(ix * cell, c.x)) - c.x, py = Math.min((iy + 1) * cell, Math.max(iy * cell, c.y)) - c.y;
+        const pz = Math.min((iz + 1) * cell, Math.max(iz * cell, c.z)) - c.z;
+        const u = (px * r00 + py * r10 + pz * r20) / sx, v = (px * r01 + py * r11 + pz * r21) / sy, w = (px * r02 + py * r12 + pz * r22) / sz;
+        const m2 = u * u + v * v + w * w;
+        if (m2 <= 4) add(ix, iy, iz, o * FALL[(m2 * 64) | 0], n);
+      }
+    }
+    if (onP) onP(Math.min(1, (i0 + CH) / N));
+    await new Promise((r) => setTimeout(r, 0)); // let the page draw the progress
+  }
+  // keep one bit a box, and only the bricks (8 x 8 x 8 boxes) with something solid in them
+  const bits = new Map(), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const [k, arr] of boxes) {
+    let bb = null;
+    for (let j = 0; j < 512; j++) if ((arr[j] & 63) >= SOLID_DEPTH && arr[j] >> 6 >= 2) { if (!bb) bb = new Uint32Array(16); bb[j >> 5] |= 1 << (j & 31); }
+    if (!bb) continue;
+    bits.set(k, bb);
+    const bz = (k % BMUL) - BOFF, r = (k - (bz + BOFF)) / BMUL, by = (r % BMUL) - BOFF, bx = (r - (by + BOFF)) / BMUL - BOFF;
+    const bc = [bx, by, bz];
+    for (let i = 0; i < 3; i++) { if (bc[i] < lo[i]) lo[i] = bc[i]; if (bc[i] > hi[i]) hi[i] = bc[i]; }
+  }
+  if (!bits.size) return null;
+  return { cell, ws, bits, lo: lo.map((x) => x * 8), hi: hi.map((x) => x * 8 + 8) }; // lo, hi: the boxes it spans, hi not included; ws: the size it was made at
+}
+// The map as arrays to keep with the scan's copy, and back. SOLID_VER: bump when the map is made differently, so an old
+// one is built again.
+const SOLID_VER = 3;
+function packSolid(m) {
+  const keys = new Float64Array(m.bits.size), bits = new Uint32Array(m.bits.size * 16);
+  let i = 0;
+  for (const [k, b] of m.bits) { keys[i] = k; bits.set(b, i * 16); i++; }
+  return { solidKeys: keys, solidBits: bits, solidMeta: new Float64Array([SOLID_VER, m.cell, ...m.lo, ...m.hi, m.ws]) };
+}
+function unpackSolid(keys, bits, meta) {
+  if (!keys || !bits || !meta || meta[0] !== SOLID_VER || meta.length < 9 || bits.length < keys.length * 16) return null;
+  const map = new Map();
+  for (let i = 0; i < keys.length; i++) map.set(keys[i], bits.subarray(i * 16, i * 16 + 16));
+  return { cell: meta[1], ws: meta[8], bits: map, lo: [meta[2], meta[3], meta[4]], hi: [meta[5], meta[6], meta[7]] };
+}
+let sk = NaN, sb = null, smap = null;
+function solidAt(m, ix, iy, iz) {
+  const k = bkey(ix >> 3, iy >> 3, iz >> 3);
+  if (k !== sk || m !== smap) { sk = k; smap = m; sb = m.bits.get(k) || null; }
+  if (!sb) return false;
+  const j = (ix & 7) | ((iy & 7) << 3) | ((iz & 7) << 6);
+  return ((sb[j >> 5] >>> (j & 31)) & 1) === 1;
+}
+const NEAR = 0.05, SKIP = 1, mInv = new THREE.Matrix4(), vO = new THREE.Vector3(), vD = new THREE.Vector3();
+// Where a line from `origin` along `dir` (world, length 1) first enters a solid box of this scan, in metres; null: none.
+// Something the line starts in (a camera at floor level, a person against a hedge) does not count until it is out of it,
+// up to a metre: the map thickens every surface by up to 10 cm, and a low line climbs out of a floor slowly.
+function marchSolid(rt, origin, dir, far) {
+  const m = rt.solid;
+  mInv.copy(rt.mesh.matrixWorld).invert();
+  vO.copy(origin).applyMatrix4(mInv); vD.copy(origin).add(dir).applyMatrix4(mInv).sub(vO);
+  const o = [vO.x / m.cell, vO.y / m.cell, vO.z / m.cell], d = [vD.x / m.cell, vD.y / m.cell, vD.z / m.cell]; // boxes per metre along the line
+  let t0 = NEAR, t1 = far;
+  for (let k = 0; k < 3; k++) {
+    if (Math.abs(d[k]) < 1e-12) { if (o[k] < m.lo[k] || o[k] >= m.hi[k]) return null; continue; }
+    let a = (m.lo[k] - o[k]) / d[k], b = (m.hi[k] - o[k]) / d[k];
+    if (a > b) { const x = a; a = b; b = x; }
+    if (a > t0) t0 = a;
+    if (b < t1) t1 = b;
+  }
+  if (t0 > t1) return null;
+  const cellOf = (k) => Math.min(m.hi[k] - 1, Math.max(m.lo[k], Math.floor(o[k] + d[k] * (t0 + 1e-9))));
+  let ix = cellOf(0), iy = cellOf(1), iz = cellOf(2), t = t0;
+  const sx = d[0] > 0 ? 1 : -1, sy = d[1] > 0 ? 1 : -1, sz = d[2] > 0 ? 1 : -1;
+  const next = (i, k, s) => (d[k] === 0 ? Infinity : (i + (s > 0 ? 1 : 0) - o[k]) / d[k]);
+  const step = (k) => (d[k] === 0 ? Infinity : Math.abs(1 / d[k]));
+  let tx = next(ix, 0, sx), ty = next(iy, 1, sy), tz = next(iz, 2, sz);
+  const dx = step(0), dy = step(1), dz = step(2);
+  let inside = t0 <= NEAR; // it starts inside the map's bounds, so perhaps in something solid
+  for (let n = 0; n < 200000 && t <= t1; n++) {
+    if (solidAt(m, ix, iy, iz)) { if (!inside || t > NEAR + SKIP) return Math.max(t, NEAR); } else inside = false;
+    if (tx <= ty && tx <= tz) { t = tx; tx += dx; ix += sx; } else if (ty <= tz) { t = ty; ty += dy; iy += sy; } else { t = tz; tz += dz; iz += sz; }
+  }
+  return null;
+}
+// The scan's size in the world (its scale): a map is made for one size, its boxes 10 cm at that size.
+function worldScale(rt) { rt.mesh.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixScale(rt.mesh.matrixWorld).x || 1; }
+const solidFits = (rt, m) => !!m && Math.abs(worldScale(rt) / (m.ws || 1) - 1) < 0.02;
+// A scan scaled since its map was made gets a new one, quietly, while the Playbook asks the exact ray. It is kept with the
+// scan's copy, as its size is the one the project uses.
+function resolid(rt) {
+  rt.solid = null;
+  if (rt.solidBusy) return; // the build under way checks the size again when it ends
+  rt.solidBusy = true;
+  (async () => {
+    let m = null;
+    do { try { m = await buildSolid(rt); } catch { m = null; } } while (m && !solidFits(rt, m) && [...RT.values()].includes(rt));
+    rt.solidBusy = false;
+    if (![...RT.values()].includes(rt)) return; // removed meanwhile
+    rt.solid = m;
+    if (m && rt.ckey) SC.addArrays(rt.ckey, packSolid(m)).catch(() => { /* built again next time */ });
+  })();
+}
+// Every visible scan has its map (one that could not be built is asked with the exact ray instead).
+const solidReady = () => [...RT].every(([id, rt]) => rt.solid || !(A.S.scans.find((s) => s.id === id) || {}).visible);
+// How far a line goes before something solid, in metres (null: nothing within `far`).
+function solidRay(origin, dir, far = 200) {
+  const d = dir.clone().normalize();
+  if (!solidReady()) { const h = castRay(origin.clone(), d, { far }); return h ? h.distance : null; }
+  let best = null;
+  for (const [id, rt] of RT) {
+    const sc = A.S.scans.find((s) => s.id === id);
+    if (!sc || !sc.visible || !rt.solid) continue;
+    const t = marchSolid(rt, origin, d, far);
+    if (t != null && (best == null || t < best)) best = t;
+  }
+  return best;
+}
+// The share of `pts` a camera at `from` sees: lines that get to within `slack` of the point. Without the map, the exact
+// ray to the first point alone (as the Playbook asked before the map).
+function seenShare(from, pts, slack = 0.5) {
+  if (!solidReady()) { const d = pts[0].clone().sub(from), L = d.length(), h = castRay(from.clone(), d.normalize()); return h && h.distance < L - slack ? 0 : 1; }
+  let n = 0;
+  for (const p of pts) {
+    const d = p.clone().sub(from), L = d.length();
+    if (L < 1e-6) { n++; continue; }
+    const h = solidRay(from, d.divideScalar(L), L);
+    if (h == null || h > L - slack) n++;
+  }
+  return n / pts.length;
+}
+function solidInfo(id) { const rt = RT.get(id); return rt && rt.solid ? { cell: rt.solid.cell, bricks: rt.solid.bits.size } : null; }
 function pickAt(clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -11060,7 +11285,7 @@ const blur = {
   free: () => finalPass.blurFree(),
 };
 
-return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, qualityNow, setQuality, applyFilter, applyResolution, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur };
+return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, solidRay, seenShare, solidInfo, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, qualityNow, setQuality, applyFilter, applyResolution, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur };
 })();
 // ---- src/walks.js ----
 const __tvm_walks = (() => {
@@ -12780,7 +13005,8 @@ const facing = (pr) => { const r = rad(pr.rotY); return [-Math.sin(r), -Math.cos
 // 0.7 and 0.55 of their height), so the stage's points come down by the difference: none at the floor, all of it from
 // the hip up. In stage metres (a 1.75 m figure).
 const lowerBy = (pr) => { const k = { sit: 0.7, crouch: 0.55 }[pr && pr.p && pr.p.pose]; return k ? BODY.eyes - k * 1.75 : 0; };
-// env: { S, PR, floor(x, z, y), ray(origin, dir), common(), mm(def) } from the app.
+// env: { S, PR, floor(x, z, y), ray(origin, dir), see(from, points), common(), mm(def) } from the app. ray: how far to
+// something solid; see: the share of the points a camera there sees.
 function stageFor(def, A, B, env, mirror, C) {
   const s = heightOf(A) / 1.75, PA = A.pos, dn = lowerBy(A);
   let fx, fz, d = (def.far || GAP) * s, has = false;
@@ -12800,17 +13026,24 @@ function stageFor(def, A, B, env, mirror, C) {
 // What the place allows, for the recipes that ask: the ceiling over the subject (c.top; none outdoors); indoors, the
 // longest clear line of sight to their eyes within 60° of the stage's front (c.room; `half` keeps it to that side of the
 // stage's centre line); how far they can see ahead (c.seen); what stands in front of them (c.rev, for a reveal).
+// The longest clear line of sight to their eyes within 60° of the stage's front, nearest the front on a near tie.
+function longest(def, A, env, st) {
+  const s = st.s, o = new THREE.Vector3(A.pos[0], A.pos[1] + 1.6 * s, A.pos[2]);
+  let best = null;
+  for (const a of [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60]) {
+    if (def.half && a * st.m * def.half < 0) continue;
+    const w = st.th + a * D2R, hit = env.ray(o.clone(), new THREE.Vector3(Math.sin(w), 0, Math.cos(w))), far = hit == null ? 60 : hit / s;
+    if (!best || far > best.far + 0.5) best = { az: a * st.m, far };
+  }
+  return best;
+}
 function survey(def, A, env, st) {
   if (!def.room && !def.top && !def.seen && !def.reveal) return;
   const c = st.c, s = st.s, P = (y) => new THREE.Vector3(A.pos[0], A.pos[1] + y * s, A.pos[2]);
   if (def.room || def.top) {
     const up = env.ray(P(1.8), UPV.clone()), top = up == null ? null : 1.8 + up / s;
     if (def.top) c.top = top;
-    if (def.room && top != null) for (const a of [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60]) { // nearest the front wins a near tie
-      if (def.half && a * st.m * def.half < 0) continue;
-      const w = st.th + a * D2R, hit = env.ray(P(1.6), new THREE.Vector3(Math.sin(w), 0, Math.cos(w))), far = hit == null ? 60 : hit / s;
-      if (!c.room || far > c.room.far + 0.5) c.room = { az: a * st.m, far };
-    }
+    if (def.room && top != null) c.room = longest(def, A, env, st);
   }
   if (def.seen) { const hit = env.ray(P(1.655), st.W([0, 1.655, 1]).sub(st.W([0, 1.655, 0])).normalize()); c.seen = hit == null ? 5 : clamp(hit / s - 0.3, 1.5, 6); }
   // a reveal: the first thing in front of them within 25 m, and the first height (under the ceiling) that sees past it;
@@ -13053,11 +13286,29 @@ function plan(def, A, B, env, opts, mirror, line, C) {
   const sub = (def.eyes === 'B' && B) || (def.eyes === 'C' && C) || A, Wy = st.on(sub), cs = sub === A ? [0, 0] : sub === B ? st.c.B : st.c.C;
   const at = (u, x) => { const r = def.cam(u, g, st.c); return adj({ pos: Wy(r.pos), look: Wy(r.look), lens: g.L(r.lens), roll: (r.roll || 0) * st.m, focus: r.focus != null ? r.focus * st.s : def.focus ? def.focus(st.c) * st.s : undefined }, join(opts.adj, x), fixed); };
   const look = (x) => {
-    const poses = T.map((t, i) => at(n > 1 ? (T[0] === 0 && T[n - 1] === 1 ? t : i / (n - 1)) : 0, x)), tgt = Wy([cs[0], 1.3, cs[1]]);
+    const poses = T.map((t, i) => at(n > 1 ? (T[0] === 0 && T[n - 1] === 1 ? t : i / (n - 1)) : 0, x));
     let blocked = 0;
     // a reveal starts hidden on purpose: only its last frame has to see them
-    if (!def.seen) for (const p of def.reveal ? [poses[n - 1]] : n > 1 ? [poses[0], poses[n - 1]] : poses) { const d = tgt.clone().sub(p.pos), L = d.length(), hit = env.ray(p.pos.clone(), d.normalize()); if (hit != null && hit < L - 0.5) blocked++; }
+    if (!def.seen) for (const p of def.reveal ? [poses[n - 1]] : n > 1 ? [poses[0], poses[n - 1]] : poses) if (seen(p.pos) < 0.5) blocked++;
     return { poses, blocked, x };
+  };
+  // Nine points on them as a camera at `from` sees them: hips, chest and head, each in the middle and at both sides. A
+  // camera that sees fewer than half of them is blocked: a table hiding their hips is not, a doorframe hiding half of
+  // them is. The chest comes first (asked alone when there is no solid map).
+  const body = (from) => {
+    const mid = Wy([cs[0], 1.3, cs[1]]), f = mid.clone().sub(from), side = new THREE.Vector3(-f.z, 0, f.x);
+    if (side.lengthSq() < 1e-9) side.set(1, 0, 0);
+    side.normalize().multiplyScalar(0.17 * st.s);
+    const out = [];
+    for (const h of [1.3, 0.95, 1.6]) { const c = Wy([cs[0], h, cs[1]]); out.push(c, c.clone().sub(side), c.clone().add(side)); }
+    return out;
+  };
+  // an env without see (the tests' own) asks one ray to the chest, as before the solid map
+  const seen = (from) => {
+    const pts = body(from);
+    if (env.see) return env.see(from.clone(), pts);
+    const d = pts[0].clone().sub(from), L = d.length(), hit = env.ray(from.clone(), d.normalize());
+    return hit != null && hit < L - 0.5 ? 0 : 1;
   };
   return { def, common, g, st, T, n, sub, rig: st.c.room && def.rigIn ? def.rigIn : def.rig, at, look, speed: opts.speed > 0 ? opts.speed : 1 };
 }
@@ -13092,6 +13343,13 @@ function buildShot(id, def0, A, env, opts, made, name) {
     let d = dodge(pl, v, keep);
     if (!d && pl !== p0) { d = dodge(p0, v0, keep); if (d) pl = p0; }
     if (d) { v = d.v; say = d.say; }
+  }
+  // Still hidden, and a wide that fits a room: walls round them with no roof (a yard, a court), or something big in the
+  // way of every usual place. It is framed as indoors, from the end of the longest clear line to them.
+  if (v.blocked && def.room && !pl.st.c.room && opts.fallback !== false) {
+    const c = pl.st.c, rig0 = pl.rig; c.room = longest(def, A, env, pl.st); c.walled = true; pl.rig = def.rigIn || pl.rig; // on the rig it has indoors, as plan picks
+    const vy = pl.look();
+    if (vy.blocked < v.blocked) { v = vy; say = 'from the end of the longest clear line to them'; } else { c.room = null; c.walled = false; pl.rig = rig0; }
   }
   const shot = place(id, pl, v, A, B, env, made, name);
   if (shot && say) made.changed = say + WHY;
@@ -13139,7 +13397,8 @@ function place(id, pl, v, A, B, env, made, name) {
   if (!shot.tech.length) delete shot.tech;
   const notes = [], legs = used === 'tripod' ? SH.rigKit(shot)[0] : '', rn = (r) => (r === pl.rig && def.rigName) || RIG_NAME[r];
   if (def.note) notes.push(def.note);
-  if (st.c.room) notes.push(def.roomNote || 'Indoors, so this is the widest view the room allows, from the end of its longest clear line.');
+  if (st.c.room && st.c.walled) notes.push('Something in the scan hides them from the usual place for this shot (walls round a yard, say), so it is the widest view from the end of the longest clear line to them.');
+  else if (st.c.room) notes.push(def.roomNote || 'Indoors, so this is the widest view the room allows, from the end of its longest clear line.');
   if (def.top && st.c.top != null) { if (def.inNote != null) { if (def.inNote) notes.push(def.inNote); } else if (st.c.top < 3.5) notes.push('The ceiling is low here. A speed rail or a rig on the ceiling may be easier than a jib.'); }
   if (def.reveal && st.c.rev === null) notes.push(st.c.wall != null ? 'There is no room to rise over what stands in front of them here, so it is a plain rise on this side of it.'
     : 'Nothing stands in front of them here, so it is a plain rise. Put a wall, a hedge or a car between them and the drone.');
@@ -14723,7 +14982,8 @@ const pbTag = (id) => `${id}|${pbWho}|${pbWith}`;
 function pbFresh(id) { if (pbAdjFor === pbTag(id)) return; pbAdjFor = pbTag(id); Object.assign(pbStep, { size: 0, side: 0, height: 0, lens: 0 }); Object.assign(pbAdj, adjOf(pbStep)); pbMirror = 'auto'; pbFlip = false; pbRev = false; pbPace = 0; }
 function pbGo(s) { Object.assign(pbStep, s); Object.assign(pbAdj, adjOf(pbStep)); }
 let pbEye = null; // where the user was looking from, while the preview borrows the camera
-const pbEnv = (other) => ({ S: S(), PR, other: other ? other.id : null, floor: (x, z, y) => VW.floorNear(x, z, y), ray: (o, d) => { const hit = VW.castRay(o, d); return hit ? hit.distance : null; }, common: shotCommon, name: nextName, size: (id) => IT.propSize(id) });
+// ray and see ask the solid map (viewer.js): quick, and blind to the gaps between splats
+const pbEnv = (other) => ({ S: S(), PR, other: other ? other.id : null, floor: (x, z, y) => VW.floorNear(x, z, y), ray: (o, d) => VW.solidRay(o, d), see: (from, pts) => VW.seenShare(from, pts), common: shotCommon, name: nextName, size: (id) => IT.propSize(id) });
 // Who a build is pointed at: a person standing alone with their back to where you are looking is turned to face you first,
 // so the shot sees their face. Never someone in a scene: anyone else within 8 m, on a path, tied to something or carrying
 // someone, or already in a shot. Returns their new rotY, or null to leave them as they are.
