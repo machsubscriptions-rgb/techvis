@@ -7721,7 +7721,7 @@ function blankProject() {
 const A = {
   S: blankProject(),
   U: { sel: null, tool: 'select', look: null, t: 0, keySel: null, playing: false, lock: false, speed: 3, eye: 1.65,
-       planCut: true, planCutY: 2.3, guides: true, labels: true, plan: false, quality: 'auto', filter: 'solid', fov: 60, dofPreview: true, stick: true,
+       planCutY: 2.3, guides: true, labels: true, plan: false, quality: 'auto', filter: 'solid', fov: 60, dofPreview: true, stick: true,
        cutOpen: false, cutPlaying: false, recording: false, recRatio: 0 },
   T: {},
 };
@@ -8234,15 +8234,7 @@ function animatePerson(g, st) {
   else { r.body.rotation.x = r.rest.lying ? -Math.PI / 2 : 0; r.body.position.y = r.y0; r.body.position.z = r.z0 || 0; }
 }
 
-// ---------- camera support ----------
-function tripod(p) {
-  const g = new THREE.Group(); const h = p.height, foot = 0.22 + h * 0.32;
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.PI / 6; g.add(bar(V(0, h - 0.12, 0), V(Math.cos(a) * foot, 0.02, Math.sin(a) * foot), 0.022, MAT.dark)); }
-  g.add(cyl(0.07, 0.1, MAT.black, 0, h - 0.07, 0));
-  const c = cameraBlock(); c.position.y = h - 0.02; g.add(c);
-  g.add(bar(V(0.05, h - 0.05, 0.05), V(0.3, h - 0.25, 0.5), 0.01, MAT.steel));
-  return g;
-}
+// ---------- camera support: the dollies the rigs are drawn with (shots.js), and track ----------
 // L and W: the chassis. min and max: the camera plate's lowest and highest in one setup (the lens is a head's height above it).
 const DOLLIES = {
   fisher10: { L: 1.41, W: 0.673, post: 0.98, min: 0.35, max: 1.6 },   // J.L. Fisher Model 10: plate 35 to 160 cm (Panavision)
@@ -8256,25 +8248,6 @@ const DOLLIES = {
   agito: { L: 0.95, W: 0.66, post: 0.5, min: 0.25, max: 1.3 },        // Agito modular remote dolly, low deck, with its column
   doorway: { L: 1.22, W: 0.76, post: 0.95, min: 0.45, max: 2.2 },     // doorway dolly: a tripod on the platform sets the lens
 };
-function dolly(p) {
-  const s = DOLLIES[p.model] || DOLLIES.fisher10, g = new THREE.Group();
-  const deck = p.model === 'platform' ? 0.16 : 0.3;
-  g.add(box(s.W - 0.1, p.model === 'platform' ? 0.05 : 0.2, s.L - 0.12, MAT.dark, 0, deck, 0));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(0.085, 0.07, MAT.rubber, sx * (s.W / 2 - 0.035), 0.085, sz * (s.L / 2 - 0.1)).rotateZ(Math.PI / 2));
-  g.add(bar(V(-s.W / 2 + 0.08, deck, s.L / 2 - 0.03), V(-s.W / 2 + 0.08, s.post, s.L / 2 + 0.04), 0.015, MAT.steel));
-  g.add(bar(V(s.W / 2 - 0.08, deck, s.L / 2 - 0.03), V(s.W / 2 - 0.08, s.post, s.L / 2 + 0.04), 0.015, MAT.steel));
-  g.add(bar(V(-s.W / 2 + 0.08, s.post, s.L / 2 + 0.04), V(s.W / 2 - 0.08, s.post, s.L / 2 + 0.04), 0.015, MAT.steel));
-  // Lens height: on a platform the tripod sets it; on a dolly the plate range plus an upright head, or minus an underslung one.
-  const camH = p.model === 'platform' ? THREE.MathUtils.clamp(p.height, s.min, s.max) : THREE.MathUtils.clamp(p.height, s.min - 0.15, s.max + 0.3);
-  if (p.model === 'platform') { const t = tripod({ height: camH - deck }); t.position.y = deck + 0.03; t.scale.setScalar(0.8); t.position.z = -0.1; g.add(t); }
-  else {
-    g.add(bar(V(0, deck + 0.1, s.L * 0.22), V(0, camH - 0.06, -s.L * 0.2), 0.05, MAT.steel)); // boom arm
-    g.add(cyl(0.09, 0.05, MAT.black, 0, camH - 0.04, -s.L * 0.2));
-    const c = cameraBlock(); c.position.set(0, camH, -s.L * 0.2); g.add(c);
-    g.add(box(0.3, 0.05, 0.3, MAT.black, s.W / 2 - 0.05, deck + 0.45, 0.05)); g.add(cyl(0.02, 0.45, MAT.steel, s.W / 2 - 0.05, deck + 0.22, 0.05)); // seat
-  }
-  return g;
-}
 const GAUGE = 0.62; // ref: 24.5 in centre-to-centre
 // The two track widths a key grip books: standard (62 cm) and the wide 880 mm (35 in) track. p.gauge in metres.
 const GAUGES = [[0.62, 'Standard, 62 cm (24.5 in)'], [0.88, 'Wide, 88 cm (35 in)']];
@@ -8297,29 +8270,6 @@ function trackCurved(p) {
   }
   const n = Math.max(2, Math.round((arc * R) / 0.61) + (p.arc >= 359 ? 0 : 1));
   for (let i = 0; i < n; i++) { const a = (i / (p.arc >= 359 ? n : n - 1)) * arc; const s = box(G + k.o, k.h, k.d, MAT.dark, Math.cos(a) * R, k.h / 2 + 0.0025, Math.sin(a) * R); s.rotation.y = -a; g.add(s); }
-  return g;
-}
-function crane(p) {
-  const g = new THREE.Group(), tele = p.model === 'telescopic';
-  const colH = tele ? 2.1 : 1.5;
-  if (tele) { g.add(box(1.3, 0.45, 2.3, MAT.dark, 0, 0.42, 0)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(0.2, 0.16, MAT.rubber, sx * 0.62, 0.2, sz * 0.9).rotateZ(Math.PI / 2)); g.add(cyl(0.16, colH - 0.6, MAT.steel, 0, 0.6 + (colH - 0.6) / 2, 0)); }
-  else g.add(stand(colH, 0.85, MAT.dark), cyl(0.05, colH, MAT.dark, 0, colH / 2, 0));
-  const arm = new THREE.Group(); arm.position.y = colH; arm.rotation.x = rad(p.tilt);
-  const tail = Math.min(tele ? 2.2 : 1.8, 0.6 + p.reach * 0.22);
-  const th = tele ? 0.22 : 0.09;
-  arm.add(box(th, th, p.reach + tail, MAT.steel, 0, 0, -(p.reach - tail) / 2));
-  arm.add(box(0.35, 0.35, 0.4, MAT.black, 0, -0.05, tail - 0.2)); // counterweight
-  const headG = new THREE.Group(); headG.position.z = -p.reach; headG.rotation.x = -rad(p.tilt); // head stays level
-  headG.add(box(0.26, 0.3, 0.1, MAT.black, 0, -0.2, 0));
-  const c = cameraBlock(); c.position.y = -0.52; headG.add(c);
-  arm.add(headG); g.add(arm);
-  return g;
-}
-function slider(p) {
-  const g = new THREE.Group(), h = p.height;
-  for (const sz of [-1, 1]) { const s = stand(h, 0.4, MAT.dark); s.position.z = sz * (p.length / 2 - 0.1); g.add(s); }
-  g.add(box(0.2, 0.05, p.length, MAT.steel, 0, h + 0.02, 0));
-  const c = cameraBlock(); c.rotation.y = Math.PI / 2; c.position.set(0, h + 0.14, 0); g.add(c);
   return g;
 }
 
@@ -8469,13 +8419,10 @@ const CATALOGUE = [
       build: O('Build', 'regular', [['regular', 'Regular'], ['broad', 'Broad']]) } },
   { id: 'child', group: 'People', name: 'Child', build: person, isPerson: true, base: 'person', defaults: { height: 1.2 }, inCard: 'person' },
 
-  // Camera support as kit: only older projects have these (cameras sit on rigs now). They still open and build.
-  { id: 'tripod', group: 'Camera support', name: 'Tripod and camera', build: tripod, params: { height: N('Lens height', 1.5, 0.3, 2.2) }, hidden: true },
-  { id: 'fisher10', group: 'Camera support', name: 'Dolly', build: dolly, note: 'Fisher 10: 141 × 67 cm chassis, camera plate 35 to 160 cm', params: { model: O('Model', 'fisher10', [['fisher10', 'Fisher 10'], ['fisher11', 'Fisher 11, narrow for doorways'], ['hybrid4', 'Chapman Hybrid IV'], ['peewee4', 'Super PeeWee IV or V'], ['peewee4low', 'Super PeeWee IV or V, arm low'], ['platform', 'Platform dolly']]), height: N('Lens height', 1.2, 0.2, 1.9) }, hidden: true },
+  // Camera support as kit is track only: cameras stand on rigs (shots.js). Older projects' tripods, dollies, jibs and
+  // sliders placed as kit become camera rigs as they open (OLD_CAMERA_KIT below).
   { id: 'track', group: 'Camera support', name: 'Straight track', build: trackStraight, note: 'Standard 62 cm or wide 88 cm (35 in) track', tags: 'dolly rail', params: { length: N('Length', 4.88, 0.6, 60, 0.61), gauge: O('Track width', 0.62, GAUGES) } },
   { id: 'trackcurve', group: 'Camera support', name: 'Curved track', build: trackCurved, note: 'Up to a full 360° circle', tags: 'dolly rail circle round', params: { diameter: N('Circle diameter', 6.1, 2, 30, 0.1), arc: N('Arc', 90, 15, 360, 15, '°'), gauge: O('Track width', 0.62, GAUGES) } },
-  { id: 'jib', group: 'Camera support', name: 'Jib arm', build: crane, params: { model: O('Type', 'jib', [['jib', 'Jib on tripod'], ['telescopic', 'Telescopic crane']]), reach: N('Reach', 3.5, 1.2, 15, 0.1), tilt: N('Arm angle', 15, -30, 60, 1, '°') }, hidden: true },
-  { id: 'slider', group: 'Camera support', name: 'Slider', build: slider, params: { length: N('Length', 1.2, 0.5, 3), height: N('Height', 1.1, 0.2, 2) }, hidden: true },
 
   { id: 'skypanel', group: 'Lighting', name: 'SkyPanel S', build: skypanel, note: 'S60-C: 645 × 300 mm aperture, 826 mm over the yoke', tags: 'arri led soft panel s30 s60 s120 s360',
     variants: [['S30', 'skypanel', { size: 's30' }], ['S60', 'skypanel', { size: 's60' }], ['S120', 'skypanel', { size: 's120' }], ['S360', 'skypanel', { size: 's360', height: 2.6 }]],
@@ -8519,9 +8466,15 @@ const CATALOGUE = [
 CATALOGUE.splice(CATALOGUE.findIndex((c) => c.id === 'model'), 0, ...library({ box, cyl, sph, bar, M, MAT, V, N, O, B }));
 for (const c of CATALOGUE) if (c.base) { const b = CATALOGUE.find((x) => x.id === c.base); c.params = b.params; }
 // Kinds that older projects may hold which are now a size or type of another card: opened as that card.
-const WAS = { skypanel360: 'skypanel', frame8: 'frame', cstand: 'flag', peewee4: 'fisher10', platform: 'fisher10', telecrane: 'jib', track360: 'trackcurve' };
+const WAS = { skypanel360: 'skypanel', frame8: 'frame', cstand: 'flag', track360: 'trackcurve' };
+// Camera supports older projects placed as kit (a tripod, dollies, a jib or telescopic crane, a slider). openProject turns
+// each into a camera rig (shots.js kitToRigs), so they are left as they are here.
+const OLD_CAMERA_KIT = ['tripod', 'fisher10', 'peewee4', 'platform', 'jib', 'telecrane', 'slider'];
+// A kind this build does not know (from a newer build, or one removed) opens as a plain half-metre box under its own name.
+const known = (kind) => CATALOGUE.some((c) => c.id === kind) || !!WAS[kind];
 function migrateProp(pr) {
-  if (!pr || !pr.p) return pr;
+  if (!pr || !pr.p || OLD_CAMERA_KIT.includes(pr.kind)) return pr;
+  if (!known(pr.kind)) { pr.p = { ...defaultParams('box'), width: 0.5, depth: 0.5, height: 0.5 }; pr.kind = 'box'; return pr; }
   const to = WAS[pr.kind];
   if (to) { if (pr.kind === 'cstand') pr.p.size = 'none'; if (pr.kind === 'track360') pr.p.arc = 360; pr.kind = to; }
   if (pr.kind === 'fresnel' && FRESNEL_WAS[pr.p.size]) pr.p.size = FRESNEL_WAS[pr.p.size];
@@ -8537,7 +8490,7 @@ function migrateProp(pr) {
   }
   return pr;
 }
-const catEntry = (kind) => CATALOGUE.find((c) => c.id === kind) || CATALOGUE.find((c) => c.id === WAS[kind]) || CATALOGUE[0];
+const catEntry = (kind) => CATALOGUE.find((c) => c.id === kind) || CATALOGUE.find((c) => c.id === WAS[kind]) || CATALOGUE.find((c) => c.id === 'box');
 const GROUPS = ['People', 'Vehicles', 'Animals', 'Furniture', 'Set build', 'Street', 'Props', 'Production', 'Lighting', 'Grip', 'Camera support'];
 function defaultParams(kind, index = 0) {
   const c = catEntry(kind), p = {};
@@ -8586,7 +8539,7 @@ function buildProp(prop) {
       const bb = new THREE.Box3().setFromObject(g); turn.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
     }
     else { g = new THREE.Group(); g.add(box(0.6, 0.6, 0.6, M(0xff5d5d, { wireframe: true }), 0, 0.3, 0)); }
-  } else { const made = c.build(prop.p); g = made.isGroup ? made : new THREE.Group().add(made); }
+  } else { const made = c.build(known(prop.kind) ? prop.p : { ...defaultParams(c.id), ...prop.p }); g = made.isGroup ? made : new THREE.Group().add(made); } // a kind it does not know is drawn as a box
   g.updateMatrixWorld(true);
   const bb = new THREE.Box3();
   g.traverse((o) => { if (o.isMesh && !o.userData.guide) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
@@ -8608,8 +8561,6 @@ function kitLine(prop) {
   if (c.build === spacelight) return (SPACE[p.size] || SPACE['6k']).name;
   if (c.build === balloon) return (BALLOON[p.size] || BALLOON.b16).name;
   if (c.build === flag) return p.size === 'none' ? 'C-stand' : `C-stand with ${p.size === 'floppy' ? '4 × 4 floppy' : '24 × 36 flag'}`;
-  if (c.build === dolly) return { fisher10: 'Fisher 10 dolly', fisher11: 'Fisher 11 dolly', hybrid4: 'Chapman Hybrid IV dolly', peewee4: 'Super PeeWee IV/V dolly', peewee4low: 'Super PeeWee IV/V dolly, arm low', platform: 'Platform dolly' }[p.model] || 'Dolly';
-  if (c.build === crane) return `${p.model === 'telescopic' ? 'Telescopic crane' : 'Jib arm'}, ${p.reach.toFixed(1)} m reach`;
   if (c.build === frame) return `Frame ${p.size} × ${p.size} ft, ${{ diff: 'diffusion', bounce: 'bounce', solid: 'solid' }[p.fabric]}`;
   if (c.build === softbox) return `COB light with ${p.shape === 'lantern' ? 'lantern' : 'dome'}, ${p.diameter.toFixed(1)} m`;
   if (c.build === tube) return `LED tube, ${p.length.toFixed(2)} m`;
@@ -8618,7 +8569,7 @@ function kitLine(prop) {
 }
 // export { box, cyl, bar, stand, cameraBlock, MAT, trackStraight, trackCurved, DOLLIES, GAUGE };
 
-return { eyeHeight, animatePerson, GAUGES, MORE, CATALOGUE, migrateProp, catEntry, GROUPS, defaultParams, setAsset, hasAsset, autoFront, buildProp, kitLine, box, cyl, bar, stand, cameraBlock, MAT, trackStraight, trackCurved, DOLLIES, GAUGE };
+return { eyeHeight, animatePerson, GAUGES, MORE, CATALOGUE, OLD_CAMERA_KIT, migrateProp, catEntry, GROUPS, defaultParams, setAsset, hasAsset, autoFront, buildProp, kitLine, box, cyl, bar, stand, cameraBlock, MAT, trackStraight, trackCurved, DOLLIES, GAUGE };
 })();
 // ---- src/shots.js ----
 const __tvm_shots = (() => {
@@ -8865,9 +8816,75 @@ function fitPos(shot, v) {
   }
   return v.map((x) => +x.toFixed(4));
 }
-function fit(shot, ch, v) { if (CH[ch].vec) return fitPos(shot, v); const [a, b] = limits(shot, ch); return +clamp(v, a, b).toFixed(4); }
+function fit(shot, ch, v, t = 0) { if (CH[ch].vec) return fitPos(shot, v); const [a, b] = limits(shot, ch); return +clamp(floorFit(shot, ch, clamp(v, a, b), t), a, b).toFixed(4); }
+// ---------- an arm's lens and the floor ----------
+// A jib, crane or moco arm lowered a long way can take the lens through the floor. Wherever its lift, reach, swing or
+// travel is set (the panel, the timeline, a drag through the lens, a quick move, the Playbook) the lens is kept a hand's
+// width (FLOOR_GAP) over the floor under it at that moment. A lens an older shot already has under the floor is not
+// raised on its own: it just cannot go any lower, and the shot panel says where it dips (floorDip).
+const FLOOR_RIGS = { jib: 1, crane: 1, arm: 1 };
+const FLOOR_GAP = 0.1;
+// The floor under a point: the highest layer of the scan below it (the viewer's, through ext), looked for from at least
+// the floor the rig stands on, so a lens that has gone through the floor still finds it. null with no scan loaded.
+function floorUnder(shot, pos) { return ext.floorBelow ? ext.floorBelow(pos.x, pos.z, Math.max(pos.y, shot.rig.pos[1] + 0.3) + 0.25) : null; }
+const clearOf = (shot, pos) => { const g = floorUnder(shot, pos); return g == null || pos.y - g >= FLOOR_GAP - 1e-4; };
+// Keys written one channel at a time from positions already checked against the floor (the Playbook's solve) skip the
+// stop: halfway through, the lift keyed before the reach would be judged with the old reach.
+let floorLoose = false;
+function floorChecked(fn) { const was = floorLoose; floorLoose = true; try { return fn(); } finally { floorLoose = was; } }
+function floorFit(shot, ch, v, t = 0) {
+  if (floorLoose || !FLOOR_RIGS[shot.rig.type] || !ext.floorBelow || !(ch === 'lift' || ch === 'reach' || ch === 'swing' || ch === 'travel')) return v;
+  const c = channels(shot, t), cur = c[ch], at = (x) => rigPose(shot, { ...c, [ch]: x });
+  if (cur == null) return v; // not a channel this rig has
+  const rp = at(v); if (clearOf(shot, rp.pos)) return v;
+  const was = clearOf(shot, at(cur).pos); // the lens was clear of the floor before this change
+  if (ch === 'swing' || ch === 'travel') { // the lens keeps its height and the floor under it rises, as at a step: it goes as far as it can
+    if (!was) return v;
+    let ok = cur, bad = v;
+    for (let i = 0; i < 10; i++) { const m = (ok + bad) / 2; if (clearOf(shot, at(m).pos)) ok = m; else bad = m; }
+    return ok;
+  }
+  // lift and reach: the lens is reach × sin(lift) over the pivot, plus the head under the arm's tip
+  const y0 = rp.pivot.y + rp.pos.y - rp.tip.y, s = Math.sin(rp.lf);
+  const solve = (g) => (ch === 'lift' ? deg(Math.asin(clamp((g + FLOOR_GAP - y0) / rp.reach, -1, 1))) : s < -1e-3 ? (y0 - g - FLOOR_GAP) / -s : null);
+  const g = floorUnder(shot, rp.pos); let lim = solve(g);
+  if (!was) return lim == null ? v : ch === 'lift' ? Math.max(v, cur) : Math.min(v, cur);
+  if (lim != null) {
+    const g2 = floorUnder(shot, at(lim).pos); if (g2 != null && g2 > g) lim = solve(g2) ?? lim; // the floor where the lens ends up
+    lim = clamp(lim, Math.min(cur, v), Math.max(cur, v)); // never past the value asked for, nor back past the one it had
+    if (clearOf(shot, at(lim).pos)) return lim;
+  }
+  // a floor that is not flat there (a step, a stage) or an arm that is level: as far as the lens stays clear, as swing and travel go
+  let ok = cur, bad = v;
+  for (let i = 0; i < 12; i++) { const m = (ok + bad) / 2; if (clearOf(shot, at(m).pos)) ok = m; else bad = m; }
+  return ok;
+}
+// A rig setting that moves the lens (a jib's arm length, the pivot height, the longest reach) stops where the lens is a
+// hand's width over the floor at the playhead, between the value it had (`from`) and the one asked for (`to`).
+function paramFit(shot, k, from, to, t = 0) {
+  if (!FLOOR_RIGS[shot.rig.type] || !ext.floorBelow || typeof from !== 'number' || typeof to !== 'number' || from === to) return to;
+  const p = shot.rig.p, keep = p[k];
+  const lensAt = (x) => { p[k] = x; const c = channels(shot, t); for (const ch of Object.keys(c)) if (!CH[ch].vec && c[ch] != null) c[ch] = clamp(c[ch], ...limits(shot, ch)); return rigPose(shot, c).pos; };
+  try {
+    if (!clearOf(shot, lensAt(from))) return to;
+    /* walk the way there, not just the end: an arm run out past the scan's edge ends over no floor at all, yet dips under it on the way */
+    let ok = from, bad = null;
+    for (let i = 1; i <= 16 && bad == null; i++) { const x = from + (to - from) * i / 16; if (clearOf(shot, lensAt(x))) ok = x; else bad = x; }
+    if (bad == null) return to;
+    for (let i = 0; i < 12; i++) { const m = (ok + bad) / 2; if (clearOf(shot, lensAt(m))) ok = m; else bad = m; }
+    return +ok.toFixed(3);
+  } finally { p[k] = keep; }
+}
+// The first moment an arm's lens is under the floor (an older shot, or a rig changed after), in seconds, or null.
+// Checked along the whole move, as the room check is, or once for a shot that stays put.
+function floorDip(shot, steps) {
+  if (!FLOOR_RIGS[shot.rig.type] || !ext.floorBelow) return null;
+  const n = moves(shot) ? steps || Math.min(48, Math.max(8, Math.ceil(shot.dur * 6))) : 0;
+  for (let i = 0; i <= n; i++) { const e = evalShot(shot, n ? i / n : 0), g = floorUnder(shot, e.pos); if (g != null && e.pos.y < g + 0.02) return e.t; }
+  return null;
+}
 function setKey(shot, ch, t, v) {
-  t = clamp(snapT(t), 0, shot.dur); v = fit(shot, ch, v);
+  t = clamp(snapT(t), 0, shot.dur); v = fit(shot, ch, v, t);
   const k = shot.tracks[ch] || (shot.tracks[ch] = []);
   const i = keyAt(shot, ch, t);
   if (i >= 0) k[i].v = v; else { k.push({ t, v, e: 'auto' }); k.sort((x, y) => x.t - y.t); }
@@ -8875,7 +8892,7 @@ function setKey(shot, ch, t, v) {
 // Editing a value at the playhead: a channel that already has keys gets a key there, one without just changes.
 function setChan(shot, ch, t, v) {
   const k = shot.tracks[ch];
-  if (k && k.length) setKey(shot, ch, t, v); else shot.base[ch] = fit(shot, ch, v);
+  if (k && k.length) setKey(shot, ch, t, v); else shot.base[ch] = fit(shot, ch, v, t);
 }
 function removeKey(shot, ch, i) {
   const k = shot.tracks[ch]; if (!k || !k[i]) return;
@@ -9033,6 +9050,137 @@ function migrateShot(old) {
   return s;
 }
 
+// ---------- old camera supports placed as kit ----------
+// Before cameras stood on rigs, a tripod, a dolly, a jib or a slider could only be placed as kit, with a free camera stood
+// on it. An older project that has them gets camera rigs instead as it opens (main.js openProject), and its cut stays as
+// it was. A free camera that rode the kit (it travels with it, the kit moves with it, or it stands within about 0.6 m of
+// the kit's camera) goes onto the matching rig there, its lens where it was, keeping its aim, lens, focus and their keys,
+// its name and its place in the cut. Kit nobody rode, or a move that rig cannot make, becomes a new shot on the rig,
+// left out of the cut. The sizes are the ones the old kit was drawn at (props.js OLD_CAMERA_KIT).
+function kitOf(pr) {
+  const p = pr.p || {}, k = pr.kind;
+  if (k === 'tripod') { const h = p.height ?? 1.5; return { type: 'tripod', name: 'Tripod', at: [0, h, 0] }; }
+  if (k === 'slider') return { type: 'slider', name: 'Slider', at: [0, (p.height ?? 1.1) + 0.23, 0], length: p.length ?? 1.2, face: 90 }; // the camera sat across the rail
+  if (k === 'fisher10' || k === 'peewee4' || k === 'platform') { // a platform dolly had a tripod on it: a doorway dolly now
+    const m = k === 'fisher10' ? p.model || 'fisher10' : k, plat = m === 'platform', d = DOLLIES[m] || DOLLIES.fisher10;
+    const h = plat ? clamp(p.height ?? 1.2, d.min, d.max) : clamp(p.height ?? 1.2, d.min - 0.15, d.max + 0.3);
+    return { type: 'dolly', name: 'Dolly', model: plat ? 'doorway' : DOLLIES[m] ? m : 'fisher10', at: [0, h, plat ? -0.1 : -d.L * 0.2] };
+  }
+  if (k === 'jib' || k === 'telecrane') {
+    const tele = k === 'telecrane' || p.model === 'telescopic', col = tele ? 2.1 : 1.5, R = p.reach ?? 3.5, a = rad(p.tilt ?? 15);
+    return { type: tele ? 'crane' : 'jib', name: tele ? 'Crane' : 'Jib', at: [0, col + Math.sin(a) * R - 0.45, -Math.cos(a) * R], col };
+  }
+  return null;
+}
+const off180 = (d) => { const m = ((d % 180) + 180) % 180; return Math.min(m, 180 - m); };
+// The rig at the kit's place and heading that puts the lens at each of `pts` (world positions), as its own channel
+// values; null when it cannot (a tripod cannot travel, a jib cannot telescope). `force` takes the nearest it can do.
+function kitRig(S, pr, kit, pts, force) {
+  const P0 = V3(pr.pos), rotY = pr.rotY || 0, yaw = rad(rotY), TOL = 0.05, no = (bad) => bad && !force;
+  const loc = pts.map((v) => v.clone().sub(P0).applyAxisAngle(UP, -yaw)), xs = loc.map((v) => v.x), ys = loc.map((v) => v.y), zs = loc.map((v) => v.z);
+  const at = (x, z) => new THREE.Vector3(x, 0, z).applyAxisAngle(UP, yaw).add(P0).toArray().map((q) => +q.toFixed(4));
+  const spread = (vs) => Math.max(...vs) - Math.min(...vs);
+  if (kit.type === 'tripod') {
+    if (no(spread(xs) > TOL || spread(ys) > TOL || spread(zs) > TOL || ys[0] < 0.3 || ys[0] > 2.4)) return null; // a tripod stays put
+    return { pos: at(xs[0], zs[0]), rotY, p: { height: +clamp(ys[0], 0.3, 2.4).toFixed(3) }, ch: {} };
+  }
+  if (kit.type === 'slider') { // along the rail, at one height; a longer rail if the move needs it
+    if (no(spread(xs) > TOL || spread(ys) > TOL || ys[0] < 0.2 || ys[0] > 2.2)) return null;
+    const lo = Math.min(...zs), hi = Math.max(...zs); let L = clamp(kit.length, 0.5, 3), zc = 0;
+    if (Math.max(-lo, hi) > L / 2 - 0.1) { if (no(hi - lo + 0.2 > 3)) return null; zc = (lo + hi) / 2; L = clamp(Math.ceil((hi - lo + 0.2) * 10) / 10, L, 3); }
+    return { pos: at(xs[0], zc), rotY, p: { length: L, height: +clamp(ys[0], 0.2, 2.2).toFixed(3) }, ch: { slide: zs.map((z) => z - zc) } };
+  }
+  if (kit.type === 'dolly') {
+    const door = kit.model === 'doorway'; let model = kit.model, head = null, run = null;
+    // on the straight track the dolly stood on, if there is one and the lens runs along it; else on its own track under the move
+    const tr = S.props.find((t) => { if (t.kind !== 'track' || !t.p || !(t.p.length > 0) || !t.pos || Math.abs(t.pos[1] - P0.y) > 0.3 || off180(rotY - (t.rotY || 0)) > 15) return false; const l = P0.clone().sub(V3(t.pos)).applyAxisAngle(UP, -rad(t.rotY || 0)); return Math.abs(l.x) < 0.35 && Math.abs(l.z) < t.p.length / 2; });
+    if (tr) {
+      const ry = nearAngle((tr.rotY || 0) + (Math.abs(nearAngle(rotY - (tr.rotY || 0), 0)) > 90 ? 180 : 0), 0), o = V3(tr.pos), half = tr.p.length / 2 - (DOLLIES[model] || DOLLIES.fisher10).L / 2;
+      const rl = pts.map((v) => v.clone().sub(o).applyAxisAngle(UP, -rad(ry)));
+      if (rl.every((v) => Math.abs(v.x) <= TOL && Math.abs(v.z) <= half + 1e-3)) run = { pos: tr.pos.map((q) => +q.toFixed(4)), rotY: ry, length: clamp(tr.p.length, 1.8, 60), gauge: tr.p.gauge || GAUGE_STD, travel: rl.map((v) => v.z), hs: pts.map((v) => v.y - o.y), trackId: tr.id };
+    }
+    if (!run) {
+      if (no(spread(xs) > TOL)) return null; // off the line the dolly runs on
+      const lo = Math.min(...zs), hi = Math.max(...zs), zc = (lo + hi) / 2, L = clamp(Math.ceil((hi - lo + (DOLLIES[model] || DOLLIES.fisher10).L + 0.3) / 0.61) * 0.61, 1.83, 60);
+      run = { pos: at(xs[0], zc), rotY, length: +L.toFixed(2), gauge: GAUGE_STD, travel: zs.map((z) => z - zc), hs: ys };
+    }
+    const hs = run.hs;
+    if (door) { if (no(spread(hs) > 0.04 || hs[0] < DOOR_H[0] || hs[0] > DOOR_H[1])) return null; }
+    else {
+      const fits = (m, o) => hs.every((y) => y >= DOLLIES[m].min + o - 0.01 && y <= DOLLIES[m].max + o + 0.01);
+      for (const m of model === 'peewee4' ? ['peewee4', 'peewee4low'] : [model]) for (const hd of ['up', 'under']) if (!head && fits(m, HEAD_OFF[hd])) { head = hd; model = m; }
+      if (!head) { if (!force) return null; head = hs[0] < DOLLIES[model].min + HEAD_OFF.up ? 'under' : 'up'; }
+    }
+    return { pos: run.pos, rotY: run.rotY, p: { model, ...(door ? { height: +clamp(hs[0], DOOR_H[0], DOOR_H[1]).toFixed(3) } : { head }), length: run.length, gauge: run.gauge }, ch: { travel: run.travel, ...(door ? {} : { boom: hs }) }, trackId: run.trackId };
+  }
+  // a jib or a crane: the arm from its pivot to each position, the head hanging under the tip
+  const arms = (col) => pts.map((v) => { const w = v.clone().sub(P0); w.y += 0.45 - col; const L = w.length(); return { L, lf: deg(Math.asin(clamp(w.y / L, -1, 1))), sw: deg(Math.atan2(-w.x, -w.z)) }; });
+  const chans = (a, reach) => { let last = 0; return { swing: a.map((x) => (last = nearAngle(x.sw - rotY, last))), lift: a.map((x) => x.lf), ...(reach ? { reach: a.map((x) => x.L) } : {}) }; };
+  if (kit.type === 'jib') { // a jib's arm does not telescope: one arm length for every position
+    const a = arms(kit.col), Lm = a.reduce((s, x) => s + x.L, 0) / a.length;
+    if (no(a.some((x) => Math.abs(x.L - Lm) > TOL || x.lf < -35.5 || x.lf > 55.5) || Lm < 1.2 || Lm > 12)) return null;
+    return { pos: at(0, 0), rotY, p: { reach: +clamp(Lm, 1.2, 12).toFixed(3), column: kit.col, head: 'under' }, ch: chans(a) };
+  }
+  // a crane: the smallest that reaches every position, or another crane with that reach
+  const ok = (a, lo, hi) => a.every((x) => x.L >= lo - 0.01 && x.L <= hi + 0.01 && x.lf >= -20.5 && x.lf <= 60.5);
+  for (const [m, c] of Object.entries(CRANES)) { const a = arms(c.col); if (ok(a, c.min, c.max)) return { pos: at(0, 0), rotY, p: { model: m, maxReach: c.max, column: c.col, head: 'under', track: 0 }, ch: chans(a, true) }; }
+  const a = arms(2.1), R = clamp(Math.max(...a.map((x) => x.L)), 3.5, 25);
+  if (no(!ok(a, Math.max(2, R * 0.35), R))) return null;
+  return { pos: at(0, 0), rotY, p: { model: 'custom', maxReach: +R.toFixed(2), column: 2.1, head: 'under', track: 0 }, ch: chans(a, true) };
+}
+const toLimits = (s) => { for (const ch of rigOf(s).channels) { if (CH[ch].vec) continue; const [lo, hi] = limits(s, ch); if (s.base[ch] != null) s.base[ch] = +clamp(s.base[ch], lo, hi).toFixed(4); for (const k of keysOf(s, ch)) k.v = +clamp(k.v, lo, hi).toFixed(4); } };
+// A new shot is named after the kit ("Tripod 1"), and never takes the name of a shot already there.
+function kitName(S, pr, kit) {
+  const name = String(pr.name || `${kit.name} 1`).replace(/^Tripod and camera\b/, 'Tripod').trim() || `${kit.name} 1`;
+  if (!S.shots.some((s) => s.name === name)) return name;
+  const base = name.replace(/\s*\d+$/, '') || kit.name; let i = 1; while (S.shots.some((s) => s.name === `${base} ${i}`)) i++;
+  return `${base} ${i}`;
+}
+// `common(name)` gives a new shot its id, name, colour and camera. Returns how many kit items there were and what became
+// of them, and the ids of the shots that took a rig (their pictures are taken again).
+function kitToRigs(S, common) {
+  const out = { n: 0, joined: 0, added: 0, ids: [] }, used = new Set();
+  for (const pr of S.props.filter((x) => x && x.pos && kitOf(x))) {
+    const kit = kitOf(pr), mount = new THREE.Vector3(...kit.at).applyAxisAngle(UP, rad(pr.rotY || 0)).add(V3(pr.pos));
+    // who rode it: a free camera that travels with it, one it moves with, or one standing on its camera
+    // (a camera that travels with someone else moves with them, not on the kit, so it stays as it is)
+    const free = S.shots.filter((s) => s.rig && s.rig.type === 'free' && !used.has(s.id) && (!s.follow || s.follow.id === pr.id));
+    let rider = free.find((s) => (s.follow && s.follow.id === pr.id) || (pr.link && pr.link.t === 'shot' && pr.link.id === s.id)) || null;
+    if (!rider) { let best = 0.6; for (const s of free) { const d = evalShot(s, 0).pos.distanceTo(mount); if (d <= best) { best = d; rider = s; } } }
+    const keys = rider && (rider.tracks.pos || []).length > 1 ? rider.tracks.pos : null;
+    const r = rider ? kitRig(S, pr, kit, (keys ? keys.map((k) => k.t) : [0]).map((t) => evalShot(rider, t / rider.dur).pos), false) : null;
+    // anything held on the kit lets go of it: a camera that stayed on it keeps the focus it had
+    for (const s of S.shots) {
+      if (s.focusOn === pr.id) { if (!keysOf(s, 'focus').length) s.base.focus = +evalShot(s, 0).focus.toFixed(2); delete s.focusOn; }
+      if (s.follow && s.follow.id === pr.id) delete s.follow;
+      if (s.aim && s.aim.prop === pr.id) delete s.aim.prop;
+    }
+    let shot, f0 = null;
+    if (r) { // the camera goes onto the rig, with its own aim, lens and focus and their keys
+      shot = rider; delete shot.base.pos; delete shot.tracks.pos; delete shot.follow;
+      shot.rig = { type: kit.type, pos: r.pos, rotY: r.rotY, p: { ...rigParams(kit.type), ...r.p } };
+      for (const [ch, vs] of Object.entries(r.ch)) {
+        shot.base[ch] = +vs[0].toFixed(4);
+        if (keys && vs.some((v) => Math.abs(v - vs[0]) > CH[ch].eps)) shot.tracks[ch] = keys.map((k, i) => ({ t: k.t, v: +vs[i].toFixed(4), e: k.e || 'auto' }));
+      }
+      tidyRig(shot); toLimits(shot);
+      used.add(shot.id); out.ids.push(shot.id); out.joined++;
+    } else { // a shot of its own, facing the way the kit's camera did, left out of the cut so the cut runs as it did
+      const f = f0 = kitRig(S, pr, kit, [mount], true), base ={ pan: nearAngle(-((pr.rotY || 0) + (kit.face || 0)), 0), tilt: 0, lens: 32, focus: 4 };
+      for (const [ch, vs] of Object.entries(f.ch)) base[ch] = +vs[0].toFixed(4);
+      shot = makeShot({ ...common(kitName(S, pr, kit)), inCut: false, hidden: !!pr.hidden }, kit.type, { pos: f.pos, rotY: f.rotY, p: f.p, base });
+      tidyRig(shot); toLimits(shot); S.shots.push(shot); out.added++;
+    }
+    // the kit goes; anyone who rode on it rides with the camera that took its place
+    S.props = S.props.filter((x) => x !== pr && !(x.id && x.id === (r || f0 || {}).trackId)); /* a dolly on the old track draws that track itself, so the track item goes with the kit */
+    // A link to a camera swings round as it pans, which a rig does not: it only does if it turned with this camera before.
+    const turned = !!pr.link && pr.link.t === 'shot' && pr.link.id === shot.id && pr.link.turn !== false;
+    for (const x of S.props) if (x.link && x.link.t === 'prop' && x.link.id === pr.id) { if (r) x.link = { ...x.link, t: 'shot', id: shot.id, ...(turned ? {} : { turn: false }) }; else delete x.link; }
+    out.n++;
+  }
+  return out;
+}
+
 // ---------- quick moves ----------
 // Named as a DP says them, with the other names in the tooltip. `top`: offered as a one-click chip in a shot with no keys yet.
 // Which way a track runs past the camera: across the view (a tracking shot) or toward it (a push in).
@@ -9141,6 +9289,8 @@ function applyPreset(shot, id, amount, t0) {
   };
   const snap = (ch, v, secs) => { const tw = Math.min(t1, t0 + secs); K(ch, v, tw); const i = keyAt(shot, ch, t0); if (i >= 0) shot.tracks[ch][i].e = 'linear'; }; // whip and crash: constant speed, then hold
   const along = (ch, want) => Math.sign(travelDir(shot, ch, t0).dot(want)) || 1; // which way along a track or rail goes toward `want`
+  // an arm whose lens is already as low as the floor lets it go: the move is refused before anything is keyed
+  const floorStops = (ch, v) => { const v0 = chan(shot, ch, t0); return !!FLOOR_RIGS[shot.rig.type] && Math.abs(v - v0) > 0.05 && Math.abs(floorFit(shot, ch, clamp(v, ...limits(shot, ch)), t1) - v0) < 0.05; };
   switch (id) {
     case 'dollyIn': P3(pos.addScaledVector(fh, amount)); break;
     case 'dollyOut': P3(pos.addScaledVector(fh, -amount)); break;
@@ -9200,9 +9350,10 @@ function applyPreset(shot, id, amount, t0) {
     case 'trkR': by('travel', along('travel', rt) * amount); break;
     case 'armUp': case 'armDown': { // amount: metres of lens rise; the arm's lift is what gives it
       const reach = shot.rig.type === 'crane' ? pose.c.reach : shot.rig.p.reach, s0 = Math.sin(rad(pose.c.lift)), s1 = clamp(s0 + ((id === 'armUp' ? 1 : -1) * amount) / Math.max(0.5, reach), -1, 1);
+      if (floorStops('lift', deg(Math.asin(s1)))) return null;
       K('lift', deg(Math.asin(s1))); hold(); break;
     }
-    case 'teleOut': by('reach', amount); hold(); break;
+    case 'teleOut': if (floorStops('reach', chan(shot, 'reach', t0) + amount)) return null; by('reach', amount); hold(); break;
     case 'teleIn': by('reach', -amount); hold(); break;
     case 'whipL': snap('pan', pose.c.pan - amount, 0.33); break;
     case 'whipR': snap('pan', pose.c.pan + amount, 0.33); break;
@@ -9219,8 +9370,8 @@ function applyPreset(shot, id, amount, t0) {
     case 'swingL': by('swing', amount); break;
     case 'swingR': by('swing', -amount); break;
     case 'liftUp': by('lift', amount); break;
-    case 'liftDown': by('lift', -amount); break;
-    case 'reachOut': by('reach', amount); break;
+    case 'liftDown': if (floorStops('lift', chan(shot, 'lift', t0) - amount)) return null; by('lift', -amount); break;
+    case 'reachOut': if (floorStops('reach', chan(shot, 'reach', t0) + amount)) return null; by('reach', amount); break;
     case 'reachIn': by('reach', -amount); break;
     case 'rollL': by('roll', amount); break;
     case 'rollR': by('roll', -amount); break;
@@ -9322,9 +9473,11 @@ function buildRig(shot) {
       head.position.copy(pose.rp.tip); head.position.y += hd[3]; head.visible = !hideCam;
     };
   } else if (type === 'spidercam') { // four towers at the corners, a cable from each top to the flying dolly the camera hangs under
-    const W = p.width / 2, Lh = p.length / 2, tops = [[-W, -Lh], [W, -Lh], [W, Lh], [-W, Lh]].map(([x, z]) => { const tw = mast(p.towers); tw.position.set(x, 0, z); baseG.add(tw); return V(x, p.towers + 0.2, z); });
-    const fly = new THREE.Group(); fly.add(box(0.7, 0.22, 0.7, MAT.dark, 0, 0, 0), cyl(0.035, 0.4, MAT.steel, 0, -0.3, 0)); root.add(fly);
-    const lines = tops.map(() => { const s = strut(0.02, MAT.black); root.add(s); return s; }), w = V(0, 0, 0);
+    const W = p.width / 2, Lh = p.length / 2, tops = [[-W, -Lh], [W, -Lh], [W, Lh], [-W, Lh]].map(([x, z]) => { const tw = mast(p.towers); tw.position.set(x, 0, z); tw.userData.part = 'tower'; baseG.add(tw); return V(x, p.towers + 0.2, z); });
+    const fly = new THREE.Group(); fly.add(box(0.7, 0.22, 0.7, MAT.dark, 0, 0, 0), cyl(0.035, 0.4, MAT.steel, 0, -0.3, 0)); fly.userData.part = 'fly'; root.add(fly);
+    // the parts are named so the Library card (thumbs.js) can draw them bolder than real size
+    const lines = tops.map(() => { const s = strut(0.02, MAT.black); s.userData.part = 'cable'; root.add(s); return s; }), w = V(0, 0, 0);
+    camPivot.userData.part = 'cam';
     move = (pose, hideCam) => {
       fly.position.copy(pose.rp.dolly); fly.rotation.y = rad(r.rotY); fly.visible = !hideCam;
       tops.forEach((t, i) => { w.copy(t).applyAxisAngle(UP, rad(r.rotY)).add(V3(r.pos)); spanTo(lines[i], w, pose.rp.dolly); });
@@ -9477,7 +9630,7 @@ function rigLines(shot) {
   }
 }
 
-return { FPS, HEAD_OFF, DOLLY_NAMES, GAUGE_STD, DOOR_H, CRANES, ARMS, AIRCRAFT, reachOf, MOUNTS, CH, RIGS, vmaxOf, isFree, rigOf, canRoll, rollHead, rollUsed, needsDutch, rollNote, rigParams, VARIANTS, variantP, tidyRig, rigLabel, limits, snapT, keysOf, chan, channels, keyAt, TRINITY_H, heightLimits, setKey, setChan, removeKey, keyable, keyAll, ownTracks, hasKeys, animated, moves, scaleTime, nearAngle, rigPose, ext, evalShot, motion, motionAt, shakeAt, pathPoints, travel, makeShot, migrateShot, trackAcross, presetsFor, applyPreset, rigSig, buildRig, rigKit };
+return { FPS, HEAD_OFF, DOLLY_NAMES, GAUGE_STD, DOOR_H, CRANES, ARMS, AIRCRAFT, reachOf, MOUNTS, CH, RIGS, vmaxOf, isFree, rigOf, canRoll, rollHead, rollUsed, needsDutch, rollNote, rigParams, VARIANTS, variantP, tidyRig, rigLabel, limits, snapT, keysOf, chan, channels, keyAt, TRINITY_H, heightLimits, FLOOR_RIGS, FLOOR_GAP, floorUnder, floorChecked, floorFit, paramFit, floorDip, setKey, setChan, removeKey, keyable, keyAll, ownTracks, hasKeys, animated, moves, scaleTime, nearAngle, rigPose, ext, evalShot, motion, motionAt, shakeAt, pathPoints, travel, makeShot, migrateShot, kitToRigs, trackAcross, presetsFor, applyPreset, rigSig, buildRig, rigKit };
 })();
 // ---- src/data.js ----
 const __tvm_data = (() => {
@@ -9499,6 +9652,10 @@ const BODIES = [
   { id: 'alexamini_43', g: 'ARRI', name: 'ARRI Alexa Mini, 2.8K 4:3 anamorphic', w: 23.76, h: 17.82 },
   { id: 'venice2', g: 'Sony', name: 'Sony Venice 2 / Venice, 3:2 full frame', w: 35.9, h: 24.0 },
   { id: 'venice2_65', g: 'Sony', name: 'Sony Venice 2, 5.8K 6:5 anamorphic', w: 24.1, h: 20.2 },
+  // Sony's RIALTO 65 sensor block (CBK-6510XS) for the Venice 2, from Sony's own product page and 29 Oct 2026 release:
+  // announced, due in 2027. Listed now so crews can plan with it; the 17:9, 6.4K and 4.3K modes come in later firmware.
+  { id: 'rialto65', g: 'Sony', name: 'Sony Venice 2 with RIALTO 65 (announced), 9.6K 3:2 Open Gate', hint: 'announced by Sony, not shipping yet: due in 2027', w: 53.75, h: 35.83 },
+  { id: 'rialto65_220', g: 'Sony', name: 'Sony Venice 2 with RIALTO 65 (announced), 9.6K 2.20:1', hint: 'announced by Sony, not shipping yet: due in 2027', w: 53.75, h: 24.44 },
   { id: 'burano', g: 'Sony', name: 'Sony Burano, 8.6K 16:9', w: 35.9, h: 20.2 },
   { id: 'burano_65', g: 'Sony', name: 'Sony Burano, 5.8K 6:5 anamorphic', w: 24.2, h: 20.2 },
   { id: 'fx5', g: 'Sony', name: 'Sony FX5, 5K 3:2 Open Gate', w: 35.9, h: 24.0 },
@@ -9851,6 +10008,9 @@ const __tvm_grade = (() => {
 // It reads the frame straight back off the canvas and draws over it, so whatever later reads the canvas (the live
 // view, the Cut, the video, saved frames, thumbnails) gets the same picture. With no grade and no fisheye it is
 // skipped and costs nothing. Raw WebGL 2: the library build has no post-processing classes to lean on.
+// It also makes motion blur (main.js picks the moments): each moment across the shutter is drawn as usual, read off the
+// canvas and added in linear light to a floating-point picture (light adds up, screen values do not), and the grade and
+// the fisheye then run once on the average, so a blurred frame is graded and bent exactly as a sharp one.
 
 const VS = `#version 300 es
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -9861,12 +10021,14 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 // corners stay where they are; each pixel reads the straight picture at the angle the fisheye would put there.
 const FS = `#version 300 es
 precision highp float;
+precision highp sampler2D; // a motion blur sum holds values far above 1, more than a low-precision read keeps
 uniform sampler2D uSrc;
 uniform vec2 uSize;
 uniform vec3 uWB;
 uniform vec4 uTone; // exposure gain, saturation, contrast, shoulder
 uniform vec4 uFish; // centre x, centre y (device pixels), focal length of the straight picture, of the fisheye
 uniform float uFishR; // corner radius; 0: no fisheye
+uniform float uAcc; // 1: the source is a motion blur sum in linear light, its alpha the number of moments in it
 out vec4 outColor;
 void main() {
   vec2 p = gl_FragCoord.xy;
@@ -9874,7 +10036,9 @@ void main() {
     vec2 d = p - uFish.xy; float r = length(d);
     if (r > 0.001 && r < uFishR) { float a = 2.0 * asin(min(r / (2.0 * uFish.w), 1.0)); p = uFish.xy + d * (uFish.z * tan(a) / r); }
   }
-  vec3 c = texture(uSrc, p / uSize).rgb;
+  vec4 s = texture(uSrc, p / uSize);
+  vec3 c = s.rgb;
+  if (uAcc > 0.5) { vec3 m = max(s.rgb / max(s.a, 1.0), 0.0); c = mix(m * 12.92, 1.055 * pow(m, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, m)); } // the average, back to screen values as a sharp frame has them
   vec3 l = pow(c, vec3(2.2)) * uWB * uTone.x;
   float y = dot(l, vec3(0.2126, 0.7152, 0.0722));
   l = max(mix(vec3(y), l, uTone.y), 0.0);
@@ -9884,6 +10048,18 @@ void main() {
   c = (c - 0.46) * uTone.z + 0.46;
   outColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
+
+// One moment of a motion blur: the frame as drawn, decoded to linear light (the exact sRGB curve three encodes with), added
+// to the sum by blending. Alpha is 1 per moment, so the sum's alpha counts them and the average needs no other number.
+const ACC = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+out vec4 outColor;
+void main() {
+  vec3 c = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0).rgb;
+  outColor = vec4(mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)), 1.0);
+}`;
+const NONE = { wb: [1, 1, 1], gain: 1, sat: 1, con: 1, roll: 0 }; // no grade: the average as it is
 
 // A grade { exposure (stops), contrast, saturation, warmth (each -1 to 1, 0 as scanned) } as the numbers the shader takes.
 function gradeUniforms(g) {
@@ -9897,39 +10073,112 @@ function gradeUniforms(g) {
 function createFinalPass(renderer) {
   const gl = renderer.getContext();
   let prog = null, vao = null, tex = null, tw = 0, th = 0, loc = null, broken = false;
-  function setup() {
+  // acc: the motion blur sum { prog, uSrc, tex, fb, w, h }; false where this computer's graphics cannot hold a floating-point
+  // picture (no EXT_color_buffer_float), and then every frame is drawn sharp.
+  let acc = null, floats = null;
+  const link = (fs) => {
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    prog = p; loc = {}; for (const k of ['uSrc', 'uSize', 'uWB', 'uTone', 'uFish', 'uFishR']) loc[k] = gl.getUniformLocation(p, k);
+    return p;
+  };
+  function setup() {
+    const p = link(FS);
+    prog = p; loc = {}; for (const k of ['uSrc', 'uSize', 'uWB', 'uTone', 'uFish', 'uFishR', 'uAcc']) loc[k] = gl.getUniformLocation(p, k);
     vao = gl.createVertexArray(); tex = gl.createTexture();
   }
+  // The frame just drawn on the canvas, copied into tex (on texture unit 0). False if the pass cannot run here.
+  function grab() {
+    if (broken || renderer.getRenderTarget()) return false;
+    try { if (!prog) setup(); } catch (err) { broken = true; console.warn('Final picture pass unavailable:', err); return false; }
+    const w = gl.drawingBufferWidth, hh = gl.drawingBufferHeight;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    if (w !== tw || hh !== th) { // RGB: a copy from a canvas without alpha into RGBA is not allowed
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, w, hh, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      tw = w; th = hh;
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, hh);
+    return true;
+  }
+  const plain = (w, hh) => { gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true); gl.viewport(0, 0, w, hh); };
+  // The grade (and fisheye) shader over the whole canvas, reading src: the frame as drawn, or with sum the motion blur sum.
+  function draw(p, src, sum) {
+    const w = gl.drawingBufferWidth, hh = gl.drawingBufferHeight;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); plain(w, hh);
+    gl.useProgram(prog); gl.bindVertexArray(vao);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src);
+    gl.uniform1i(loc.uSrc, 0); gl.uniform2f(loc.uSize, w, hh); gl.uniform1f(loc.uAcc, sum ? 1 : 0);
+    gl.uniform3f(loc.uWB, p.wb[0], p.wb[1], p.wb[2]); gl.uniform4f(loc.uTone, p.gain, p.sat, p.con, p.roll);
+    const f = p.fish; gl.uniform4f(loc.uFish, f ? f.cx : 0, f ? f.cy : 0, f ? f.f : 1, f ? f.fp : 1); gl.uniform1f(loc.uFishR, f ? f.R : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  const dropSum = () => { if (acc && acc.tex) { gl.deleteTexture(acc.tex); gl.deleteFramebuffer(acc.fb); acc.tex = acc.fb = null; acc.w = acc.h = 0; } };
+  // The sum, the size of the canvas: half floats (filterable, and blendable without another extension) hold 32 moments
+  // well inside what an 8-bit frame can show. A size the graphics cannot hold just fails this once.
+  function sumReady() {
+    if (acc === false || broken) return false;
+    const w = gl.drawingBufferWidth, hh = gl.drawingBufferHeight;
+    try {
+      if (!prog) setup();
+      if (!acc) { if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no floating-point pictures'); const p = link(ACC); acc = { prog: p, uSrc: gl.getUniformLocation(p, 'uSrc'), tex: null, fb: null, w: 0, h: 0 }; }
+    } catch (err) { console.warn('Motion blur unavailable, frames are drawn sharp:', err); acc = false; return false; }
+    if (acc.tex && acc.w === w && acc.h === hh) return true;
+    dropSum();
+    acc.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, acc.tex);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, hh, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    acc.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, acc.tex, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null);
+    if (!ok) { dropSum(); return false; }
+    acc.w = w; acc.h = hh;
+    return true;
+  }
+  const sumFits = () => !!(acc && acc.tex && acc.w === gl.drawingBufferWidth && acc.h === gl.drawingBufferHeight);
   return {
     // p: null (leave the frame as drawn), or { wb, gain, sat, con, roll } from gradeUniforms, plus fish: { cx, cy, f, fp, R } in device pixels.
     apply(p) {
-      if (!p || broken || renderer.getRenderTarget()) return;
-      try { if (!prog) setup(); } catch (err) { broken = true; console.warn('Final picture pass unavailable:', err); return; }
-      const w = gl.drawingBufferWidth, hh = gl.drawingBufferHeight;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-      if (w !== tw || hh !== th) { // RGB: a copy from a canvas without alpha into RGBA is not allowed
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, w, hh, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        tw = w; th = hh;
-      }
-      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, hh);
-      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.STENCIL_TEST);
-      gl.colorMask(true, true, true, true); gl.viewport(0, 0, w, hh);
-      gl.useProgram(prog); gl.bindVertexArray(vao);
-      gl.uniform1i(loc.uSrc, 0); gl.uniform2f(loc.uSize, w, hh);
-      gl.uniform3f(loc.uWB, p.wb[0], p.wb[1], p.wb[2]); gl.uniform4f(loc.uTone, p.gain, p.sat, p.con, p.roll);
-      const f = p.fish; gl.uniform4f(loc.uFish, f ? f.cx : 0, f ? f.cy : 0, f ? f.f : 1, f ? f.fp : 1); gl.uniform1f(loc.uFishR, f ? f.R : 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
+      if (!p || !grab()) return;
+      draw(p, tex, false);
       renderer.resetState(); // three keeps its own record of the GL state: it must not trust it after this
     },
+    // Motion blur. canBlur: whether it can be had here. blurStart: an empty sum the size of the canvas (false: draw sharp).
+    // blurAdd: the frame just drawn (without the final pass) joins the sum. blurShow: the average so far, graded and bent by p
+    // (null: no grade), onto the canvas. blurFree: give the sum's memory back (a 3840-pixel sum is about 60 MB).
+    canBlur() { if (floats == null) floats = !!gl.getExtension('EXT_color_buffer_float'); return acc !== false && !broken && floats; },
+    blurStart() {
+      if (renderer.getRenderTarget() || !sumReady()) { renderer.resetState(); return false; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb); plain(acc.w, acc.h);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      renderer.resetState();
+      return true;
+    },
+    blurAdd() {
+      if (!sumFits() || !grab()) return false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb); plain(acc.w, acc.h);
+      gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(acc.prog); gl.bindVertexArray(vao); gl.uniform1i(acc.uSrc, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      renderer.resetState();
+      return true;
+    },
+    blurShow(p) {
+      if (!sumFits() || broken || renderer.getRenderTarget()) return false;
+      draw(p || NONE, acc.tex, true);
+      renderer.resetState();
+      return true;
+    },
+    blurFree() { dropSum(); },
   };
 }
 
@@ -10060,7 +10309,7 @@ const keyLight = new THREE.DirectionalLight(0xffffff, 1.6); keyLight.position.se
 const fx = createFx();
 const finalPass = createFinalPass(renderer); // the grade and the fisheye, over the whole frame (grade.js)
 const RT = new Map(); // scan id -> { mesh, root, samples }
-const view = { w: 1, h: 1, gate: null, fps: 0, slow: false }; // slow: the picture keeps drawing slowly (see pace)
+const view = { w: 1, h: 1, gate: null, fps: 0, slow: false, crop: null }; // slow: the picture keeps drawing slowly (see pace); crop: see cropGate
 
 // ---------- scans ----------
 const UPQ = {
@@ -10490,7 +10739,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (navLocked()) return;
   const k = (cam.fov / 60) * 0.0032;
   if (A.U.plan) {
-    const s = (cam.position.y - planFloor()) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 2 / view.h;
+    const s = (cam.position.y - planBase()) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 2 / view.h; // the floor the plan is of, so the floor stays under the pointer upstairs too
     if (drag.kind === 'pan' || drag.kind === 'look') { cam.translateX(-dx * s); cam.translateY(dy * s); }
     else cam.rotation.z -= dx * 0.005;
   } else if (drag.kind === 'look') {
@@ -10520,12 +10769,14 @@ canvas.addEventListener('wheel', (e) => {
   if (e.altKey && A.U.look) { navHooks.focusPull(-e.deltaY); return; }
   if ((e.ctrlKey || e.metaKey) && A.U.look) { navHooks.zoomLens(-e.deltaY); return; }
   const amt = -e.deltaY * 0.0022 * A.U.speed * (e.shiftKey ? 4 : 1);
-  if (A.U.plan) cam.position.y = Math.max(planFloor() + 1, cam.position.y * (1 - clamp(amt * 0.08, -0.3, 0.3)));
+  if (A.U.plan) cam.position.y = Math.max(planBase() + 1, cam.position.y * (1 - clamp(amt * 0.08, -0.3, 0.3)));
   else cam.translateZ(-amt);
   notifyMoved();
 }, { passive: false });
 
 function planFloor() { let g = 0, n = 0; for (const s of A.S.scans) { const st = statCache.get(s.id); if (st) { g += st.ground; n++; } } return n ? g / n : 0; }
+// The floor of the level the plan is of (upstairs when the plan was drawn there): what the Plan's scale bar measures from.
+function planBase() { return A.U.planLevel ?? planFloor(); }
 const statCache = new Map();
 function refreshStats() { statCache.clear(); for (const s of A.S.scans) { const st = scanStats(s); if (st) statCache.set(s.id, st); } buildFloorIndex(); }
 const getStats = (id) => statCache.get(id);
@@ -10554,10 +10805,10 @@ function updateNav(dt) {
     cam.getWorldDirection(fwd);
     right.set(1, 0, 0).applyQuaternion(cam.quaternion);
     const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-    const scale = Math.max(1, (cam.position.y - planFloor()) * 0.25);
+    const scale = Math.max(1, (cam.position.y - planBase()) * 0.25);
     target.addScaledVector(upv, f * sp * scale * 0.4).addScaledVector(right, r * sp * scale * 0.4);
     target.y = 0;
-    cam.position.y = Math.max(planFloor() + 1, cam.position.y * (1 - u * dt * 0.9));
+    cam.position.y = Math.max(planBase() + 1, cam.position.y * (1 - u * dt * 0.9));
   } else {
     cam.getWorldDirection(fwd);
     right.set(1, 0, 0).applyQuaternion(cam.quaternion); right.y = 0; right.normalize();
@@ -10681,12 +10932,20 @@ function pace() {
   if (okFor >= 6) view.slow = false;
   if (auto && fastFor >= 10 && lv < LEVELS.indexOf(autoTop) && !autoBad.has(LEVELS[lv + 1])) { fastFor = 0; autoQ = LEVELS[lv + 1]; applyQuality(true); }
 }
+let crop = null; // { px }: only the frame is drawn, px on its longer side (cropGate)
 function applyQuality(force) {
   const q = QUALITY[qualityNow()] || QUALITY.balanced;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const ratio = A.U.recRatio ? A.U.recRatio : dpr * (still ? q.stillRes * Math.max(0.7, stillMul) : q.moveRes * autoScale);
   const detail = (A.U.recRatio ? q.stillDetail : still ? q.stillDetail * stillMul : q.moveDetail * autoDetail) * (A.U.detailMul || 1);
-  if (force || Math.abs(ratio - curRatio) > 0.02) { curRatio = ratio; renderer.setPixelRatio(ratio); renderer.setSize(view.w, view.h, false); invalidate(); }
+  if (crop && view.gate) { // the canvas takes the frame's shape and the camera draws only the frame: see cropGate
+    const g = view.gate, gl = renderer.getContext(), vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    const lim = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), vp[0], vp[1], renderer.capabilities.maxTextureSize);
+    const s = Math.min(crop.px / Math.max(1, g.w, g.h), lim / Math.max(1, g.w, g.h), Math.sqrt(36e6 / Math.max(1, g.w * g.h)));
+    const W = Math.max(1, Math.round(g.w * s)), H = Math.max(1, Math.round(g.h * s));
+    if (force || canvas.width !== W || canvas.height !== H || renderer.getPixelRatio() !== 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); invalidate(); }
+    cam.setViewOffset(view.w, view.h, g.x, g.y, g.w, g.h); view.crop = { x: g.x, y: g.y, w: g.w, h: g.h }; curRatio = 0;
+  } else if (force || Math.abs(ratio - curRatio) > 0.02) { curRatio = ratio; renderer.setPixelRatio(ratio); renderer.setSize(view.w, view.h, false); invalidate(); }
   if (Math.abs(detail - curDetail) > 0.01) { curDetail = detail; spark.lodSplatScale = detail; invalidate(); }
 }
 function resize() {
@@ -10700,9 +10959,14 @@ new ResizeObserver(resize).observe(stage);
 const applyResolution = resize;
 
 let last = performance.now(), lastRender = 0, fpsAcc = 0, fpsN = 0;
+// A held picture: while a frame is drawn on its own (a saved frame, the video, the paused Cut monitor building its motion
+// blur) the loop leaves the view alone and asks hold(now) instead; false ends the hold and the loop carries on as usual.
+let hold = null;
+function holdView(fn) { hold = fn || null; if (!hold) invalidate(); }
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (hold) { const fn = hold; let keep = false; try { keep = fn(now); } catch (err) { console.warn(err); } if (keep) return; if (hold === fn) hold = null; dirty = true; if (hold) return; }
   updateNav(dt);
   frameHooks.pre(dt);
   const nowStill = !A.U.playing && now - lastMotion > 260;
@@ -10728,9 +10992,75 @@ function loop(now) {
 function start() { resize(); requestAnimationFrame(loop); }
 
 // Render now and return the canvas, for frame grabs taken in the same tick.
-function renderNow() { cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); return canvas; }
+function renderNow() { renderRaw(); finalPass.apply(frameHooks.picture()); return canvas; }
+// The scene as drawn, before the final pass: one moment of a motion blur.
+function renderRaw() { cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); renderer.render(scene, cam); return canvas; }
 
-return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, isKeyDown, planFloor, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, qualityNow, setQuality, applyFilter, applyResolution, start, renderNow };
+// ---------- frames drawn on their own ----------
+// Spark sorts the splats for the view on a worker, a frame or more behind the camera, so a frame drawn the moment the
+// camera has moved can have its splats in the order meant for the last view. A frame drawn on its own (a saved frame, a
+// frame of the video, each moment of a motion blur) waits until the sort is for where the camera is now: sortReady asks
+// for that sort (as drawing a frame would) and says whether it has landed, with Spark's own test for "the camera moved".
+const _sp = new THREE.Vector3(), _sd = new THREE.Vector3();
+function sortReady() {
+  if (!RT.size || !spark.sortedCenter) return true; // no scan: nothing to sort
+  cam.updateMatrixWorld(); cam.getWorldPosition(_sp); cam.getWorldDirection(_sd);
+  if (!spark.sorting && !spark.sortDirty && spark.sortedCenter.distanceTo(_sp) <= 0.0011 && spark.sortedDir.dot(_sd) >= 0.9989) return true;
+  spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {});
+  return false;
+}
+// Waits for that sort, up to ms (a slow computer still gets its frame); abort() is asked as it waits. True once sorted.
+async function sortSettled(ms = 800, abort) {
+  const t0 = performance.now();
+  while (!sortReady()) {
+    if ((abort && abort()) || performance.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 4)); // the sort runs on a worker and a GPU read-back, not on the frame clock
+  }
+  return true;
+}
+// Keeps drawing for ms so the scan's detail catches up with a new view while the loop is held (the picture on screen is
+// the frozen one, see cropGate).
+async function settleView(ms, abort) {
+  const t0 = performance.now();
+  do { renderRaw(); await new Promise((r) => requestAnimationFrame(r)); } while (performance.now() - t0 < ms && !(abort && abort()));
+}
+// The frame alone, px pixels on its longer side: the canvas takes the frame's shape and the camera draws only what is
+// inside the frame (a view offset over the gate), so a tall 9:16 frame gets its full 3840 pixels where drawing the whole
+// wide view that big would not fit the graphics card. The picture on screen is frozen meanwhile (a copy laid over the
+// canvas), and the grade and the fisheye run on the frame as they do live (main.js reads view.crop). uncrop puts the
+// view back exactly. Call again for a new frame shape (each shot of a video).
+const fz = document.createElement('canvas');
+fz.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+canvas.after(fz);
+function cropGate(px) {
+  if (!view.gate) return null;
+  if (!crop) { renderNow(); fz.width = canvas.width; fz.height = canvas.height; fz.getContext('2d').drawImage(canvas, 0, 0); fz.style.display = 'block'; }
+  crop = { px }; applyQuality(true);
+  return { w: canvas.width, h: canvas.height };
+}
+function uncrop() { // true if there was a crop to undo (the view is then at its live size again)
+  if (!crop) return false;
+  crop = null; view.crop = null; cam.clearViewOffset(); applyQuality(true);
+  renderNow(); // the live picture is on the canvas before the frozen one is lifted: no blank frame between
+  fz.style.display = 'none'; fz.width = fz.height = 1;
+  return true;
+}
+// While a video is made, each finished frame is shown in its place on the frozen picture, so the screen follows along.
+function freezeShow() {
+  const g = view.gate; if (!crop || !g || fz.style.display === 'none') return;
+  const k = fz.width / view.w; fz.getContext('2d').drawImage(canvas, 0, 0, canvas.width, canvas.height, g.x * k, g.y * k, g.w * k, g.h * k);
+}
+// Motion blur, drawn by main.js moment by moment (grade.js keeps the sum): can, start an empty sum, add the frame just
+// drawn with renderRaw, show the average graded as this frame would be, free the memory.
+const blur = {
+  can: () => finalPass.canBlur(),
+  start: () => finalPass.blurStart(),
+  add: () => finalPass.blurAdd(),
+  show: () => finalPass.blurShow(frameHooks.picture()),
+  free: () => finalPass.blurFree(),
+};
+
+return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, qualityNow, setQuality, applyFilter, applyResolution, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur };
 })();
 // ---- src/walks.js ----
 const __tvm_walks = (() => {
@@ -11628,13 +11958,13 @@ return { evalShot: __tvm_shots.evalShot, pathPoints: __tvm_shots.pathPoints, tra
 const __tvm_thumbs = (() => {
 const THREE = __TVV.three;
 const { renderer, invalidate } = __tvm_viewer;
-const { buildProp, defaultParams } = __tvm_props;
+const { buildProp, defaultParams, MAT } = __tvm_props;
 const SH = __tvm_shots;
 // Small pictures of the library models, drawn with the app's own renderer the first time the
 // library opens. Each is rendered into a corner of the main canvas, copied out, and kept.
 // import * as THREE from 'three';
 // import { renderer, invalidate } from './viewer.js';
-// import { buildProp, defaultParams } from './props.js';
+// import { buildProp, defaultParams, MAT } from './props.js';
 // import * as SH from './shots.js';
 
 const W = 264, H = 198, cache = new Map();
@@ -11649,6 +11979,19 @@ function setup() {
   holder = new THREE.Group(); tscene.add(holder);
   tcam = new THREE.PerspectiveCamera(24, W / H, 0.05, 500);
 }
+// At card size a Spidercam's real 2 cm cables and dark flying unit all but vanish on the dark card, so the card draws them
+// bolder: thick light cables, a bigger orange flying unit and camera, and stouter towers. The rig in the scene keeps its real sizes.
+const CABLE = new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.6, metalness: 0.2 });
+function boldSpider(g) {
+  const part = (k) => { const a = []; g.traverse((o) => { if (o.userData.part === k) a.push(o); }); return a; };
+  const [fly] = part('fly'), [cam] = part('cam');
+  if (!fly || !cam) return;
+  fly.scale.setScalar(2.2); fly.position.y += 0.7; fly.children[0].material = MAT.orange; // lifted so the bigger camera still hangs under it
+  cam.scale.setScalar(2.6);
+  for (const t of part('tower')) t.scale.set(1.7, 1, 1.7);
+  for (const s of part('cable')) { s.scale.x = s.scale.y = 6; s.lookAt(fly.position); s.scale.z = s.position.distanceTo(fly.position); s.children[0].material = CABLE; }
+  g.updateMatrixWorld(true);
+}
 function make(key) {
   if (key.startsWith('rig:')) {
     const [, type, variant] = key.split(':'), p = SH.variantP(type, variant); // the Library's ready-made versions: 360 track, low mode, Trinity and the rest
@@ -11659,6 +12002,7 @@ function make(key) {
     if (type === 'spidercam') { Object.assign(shot.rig.p, { width: 7, length: 4, towers: 4.5 }); shot.base.cy = 2.2; }
     if (type === 'mount') { shot.base.pos = [0, 1.2, -1.45]; shot.base.pan = 180; shot.base.tilt = -4; } // a hood mount, its cups on a hatchback's bonnet, looking back through the windscreen
     const rig = SH.buildRig(shot); rig.update(SH.evalShot(shot, 0), false, 0);
+    if (type === 'spidercam') boldSpider(rig.group);
     if (type === 'mount') return new THREE.Group().add(buildProp({ kind: 'hatch', p: defaultParams('hatch') }), rig.group); // the car it rides, so the card reads at a glance
     return rig.group;
   }
@@ -12626,11 +12970,13 @@ function solve(type, common, poses, times, dur, env, opt) {
     if (SH.CH[ch].vec) { const lim = SH.heightLimits(shot); if (lim) for (const h of hs) if (h < lim[0] - 0.02 || h > lim[1] + 0.02) return null; continue; }
     const [lo, hi] = SH.limits(shot, ch); if (SH.CH[ch].dof) for (const x of v) if (x < lo - 0.02 || x > hi + 0.02) return null;
   }
+  // a jib, crane or arm keeps its lens a hand's width over the floor (shots.js floorFit): a position lower than that is for another rig
+  if (SH.FLOOR_RIGS[realType] && poses.some((p, i) => { const c = { ...shot.base }; for (const [ch, v] of Object.entries(chans)) c[ch] = v[i]; const at = SH.rigPose(shot, c).pos, g = SH.floorUnder(shot, at); return g != null && at.y < g + SH.FLOOR_GAP - 0.02; })) return null;
   for (const [ch, v] of Object.entries(chans)) {
     const same = v.every((x) => JSON.stringify(x) === JSON.stringify(v[0]) || (!Array.isArray(x) && Math.abs(x - v[0]) < (ch === 'lens' ? 0.3 : ch === 'focus' ? Math.abs(v[0]) * 0.03 : 0.02)));
     if (same || times.length < 2) continue;
     shot.tracks[ch] = [];
-    v.forEach((x, i) => SH.setKey(shot, ch, times[i], x));
+    SH.floorChecked(() => v.forEach((x, i) => SH.setKey(shot, ch, times[i], x))); // the floor was checked above, for the whole pose
     if (opt.lin) for (const k of shot.tracks[ch]) k.e = 'linear';
   }
   return shot;
@@ -13693,8 +14039,8 @@ function vecNum(obj, key, i, opts = {}) {
 function slider(obj, key, { min, max, step = 0.01, fmt = (v) => v.toFixed(2), onset } = {}) {
   const val = h('span', { class: 'val' }, fmt(obj[key]));
   const el = h('input', { type: 'range', min, max, step, value: obj[key] });
-  el.addEventListener('input', () => { obj[key] = parseFloat(el.value); val.textContent = fmt(obj[key]); onset && onset(); live(); });
-  el.addEventListener('change', done);
+  el.addEventListener('input', () => { obj[key] = parseFloat(el.value); onset && onset(); val.textContent = fmt(obj[key]); live(); }); // the value kept, if onset stopped it short
+  el.addEventListener('change', () => { el.value = obj[key]; done(); });
   el.sync = () => { if (document.activeElement !== el) { el.value = obj[key]; val.textContent = fmt(obj[key]); } }; // for values that change under it, with the playhead
   return [el, val];
 }
@@ -13888,7 +14234,7 @@ function absorbNav() {
       if (jj < 1e-10) continue;
       const [lo, hi] = SH.limits(shot, ch), step = d.dot(J) / jj, cap = def.unit === '\u00b0' ? 20 : Infinity; /* an angle moves at most 20 degrees a frame, so a camera far from its arm cannot spin the swing round many turns */
       const nv = clamp(c[ch] + clamp(step, -cap, cap), lo, hi);
-      if (Math.abs(nv - c[ch]) > 1e-5) { put(ch, nv); c[ch] = nv; }
+      if (Math.abs(nv - c[ch]) > 1e-5) { put(ch, nv); c[ch] = SH.chan(shot, ch, t); } /* what was kept: an arm's lens stops over the floor (shots.js floorFit) */
     }
   }
   if (shot.aim.mode !== 'target') {
@@ -14164,18 +14510,19 @@ function setFocus(shot, dist, { final = true } = {}) { if (shot.focusOn && LK.pr
 // ---------- thumbnails and frame grabs ----------
 // A grab is the shot's frame, `size` wide: every thumbnail the same width, whichever job drew it (the outline, the Cut's
 // cards and the shot list share them). With long, a saved frame: as big as the picture drawn, up to `size` on its longer side.
+// ready: the canvas already holds the finished frame (a motion blur), so it is not drawn again.
 const THUMB_W = 640;
-function grabFrame(size = THUMB_W, type = 'image/jpeg', long = false) {
+function grabFrame(size = THUMB_W, type = 'image/jpeg', long = false, ready = false) {
   const g = view.gate; if (!g) return null;
-  const cv = VW.renderNow();
-  const k = cv.width / view.w, sc = long ? Math.min(k * 1.01, size / Math.max(g.w, g.h)) : size / g.w; // 1%: the canvas is whole pixels, so 3840 is not missed by one
+  const cv = ready ? canvas : VW.renderNow(), cr = view.crop; // cropped: the canvas is the frame alone (VW.cropGate)
+  const k = cv.width / (cr ? cr.w : view.w), sc = long ? Math.min(k * 1.01, size / Math.max(g.w, g.h)) : size / g.w; // 1%: the canvas is whole pixels, so 3840 is not missed by one
   const w = Math.round(g.w * sc), hh = Math.round(g.h * sc);
   const out = h('canvas', { width: w, height: hh });
-  out.getContext('2d').drawImage(cv, g.x * k, g.y * k, g.w * k, g.h * k, 0, 0, w, hh);
+  out.getContext('2d').drawImage(cv, cr ? 0 : g.x * k, cr ? 0 : g.y * k, cr ? cv.width : g.w * k, cr ? cv.height : g.h * k, 0, 0, w, hh);
   return out.toDataURL(type, 0.82);
 }
 function grabThumb() {
-  const shot = lookShot(); if (!shot || !RT.size || U.pbPreview || U.recording || U.cutOpen) return; // never while the view is borrowed
+  const shot = lookShot(); if (!shot || !RT.size || U.pbPreview || U.recording || U.cutOpen || frameBusy) return; // never while the view is borrowed
   applyView();
   const url = grabFrame(THUMB_W);
   if (url) { A.T[shot.id] = url; const img = document.querySelector(`#left img[data-shot="${shot.id}"]`); if (img) img.src = url; else renderLeft(); saveLocal(); }
@@ -14226,9 +14573,6 @@ function renderTools() { // tools that work in a scan are greyed out, with the r
     onclick: () => { if (off) return toast(`${why}.`, 3500); if (t.id !== 'select' && toolOn(t)) return setTool('select'); if (t.action) t.action(); else setTool(t.id); } }, icon(t.icon), h('span', null, t.name)); }));
 }
 const runFmt = (sec) => { const s = Math.round(sec); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-// The scan, shot count and running time used to sit here as chips. The scans are in the outline and the count and
-// running time are on the Cut tab, so the row is left clear.
-function renderCtx() { $('#ctx').replaceChildren(); }
 // The Library opens where it was left, so the next camera or the next chair is one click away. The outline's + buttons
 // open it on their own page.
 function cameraMenu() { openLibrary('Cameras on rigs'); }
@@ -14915,18 +15259,25 @@ function exportDialog() {
   const card = (title, body, ctl, off, wide) => h('div', { class: 'xp-card' + (off ? ' off' : '') + (wide ? ' wide' : '') }, h('h3', null, title), h('p', null, body), h('div', { class: 'btns' }, ctl));
   const size = selectEl([{ v: 1080, name: '1920 × 1080' }, { v: 720, name: '1280 × 720' }], s.cut.size, (v) => { s.cut.size = Number(v); commit(); });
   size.title = 'Size of the video';
+  // Motion blur from each shot's shutter, for the video and saved frames. A browser without WebCodecs records the cut as it
+  // plays, and that cannot draw it; nor can graphics without floating-point pictures (the check is then off and greyed).
+  const canBlur = VW.blur.can(), liveRec = !window.VideoEncoder, blurText = (on) => (on ? ', with its motion blur' : '');
+  const frameNote = h('span', null, blurText(canBlur && blurWanted()));
+  const blurChk = check('Motion blur from each shot\'s shutter', () => canBlur && blurWanted(), (v) => { if (v) delete s.cut.blur; else s.cut.blur = false; commit(); frameNote.textContent = blurText(v); },
+    canBlur ? 'Each moving frame is drawn several times across the moment its shutter is open and blended, as a real camera blurs movement. Saved frames get it too.' : 'This computer\'s graphics cannot draw motion blur, so frames are sharp.');
+  if (!canBlur) blurChk.querySelector('input').disabled = true;
   modal(h('div', { class: 'dlg wide' }, xBtn(closeModal),
     h('span', { class: 'eyebrow' }, 'Export'), h('h2', null, 'Take it to the crew'),
     h('p', { class: 'sub' }, `${s.name}: ${pl(s.shots.length, 'shot')}${n ? (n < s.shots.length ? `, ${n} of them in the cut (${runFmt(cutRuntime())})` : `, ${runFmt(cutRuntime())} in the cut`) : ''}. Files are saved to your Downloads folder.`),
     h('div', { class: 'xp' },
-      card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : `${n === 1 ? 'Your shot' : `All ${n} shots in order`} as one MP4, rendered frame by frame at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion.`, [size, B('Export video', exportCut, !n || !has, 'pri')], !n || !has, true),
+      card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : `${n === 1 ? 'Your shot' : `All ${n} shots in order`} as one MP4, ${liveRec ? 'recorded as the cut plays' : 'rendered frame by frame'} at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion. ${liveRec ? 'This browser records the cut as it plays, so the video has no motion blur. Chrome renders it frame by frame, with motion blur.' : canBlur ? 'Motion blur draws each moving frame 8 times, so the video takes several times longer to make.' : ''}`, [size, blurChk, B('Export video', exportCut, !n || !has, 'pri')], !n || !has, true),
       card('Shot list', 'A frame of every shot with its slate, lens, frame rate, height, rig and move, then the floor plan, the kit list and your notes.', [B('Print or save as PDF', () => openSheet().then(() => { if (sheetOpen()) setTimeout(() => window.print(), 400); }), false, 'pri'), B('Spreadsheet (CSV)', exportCsv, !s.shots.length)]),
       card('Floor plan', has ? 'The scan from straight above, with every camera, person and note labelled.' : 'Load the scan to draw the floor plan.', [B('Save as PNG', savePlanPng, !has)], !has),
-      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? `What ${slated(shot)} sees, at full size (up to 3840 pixels), in its own colour.` : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has)], !shot || !has))), { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
+      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has)], !shot || !has))), { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
 }
 $('#projName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
-$('#projName').addEventListener('change', (e) => { S().name = e.target.value.trim() || 'Untitled recce'; e.target.value = S().name; commit(); renderCtx(); });
+$('#projName').addEventListener('change', (e) => { S().name = e.target.value.trim() || 'Untitled recce'; e.target.value = S().name; commit(); });
 
 // ---------- left: outline ----------
 function section(title, count, onAdd, rows, emptyText, addTitle, extra) {
@@ -14989,9 +15340,11 @@ function renderRight() {
   const it = selected(), el = $('#right');
   const key = it && U.sel ? U.sel.t + U.sel.id : 'scene', top = key === rightKey ? el.scrollTop : 0; rightKey = key;
   if (!it || !U.sel) {
-    if (!RT.size) { // nothing to set yet: say what this panel is for
+    if (!RT.size) { // no scan yet: say what this panel is for, and let the DP set up the camera package before the scan arrives
       el.replaceChildren(h('div', { class: 'insp-h' }, h('span', { class: 'kind' }, 'Settings'), h('div', { class: 'title static' }, 'Nothing selected'),
-        h('p', { class: 'lead' }, S().scans.length ? 'Load the scan, then select a camera, a person or a note: its settings show here.' : 'Add a scan to begin. Whatever you select shows its settings here.')));
+        h('p', { class: 'lead' }, S().scans.length ? 'Load the scan, then select a camera, a person or a note: its settings show here.' : 'Add a scan to begin. Whatever you select shows its settings here.')),
+        cameraPackageGroup());
+      tidyPanel(el); el.scrollTop = top;
       return;
     }
     el.replaceChildren(...flat(scenePanel()));
@@ -15077,7 +15430,8 @@ function roomCheckSoon(id, sig) {
     roomFor = '';
     if (U.recording || U.pbPreview || pbBusy) return roomCheckSoon(id, sig); // the scene is on loan: ask again in a moment
     const s = find('shot', id); if (!s || moveSig(s) !== sig) return;
-    U.moveChk = { id, sig, r: RT.size ? IT.moveCheck(s) : null };
+    const moving = s.rig.type !== 'free' && s.rig.type !== 'mount' && SH.moves(s);
+    U.moveChk = { id, sig, r: RT.size && moving ? IT.moveCheck(s) : null, dip: RT.size ? SH.floorDip(s) : null }; // dip: when an arm's lens is under the floor
     if (roomDraw) roomDraw();
     invalidate();
   }, 700);
@@ -15260,12 +15614,15 @@ function shotPanel(shot) {
   };
   // The whole move is checked for room by itself a moment after it changes (see roomCheckSoon), and the answer is a line here.
   const drawRoom = () => {
-    if (shot.rig.type === 'free' || shot.rig.type === 'mount' || !SH.moves(shot)) { checkEl.hidden = true; return; }
+    const moving = shot.rig.type !== 'free' && shot.rig.type !== 'mount' && SH.moves(shot);
+    if (!moving && !SH.FLOOR_RIGS[shot.rig.type]) { checkEl.hidden = true; return; } // a jib, crane or arm that stays put is still checked for the floor
     const sig = moveSig(shot), c = U.moveChk && U.moveChk.id === shot.id ? U.moveChk : null;
     if (!c || c.sig !== sig) roomCheckSoon(shot.id, sig);
-    checkEl.hidden = !c; if (!c) return;
-    checkEl.className = 'tip keep ' + (c.r ? (c.r.clear ? 'ok' : 'bad') : '');
-    checkEl.replaceChildren(...(!c.r ? ['The room check along the move needs a loaded scan.'] : c.r.clear ? ['Room along the whole move: the rig is clear from the first frame to the last.']
+    const dip = !!c && c.dip != null; // an arm's lens under the floor (an older shot) is said first
+    checkEl.hidden = !c || (!moving && !dip); if (checkEl.hidden) return;
+    checkEl.className = 'tip keep ' + (dip ? 'bad' : c.r ? (c.r.clear ? 'ok' : 'bad') : '');
+    checkEl.replaceChildren(...(dip ? (moving ? [`The lens goes below the floor at ${c.dip.toFixed(1)} s. `, h('button', { class: 'linkbtn', onclick: () => setTime(shot, c.dip) }, 'Show me')] : ['The lens is below the floor: raise the arm until it clears.'])
+      : !c.r ? ['The room check along the move needs a loaded scan.'] : c.r.clear ? ['Room along the whole move: the rig is clear from the first frame to the last.']
       : [`The rig runs into the scan at ${c.r.t.toFixed(1)} s. `, h('button', { class: 'linkbtn', onclick: () => setTime(shot, c.r.t) }, 'Show me')]));
   };
   roomDraw = drawRoom;
@@ -15322,6 +15679,9 @@ function shotPanel(shot) {
   inspLive.push(drawOptics); inspLive.push(drawSpeed); inspLive.push(() => { const now = performance.now(); if (now - fitAt > 250) { fitAt = now; drawFit(); } });
   const custom = shot.body === 'custom';
   const rigEdit = () => { clampToRig(shot); rebuildHelpers(); setupGizmo(); drawOptics(); drawFit(); invalidate(); };
+  // A jib's arm length, a pivot height or a crane's longest reach stops where an arm's lens would go through the floor at
+  // the playhead (shots.js paramFit); the slider's own value catches up as the drag ends.
+  const floorEdit = (k) => { let was = shot.rig.p[k]; return () => { shot.rig.p[k] = SH.paramFit(shot, k, was, shot.rig.p[k], tSec(shot)); was = shot.rig.p[k]; rigEdit(); }; };
   const aimMode = () => (shot.aim.mode === 'target' ? (shot.aim.prop && LK.propById(shot.aim.prop) ? 'prop' : 'target') : 'keys');
   const subjects = () => S().props.filter((x) => !LK.camLoops(shot, x.id));
   const nearestSubject = () => { // whoever sits closest to the middle of the frame
@@ -15363,7 +15723,7 @@ function shotPanel(shot) {
           const opts = known || crane ? d.options : [['', k === 'model' && shot.rig.type === 'arm' ? `Another arm, ${SH.reachOf(shot.rig.p).toFixed(1)} m reach` : 'Choose'], ...d.options];
           return selectEl(opts.map(([v, name]) => ({ v, name })), known ? shot.rig.p[k] : crane ? 'custom' : '', (v) => { if (v === '') return; shot.rig.p[k] = v; if (d.set) d.set(shot.rig.p, v, shot); clampToRig(shot); commit(); refresh(); });
         })())
-        : field(d.label, ...slider(shot.rig.p, k, { min: d.min, max: d.max, step: d.step, fmt: (v) => (d.unit === 'm' ? fmtLen(v) : `${+v.toFixed(1)}${d.unit}`), onset: rigEdit }))),
+        : field(d.label, ...slider(shot.rig.p, k, { min: d.min, max: d.max, step: d.step, fmt: (v) => (d.unit === 'm' ? fmtLen(v) : `${+v.toFixed(1)}${d.unit}`), onset: floorEdit(k) }))),
       !SH.isFree(shot) ? field('Turn the rig', ...slider(shot.rig, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset: rigEdit })) : null,
       rig.hgt && rig.hgt[1] < 100 ? h('p', { class: 'tip', style: { margin: '0 0 4px' } }, (() => { const l = SH.heightLimits(shot); return `Lens works from ${fmtLen(l[0])} to ${fmtLen(l[1])} over the floor it is on.`; })()) : null,
       fitEl, speedEl, checkEl,
@@ -15885,7 +16245,7 @@ function keyPointer(e, shot, ch, k, comp) {
     applyMove(shot, mv, (ddx / laneWidth()) * shot.dur);
     if (g) {
       const dv = (-ddy / (g.H - 2 * g.pad)) * (g.hi - g.lo), [lo, hi] = SH.limits(shot, ch);
-      for (const s of mv.sel) if (s.ch === ch) s.k.v = Array.isArray(s.v0) ? s.v0.map((x, i) => (i === comp ? +(x + dv).toFixed(4) : x)) : +clamp(g.inv(g.f(s.v0) + dv), lo, hi).toFixed(4);
+      for (const s of mv.sel) if (s.ch === ch) s.k.v = Array.isArray(s.v0) ? s.v0.map((x, i) => (i === comp ? +(x + dv).toFixed(4) : x)) : +clamp(SH.floorFit(shot, ch, clamp(g.inv(g.f(s.v0) + dv), lo, hi), s.k.t), lo, hi).toFixed(4); // an arm's lens stops over the floor
     }
     U.t = clamp(k.t / shot.dur, 0, 1); U.playing = false;
     afterKeys();
@@ -16238,12 +16598,85 @@ function finalPicture() {
   if (!fish && !graded(g)) return null;
   const p = gradeUniforms(g);
   if (fish) { // in device pixels; the frame is centred on the lens axis, and its corners keep the straight lens's view
-    const k = canvas.width / Math.max(1, view.w), f = canvas.height / 2 / Math.tan(rad(cam.fov) / 2), R = (Math.hypot(gt.w, gt.h) / 2) * k, a = Math.atan(R / f);
-    p.fish = { cx: (gt.x + gt.w / 2) * k, cy: canvas.height - (gt.y + gt.h / 2) * k, f, fp: R / (2 * Math.sin(a / 2)), R };
+    const cr = view.crop, k = canvas.width / Math.max(1, cr ? cr.w : view.w), ox = cr ? cr.x : 0, oy = cr ? cr.y : 0; // cropped: the canvas is the frame alone (VW.cropGate)
+    const f = (cr ? view.h * k : canvas.height) / 2 / Math.tan(rad(cam.fov) / 2), R = (Math.hypot(gt.w, gt.h) / 2) * k, a = Math.atan(R / f);
+    p.fish = { cx: (gt.x - ox + gt.w / 2) * k, cy: canvas.height - (gt.y - oy + gt.h / 2) * k, f, fp: R / (2 * Math.sin(a / 2)), R };
   }
   return p;
 }
 VW.frameHooks.picture = finalPicture;
+// ---------- motion blur from the shutter ----------
+// A camera exposes each frame for (shutter / 360) / fps seconds of the action, from the moment the frame starts. Where
+// anything in frame moves in that time (the camera and its zoom, the operator's body, people and kit on their walks), the
+// frame is drawn at several moments across the exposure and the light averaged (grade.js), as film or a sensor does. Each
+// moment waits for the splat sort to catch up with the camera, as a sharp frame does. A frame in which nothing moves is
+// drawn once. Used by the video (8 moments a frame), saved frames and the paused Cut monitor (32).
+const BLUR_N = { video: 8, frame: 32, monitor: 32 };
+const exposureOf = (sh) => shutterOf(sh) / 360 / fpsOf(sh); // seconds of action
+const blurWanted = () => S().cut.blur !== false; // Export, "Motion blur from each shot's shutter": on unless unticked
+// The moments across the exposure from tn (0 to 1 of the shot), in bit-reversed order so that the first few already span
+// the whole exposure and the paused monitor builds the blur up evenly. n is a power of two. On a shot's last frame the
+// shutter closes as the shot ends instead (nothing is known after it), so that frame is blurred like the ones before.
+function shutterTimes(sh, tn, n) {
+  const e = exposureOf(sh) / Math.max(1e-3, sh.dur), t0 = Math.max(0, Math.min(tn, 1 - e)), bits = Math.round(Math.log2(n)), out = [];
+  for (let k = 0; k < n; k++) { let r = 0; for (let b = 0; b < bits; b++) if (k & (1 << b)) r |= 1 << (bits - 1 - b); out.push(Math.min(1, t0 + ((r + 0.5) / n) * e)); }
+  return out;
+}
+// Everything that moves, posed at tn of the shot on the monitor as the frame loop would pose it. U.t is put back at once,
+// so the timeline and its readouts never see the moment being drawn.
+function poseAt(tn) { const keep = U.t; U.t = tn; applyView(); IT.updateRigs(); IT.updatePeople(); U.t = keep; }
+const poseSig = () => [...cam.position.toArray(), ...cam.quaternion.toArray(), cam.fov, IT.getLiveFocus(), ...S().props.flatMap((pr) => (pr.link || (pr.walks && pr.walks.length) ? IT.livePos(pr).toArray() : []))].map((v) => v.toFixed(4)).join();
+// Whether anything in frame moves across these moments (the first, middle and last compared); things are left posed at back.
+function movesIn(ts, back) { const s = [...ts].sort((a, b) => a - b), seen = new Set(); for (const t of [s[0], s[s.length >> 1], s[s.length - 1]]) { poseAt(t); seen.add(poseSig()); } poseAt(back); return seen.size > 1; }
+// The frame at tn of the shot on the monitor as its shutter exposes it, left graded on the canvas and the scene posed at tn:
+// n moments where something moves, one where nothing does or where the graphics cannot blend floating-point pictures.
+// abort() is asked between moments (false is then returned, the canvas part-built). show: the average so far goes on the
+// canvas after each moment (the paused monitor); step(i) hears of each moment drawn. The frame loop must be held meanwhile
+// (VW.holdView), or it would pose the scene back at the playhead between moments.
+async function shutterFrame(sh, tn, n, { abort = () => false, show = false, wait = 600, step } = {}) {
+  const ts = n > 1 && VW.blur.can() ? shutterTimes(sh, tn, n) : null;
+  if (ts && movesIn(ts, tn) && VW.blur.start()) {
+    for (let i = 0; i < ts.length; i++) {
+      poseAt(ts[i]);
+      await VW.sortSettled(wait, abort);
+      if (abort()) return false;
+      VW.renderRaw(); if (!VW.blur.add()) break; // the canvas changed size under it: the sharp frame instead
+      if (show) VW.blur.show();
+      if (step) step(i + 1);
+      if (i === ts.length - 1) { poseAt(tn); VW.blur.show(); return true; }
+    }
+  }
+  poseAt(tn); await VW.sortSettled(wait * 2, abort);
+  if (abort()) return false;
+  VW.renderNow(); return true;
+}
+// The paused Cut monitor: about 300 ms after the picture last changed, the frame on it builds up its motion blur (the
+// average shown as it grows) and stays until anything changes. Playback stays sharp: there is no time to draw each frame
+// 32 times. The picture is held meanwhile (VW.holdView), so the frame loop does not draw over it.
+const cutBlur = { sig: '', s: null, since: 0, tried: false, job: null };
+const cutBlurSig = (sh) => [U.look, U.t, view.w, view.h, canvas.width, canvas.height, RT.size, U.dofPreview, JSON.stringify(sh), JSON.stringify(S().look), !!S().cut.rigs].join('|');
+const cutBlurCan = (sh) => !!sh && U.cutOpen && !U.cutPlaying && !U.recording && !U.cutBoard && !frameBusy && !planBusy && !sheetBusy && !framingNow() && !modalOpen() && RT.size > 0 && !VW.loadState.active && shotMoves(sh) && VW.blur.can() && blurWanted(); /* the Export switch "Motion blur from each shot's shutter" covers the paused monitor too */
+function cutBlurWatch(now) {
+  const sh = lookShot();
+  if (!cutBlurCan(sh)) { cutBlur.sig = ''; return; }
+  const sig = cutBlurSig(sh);
+  if (sig !== cutBlur.sig || S() !== cutBlur.s) { cutBlur.sig = sig; cutBlur.s = S(); cutBlur.since = now; cutBlur.tried = false; }
+  else if (!cutBlur.tried && !cutBlur.job && now - cutBlur.since > 300) { cutBlur.tried = true; setTimeout(() => cutBlurRun(sh, sig), 0); } // after this frame: the moments are posed outside the frame loop
+}
+async function cutBlurRun(sh, sig) {
+  if (cutBlur.job || lookShot() !== sh || !cutBlurCan(sh) || cutBlurSig(sh) !== sig) return;
+  const tn = U.t, job = { s: S(), n: 0, done: false };
+  if (!movesIn(shutterTimes(sh, tn, BLUR_N.monitor), tn)) return; // nothing moves while this frame is exposed: it is already right
+  const live = () => cutBlur.job === job && S() === job.s && lookShot() === sh && cutBlurCan(sh) && cutBlurSig(sh) === sig;
+  cutBlur.job = job;
+  VW.holdView(() => { if (live()) return true; cutBlurEnd(job); return false; });
+  renderViewTag();
+  const ok = await shutterFrame(sh, tn, BLUR_N.monitor, { abort: () => !live(), show: true, wait: 400, step: (i) => { job.n = i; if (i % 4 === 0) renderViewTag(); } });
+  if (ok && cutBlur.job === job) { job.done = true; renderViewTag(); }
+}
+function cutBlurEnd(job) { if (cutBlur.job !== job) return; cutBlur.job = null; poseAt(U.t); invalidate(); renderViewTag(); }
+// Anything that takes the monitor (a seek, Play, a saved frame, the video) ends the blur first, the live view back as it was.
+function cutBlurStop() { const j = cutBlur.job; cutBlur.sig = ''; if (!j) return; VW.holdView(null); cutBlurEnd(j); }
 // A new grade changes the shot's picture: its thumbnail is dropped and drawn again (the Cut does it as it redraws its cards).
 function regraded(shots) { for (const sh of shots) delete A.T[sh.id]; }
 const boardEl = h('div', { id: 'board', hidden: true }); // every card at once, over the monitor
@@ -16352,13 +16785,14 @@ const shotMoves = (sh) => SH.animated(sh).length > 0 || !!sh.follow || !!sh.aim.
 const frameSig = (sh, scene) => `${strHash(JSON.stringify([sh.rig, sh.base, sh.tracks, sh.aim, sh.body, sh.sw, sh.sh, sh.aspect, sh.squeeze, sh.roll, sh.dur, sh.tstop, sh.dof, sh.follow, sh.focusOn, sh.grade, fisheyeOf(sh)]))}:${scene}`;
 const framingNow = () => (U.framing && U.framing.job === framesJob ? U.framing : null);
 // The cards' frames are drawn on the monitor itself. Anything the user does stops that first and puts the cut back where they left it.
-function cutSettle() { const fr = framingNow(); framesJob++; clearTimeout(framesTimer); if (!fr) return; U.framing = null; if (fr.look && find('shot', fr.look)) U.look = fr.look; U.t = fr.t; }
+function cutSettle() { cutBlurStop(); const fr = framingNow(); framesJob++; clearTimeout(framesTimer); if (!fr) return; U.framing = null; if (fr.look && find('shot', fr.look)) U.look = fr.look; U.t = fr.t; }
 function scheduleFrames(ms = 500) { clearTimeout(framesTimer); framesTimer = setTimeout(buildCutFrames, ms); }
 async function buildCutFrames() {
   if (!U.cutOpen || U.cutPlaying || U.recording || frameBusy || !RT.size || VW.loadState.active) return; // a frame being saved asks again when done
   for (const id of [...cutFrames.keys()]) if (!find('shot', id)) cutFrames.delete(id);
   const scene = sceneSig(), need = S().shots.filter((sh) => { const f = cutFrames.get(sh.id); return !f || f.sig !== frameSig(sh, scene); });
   if (!need.length) return;
+  cutBlurStop(); // the cards are drawn on the monitor: its held motion blur gives way
   const prev = framingNow(), job = ++framesJob, keep = prev ? { look: prev.look, t: prev.t } : { look: U.look, t: U.t }; // a pass still drawing holds the user's place, U.look does not
   const mine = () => job === framesJob && U.cutOpen && !U.cutPlaying && !U.recording;
   U.framing = { job, n: 0, of: need.length, look: keep.look, t: keep.t };
@@ -16637,7 +17071,7 @@ function renderCutSide() {
       field('Frame rate', numSelect(FPS_LIST, () => fpsOf(cur), (v) => { cur.fps = v; commit(); refresh(); scheduleFrames(800); }, (x) => `${x} fps`)),
       field('Shutter', numSelect(SHUTTERS, () => shutterOf(cur), (v) => { cur.shutter = v; commit(); renderCut(); }, (x) => `${x}°`)),
       h('p', { class: 'tip keep' }, speed(cur)),
-      h('p', { class: 'tip' }, 'Film faster than 24 frames a second and the shot plays in slow motion: 48 fps runs twice as long on screen, 120 fps five times. The shutter angle sets the motion blur: 180° looks natural, less is crisper and more staccato (as in battle scenes), more is smoother.')) : null]));
+      h('p', { class: 'tip' }, 'Film faster than 24 frames a second and the shot plays in slow motion: 48 fps runs twice as long on screen, 120 fps five times. The shutter angle sets the motion blur: 180° looks natural, less is crisper and more staccato (as in battle scenes), more is smoother. You see it in the video, in saved frames and on the monitor when paused; playback stays sharp.')) : null]));
 }
 
 // Records the cut as it plays, composited into a 16:9 frame with optional burn-ins.
@@ -16648,7 +17082,8 @@ function drawRec(shot, tSec) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   let dw = W, dh = W / shot.aspect; if (dh > H) { dh = H; dw = H * shot.aspect; }
   const dx = (W - dw) / 2, dy = (H - dh) / 2;
-  ctx.drawImage(canvas, g.x * k, g.y * k, g.w * k, g.h * k, dx, dy, dw, dh);
+  if (view.crop) ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, dx, dy, dw, dh); // the canvas is the frame alone (VW.cropGate)
+  else ctx.drawImage(canvas, g.x * k, g.y * k, g.w * k, g.h * k, dx, dy, dw, dh);
   if (!S().cut.burn) return;
   const fs = Math.round(H / 36), pad = fs * 0.8;
   ctx.font = `600 ${fs}px Inter, "Segoe UI", system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 6; ctx.fillStyle = '#EEF1F3';
@@ -16693,25 +17128,33 @@ async function exportCut() {
   U.recording = true; U.stopRec = false; U.cutOpen = false; U.recProgress = 0; $('#toast').hidden = true; // an Undo toast must not be pressed while the frames are drawn
   $('#app').classList.remove('clean'); $('#app').classList.add('busy'); // nothing else can be pressed while the frames are drawn
   IT.setGizmoEnabled(false);
+  VW.holdView(() => true); // every frame is drawn here, the frame loop stands aside
   try {
-    cutLook(seq[0].id); applyView();
-    U.recRatio = Math.min(U.maxRecRatio || 3, clamp(W / Math.max(200, view.gate ? view.gate.w : view.w), 1, 3)); VW.applyQualityNow();
+    letGo(); cutLook(seq[0].id); // the Cut strip goes (now, not after a box just ticked) and the view grows taller: the view takes
+    VW.applyResolution(); applyView(); // its new size before the frozen picture is taken, or that picture would be stretched and each new frame drawn in the wrong place
+    updateBurn(); // the paused monitor's slate and timecode leave the screen now: the held frame loop would not clear them
+    const blurN = blurWanted() && VW.blur.can() ? BLUR_N.video : 1; // motion blur from each shot's shutter (the Export dialog's check)
+    U.recRatio = 1; // the scan's full detail, as for a still frame; the size is the frame's own (below)
     U.cutPlaying = true; U.playing = true; U.cutHold = true; U.cutHoldUntil = Infinity;
     const total = seq.reduce((a, x) => a + Math.max(1, Math.round(screenDur(x) * FPS)), 0);
     for (let i = 0; i < seq.length && !U.stopRec && !encErr; i++) {
       const shot = seq[i];
-      U.cutIdx = i; cutLook(shot.id); U.t = 0;
-      const t0 = performance.now(); while (performance.now() - t0 < 1400 && !U.stopRec) await nextFrame(); // detail settles on the new angle
+      U.cutIdx = i; cutLook(shot.id); U.t = 0; poseAt(0);
+      // Only the frame is drawn, at the size it has in the video: a tall shot is not drawn as a wide picture many times its size.
+      let dw = W, dh = W / shot.aspect; if (dh > H) { dh = H; dw = H * shot.aspect; }
+      const g = view.gate, px = Math.round(Math.max(dw, dh));
+      VW.cropGate(U.maxRecRatio && g ? Math.min(px, Math.round(Math.max(g.w, g.h) * U.maxRecRatio)) : px);
+      await VW.settleView(1400, () => U.stopRec); // detail settles on the new angle
       const frames = Math.max(1, Math.round(screenDur(shot) * FPS)); // slow motion: more frames for the same action
       for (let f = 0; f < frames && !U.stopRec && !encErr; f++) {
-        U.t = frames > 1 ? f / (frames - 1) : 0;
-        invalidate(); await nextFrame(); await nextFrame();
-        applyView(); IT.updateRigs(); IT.updatePeople(); VW.renderNow();
-        drawRec(shot, n / FPS);
+        const tn = frames > 1 ? f / (frames - 1) : 0; U.t = tn;
+        if (!(await shutterFrame(shot, tn, blurN, { abort: () => !!U.stopRec }))) break; // waits for the splat sort, as every frame does
+        drawRec(shot, n / FPS); VW.freezeShow();
         const vf = new VideoFrame(out, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
         enc.encode(vf, { keyFrame: n % (FPS * 2) === 0 }); vf.close();
         n++;
         if (n % 6 === 0) { U.recProgress = n / total; renderViewTag(); }
+        await sleep(0); // Esc and the progress get their turn
         while (enc.encodeQueueSize > 6) await nextFrame();
       }
     }
@@ -16720,7 +17163,7 @@ async function exportCut() {
   } catch (e) { encErr = encErr || e; }
   finally { // whatever happened, the app comes back whole, on the Cut tab, at the first shot
     try { enc.close(); } catch { /* already closed */ }
-    U.recording = false; U.recRatio = 0; rec = null; U.stopRec = false; VW.applyQualityNow(); IT.setGizmoEnabled(true);
+    U.recording = false; U.recRatio = 0; rec = null; U.stopRec = false; if (!VW.uncrop()) VW.applyQualityNow(); VW.holdView(null); VW.blur.free(); IT.setGizmoEnabled(true);
     $('#app').classList.remove('busy');
     U.cutOpen = true; U.cutBoard = false;
     const first = cutShots()[0]; if (first) { U.cutIdx = 0; U.look = first.id; U.sel = { t: 'shot', id: first.id }; U.t = 0; }
@@ -16769,7 +17212,7 @@ function finishRec() {
     const ext = r.mime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(r.chunks, { type: r.mime.split(';')[0] });
     if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return r.resolve(null); }
-    if (blob.size) { download(`${fileSafe(S().name)} previs.${ext}`, blob); toast(`Video saved to your Downloads folder as ${ext.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB.`, 6000); }
+    if (blob.size) { download(`${fileSafe(S().name)} previs.${ext}`, blob); toast(`Video saved to your Downloads folder as ${ext.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB.${blurWanted() ? ' It was recorded as the cut played, so it has no motion blur.' : ''}`, 6000); } // this browser cannot draw the video frame by frame
     else toast('Nothing was recorded.');
     r.resolve(blob);
   };
@@ -16895,7 +17338,11 @@ function layTrack(shot) {
 function renderViewTag() {
   const el = $('#viewTag'), shot = lookShot(), kids = [];
   if (U.recording) { const pct = Math.round((U.recProgress || 0) * 100), off = rec && rec.offline; kids.push(h('span', { class: 'vtag live' }, h('i', { class: 'dot' }), h('b', null, off ? `Making the video  ${pct}%` : 'Recording the video'), off ? h('i', { class: 'meter' }, h('i', { style: { width: pct + '%' } })) : null)); }
-  else if (U.cutOpen) { const f = framingNow(); if (f) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Drawing the cards'), h('span', null, `${Math.min(f.of, f.n + 1)} of ${f.of}`))); }
+  else if (U.cutOpen) {
+    const f = framingNow(), b = cutBlur.job;
+    if (f) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Drawing the cards'), h('span', null, `${Math.min(f.of, f.n + 1)} of ${f.of}`)));
+    else if (b && shot) kids.push(h('span', { class: 'vtag', title: 'The paused frame as the shutter blurs what moves. Playback stays sharp.' }, h('b', null, 'Motion blur'), h('span', null, b.done ? `${+shutterOf(shot).toFixed(2)}° shutter` : `${b.n} of ${BLUR_N.monitor}`)));
+  }
   else if (U.plan && !shot) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Plan')),
     // the same Cut away the roof setting as in the Scene panel: one switch, one height
     h('button', { class: 'btn' + (S().look.roofOn !== false ? ' on' : ''), title: 'Cut away the roof so you can see inside. Its height is under Roof in the panel on the right, with nothing selected', onclick: () => { S().look.roofOn = S().look.roofOn === false; commit(); refresh(); } }, S().look.roofOn !== false ? `Roof off at ${fmtLen(VW.roofHeight(), undefined, 1)}${(U.planLevel ?? VW.planFloor()) - VW.planFloor() > 1.2 ? ', upper level' : ''}` : 'Roof on'));
@@ -16982,7 +17429,7 @@ function footState() {
     const n = cutShots().length, fr = framingNow(), id = fr ? fr.look : U.look;
     return { dot: n ? 'ok' : '', msg: !n ? 'No shots in the cut yet.' : U.cutPlaying ? 'Playing the cut.' : 'Space plays the cut. Drag the timeline to scrub. Drag a card to move it in the cut, double-click it to edit the shot.',
       acts: [id && find('shot', id) ? act('Edit this shot', () => { const f = framingNow(), cur = f ? f.look : U.look; if (cur) closeCut(cur); }, '', 'Back to the Scene, looking through this shot (Enter)') : null,
-        act('Export video', exportCut, 'pri', 'Render the cut to an MP4 video', !n || !RT.size)] };
+        act('Export video', exportCut, 'pri', `Render the cut to an MP4 video${blurWanted() && window.VideoEncoder && VW.blur.can() ? ', with each shot\'s motion blur' : ''}`, !n || !RT.size)] };
   }
   if (!RT.size) return { dot: '', msg: s.scans.length ? 'Load the scan to carry on.' : 'Add a scan to begin.', acts: [] };
   if (shot) return { dot: 'live', msg: U.lock ? `Looking through ${shot.name}. The framing is locked.` : `Looking through ${shot.name}. Move as usual to reframe it.`,
@@ -17068,7 +17515,7 @@ function keepScanRecs() { for (const sc of S().scans) if (RT.has(sc.id)) scanRec
 function refresh() {
   keepScanRecs();
   rebuildHelpers(); syncFx(); setupGizmo();
-  renderTabs(); renderTools(); renderCtx(); renderBarRight(); renderLeft(); renderRight(); renderSeq(); renderCut(); renderViewTag(); renderEmpty(); renderStatus();
+  renderTabs(); renderTools(); renderBarRight(); renderLeft(); renderRight(); renderSeq(); renderCut(); renderViewTag(); renderEmpty(); renderStatus();
   invalidate();
 }
 // ---------- redraws that would pull a control out from under the user ----------
@@ -17164,7 +17611,7 @@ function steadyDraw(fn, host, shows) {
   return drawn;
 }
 const seqShows = () => { const sh = activeShot(); return (sh ? sh.id : '') + '|' + (U.sel ? U.sel.t + U.sel.id : ''); };
-renderTabs = steadyDraw(renderTabs, '#bar'); renderTools = steadyDraw(renderTools, '#toolrow'); renderCtx = steadyDraw(renderCtx, '#toolrow'); renderBarRight = steadyDraw(renderBarRight, '#bar');
+renderTabs = steadyDraw(renderTabs, '#bar'); renderTools = steadyDraw(renderTools, '#toolrow'); renderBarRight = steadyDraw(renderBarRight, '#bar');
 renderLeft = steadyDraw(renderLeft, '#left'); renderRight = steadyDraw(renderRight, '#right', () => rightKey); renderSeq = steadyDraw(renderSeq, '#seq', seqShows); renderCut = steadyDraw(renderCut, '#cut');
 renderStatus = steadyDraw(renderStatus, '#status'); renderFoot = steadyDraw(renderFoot, '#status');
 hooks.restored = () => {
@@ -17176,7 +17623,7 @@ hooks.restored = () => {
   matchScanDetail(); // and brings its Detail back, loading it again to match
   if (U.sel && !find(U.sel.t, U.sel.id)) U.sel = null; if (U.look && !find('shot', U.look)) U.look = null;
   if (U.cutOpen) { cutSettle(); U.cutPlaying = false; U.playing = false; const i = cutShots().findIndex((x) => x.id === U.look); U.cutIdx = Math.max(0, i); scheduleFrames(900); }
-  VW.applyAllScans(); VW.refreshStats(); if (!U.look && !U.plan) for (const sc of turned) VW.frameScan(sc);
+  VW.applyAllScans(); VW.refreshStats(); fixOldRoof(); if (!U.look && !U.plan) for (const sc of turned) VW.frameScan(sc);
   refresh(); saveLocal();
 };
 hooks.saved = () => saveLocal();
@@ -17184,9 +17631,9 @@ VW.viewerHooks.loading = renderLoading;
 VW.viewerHooks.roof = syncFx; // the view rose above the roof cut, or came down below it
 // A scan finishing its load must not pull a name box out from under someone typing in it.
 VW.viewerHooks.scansChanged = () => {
-  VW.refreshStats();
+  VW.refreshStats(); fixOldRoof();
   const a = document.activeElement;
-  if (a && $('#right').contains(a) && isTyping(a)) { keepScanRecs(); rebuildHelpers(); syncFx(); renderTabs(); renderTools(); renderCtx(); renderLeft(); renderEmpty(); renderStatus(); invalidate(); }
+  if (a && $('#right').contains(a) && isTyping(a)) { keepScanRecs(); rebuildHelpers(); syncFx(); renderTabs(); renderTools(); renderLeft(); renderEmpty(); renderStatus(); invalidate(); }
   else refresh();
 };
 VW.viewerHooks.error = (m) => toast(m, 12000);
@@ -17294,7 +17741,7 @@ VW.frameHooks.pre = (dt) => {
     seqTick(); for (const f of inspLive) f();
     invalidate();
   } else if (U.playing && !U.recording) U.playing = false;
-  if (U.cutOpen) cutTick();
+  if (U.cutOpen) { cutTick(); cutBlurWatch(performance.now()); } // the paused monitor's motion blur, once the picture keeps still
   if (U.walkPrev) { // a walk played on its own from the person's panel
     const ed = find('prop', U.walkPrev.prop), w = ed && WK.walksOf(ed).find((x) => x.id === U.walkPrev.walk), path = w && WK.pathOf(w);
     U.walkPrev.t += dt;
@@ -17567,6 +18014,12 @@ async function openProjectAsk(data) {
   openProject(data);
 }
 // Everything that belongs to the session rather than the project goes back to rest.
+// An older project's ceiling cut was a height in the world. Once a scan of it is loaded the floor is known, and it becomes
+// the height above the floor the Scene's roof is measured from, so the project shows the same cut it was saved with.
+function fixOldRoof() {
+  const L = S().look; if (!Number.isFinite(L.roofAt) || !S().scans.some((x) => VW.getStats(x.id))) return;
+  L.roofH = clamp(+(L.roofAt - VW.planFloor()).toFixed(2), 0.5, 30); delete L.roofAt;
+}
 function resetSession() {
   closeModal(); closeMenu(); if (sheetOpen()) closeSheet(); // a shot list of the old project does not stay up
   U.pathEdit = null; U.pbPick = null; if (U.tool !== 'select') setTool('select');
@@ -17574,6 +18027,14 @@ function resetSession() {
   U.sel = null; U.look = null; U.t = 0; U.keySel = null; U.keepShot = null; U.walkPrev = null; U.playing = false; U.lock = false;
   U.cutOpen = false; U.cutPlaying = false; U.cutBoard = false; U.cutPrev = null; U.framing = null; cutFrames.clear(); framesJob++; clearTimeout(framesTimer);
   scanRecs.clear(); U.planLevel = undefined; // the roof is measured from the ground floor again until a plan of another level is drawn
+}
+// What became of an older project's camera supports placed as kit, said once as it opens (with a space before it).
+function kitNote(k) {
+  if (!k || !k.n) return '';
+  const j = k.joined, a = k.added, one = k.n === 1;
+  const what = one ? (j ? 'it joined its camera' : 'it is a new shot left out of the cut')
+    : [j ? `${j === k.n ? 'all ' : ''}${j} joined ${j === 1 ? 'its camera' : 'their cameras'}` : '', a ? `${a === k.n ? 'all ' : ''}${a} ${a === 1 ? 'is a new shot' : 'are new shots'} left out of the cut` : ''].filter(Boolean).join(', ');
+  return ` This project had ${one ? 'a camera support' : `${k.n} camera supports`} placed as kit. ${one ? 'It is a camera rig now' : 'They are camera rigs now'}: ${what}.`;
 }
 function openProject(data, { silent } = {}) {
   if (!data || data.app !== 'techvis') return toast('That file is not a TechVis project.');
@@ -17593,17 +18054,26 @@ function openProject(data, { silent } = {}) {
   A.S.shots = (A.S.shots || []).filter((x) => x && (x.rig || (x.keys && x.keys.length))).map(SH.migrateShot);
   shotsOnOpen(A.S, proj); // the project camera from the shots' own, and today's guide names
   for (const sc of A.S.scans) if (typeof sc.load.sh === 'boolean') sc.load.sh = sc.load.sh ? 'full' : 'off';
-  // The Scene's ceiling cut (a height in the world) and the Plan's roof (on by itself) are now one Cut away the roof,
-  // with a height above the floor: on, at the Plan's 2.3 m, unless the project already has its own.
+  // The Scene's ceiling cut (on or off, at a height in the world) and the Plan's roof (always cut, 2.3 m over the floor) are
+  // now one Cut away the roof, with a height above the floor. A ceiling cut that was on keeps its height: until the scan is
+  // loaded and its floor known, the world height waits in look.roofAt (fixOldRoof). One that was off leaves the roof cut at
+  // 2.3 m as the Plan had it, since the Scene only cuts once the view is above the roof and outside the scan.
+  const ol = proj.look || {};
+  if (ol.clipOn != null && ol.roofOn == null) { A.S.look.roofOn = true; if (ol.clipOn && Number.isFinite(ol.clipY)) { A.S.look.roofAt = ol.clipY; A.S.look.roofH = clamp(ol.clipY, 0.5, 30); } }
   delete A.S.look.clipOn; delete A.S.look.clipY;
   if (!Number.isFinite(A.S.look.roofH)) A.S.look.roofH = 2.3;
   A.T = thumbs || {};
+  // Tripods, dollies, jibs and sliders an older project placed as kit become camera rigs (shots.js kitToRigs), on the project
+  // camera; a camera that took one gets a new picture.
+  const kit = SH.kitToRigs(A.S, (name) => ({ id: uid(), name, color: D.SHOT_COLORS[A.S.shots.length % D.SHOT_COLORS.length], ...projCam() }));
+  for (const id of kit.ids) delete A.T[id];
   RT.clear();
   for (const sc of A.S.scans) { const o = old.get(sc.file); if (o) { RT.set(sc.id, o.rt); old.delete(sc.file); } }
   for (const o of old.values()) { VW.scene.remove(o.rt.root); try { o.rt.mesh.dispose(); } catch { /* gone */ } }
   if (v) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || 3; VW.applyQualityNow(); } // picture quality is this computer's (Settings), not the file's
-  VW.applyAllScans(); VW.refreshStats(); resetHistory(); projHandle = null; markSaved(false); refresh(); checkHandles(); restoreAssets();
-  if (!silent) { saveLocal(); const lost = A.S.scans.filter((x) => !RT.has(x.id)); toast(lost.length ? `Opened ${A.S.name}. Now load its scan: ${lost.map((x) => x.file).join(', ')}.` : `Opened ${A.S.name}.`, lost.length ? 7000 : 3000); }
+  VW.applyAllScans(); VW.refreshStats(); fixOldRoof(); resetHistory(); projHandle = null; markSaved(false); refresh(); checkHandles(); restoreAssets();
+  if (!silent) { saveLocal(); const lost = A.S.scans.filter((x) => !RT.has(x.id)); toast((lost.length ? `Opened ${A.S.name}. Now load its scan: ${lost.map((x) => x.file).join(', ')}.` : `Opened ${A.S.name}.`) + kitNote(kit), kit.n ? 10000 : lost.length ? 7000 : 3000); }
+  else if (kit.n) { saveLocal(); toast(kitNote(kit).trim(), 9000); } // the saved copy has the rigs from now on
 }
 async function newProject() {
   if ((hasWork() || S().scans.length) && !(await confirmBox({ title: 'Start a new project?', body: `${S().name} is cleared from this window. If you want to keep it, save it first: File, then Save the project file.`, yes: 'Start new' }))) return;
@@ -17613,31 +18083,31 @@ async function newProject() {
   VW.refreshStats(); resetHistory(); projHandle = null; markSaved(false); saveLocal(); refresh(); checkHandles();
   toast('New project. Add a scan to begin.', 3000);
 }
-// A saved frame is drawn again bigger than the screen, up to 3840 pixels on the frame's longer side, in the shot's frame
-// shape and colour (the grade and the fisheye run on the bigger picture as they do live). The view as it stands would
-// only give a frame as big as the monitor. The render scale stays within what the graphics card can hold.
+// A saved frame is drawn again bigger than the screen: 3840 pixels on the frame's longer side whatever its shape, in the
+// shot's colour and with its motion blur (the grade and the fisheye run on the bigger picture as they do live). Only the
+// frame is drawn (VW.cropGate), so a tall 9:16 or square frame gets its full size too, where drawing the whole wide view
+// that big would not fit the graphics card. The size stays within what the card can hold.
 const FRAME_PX = 3840;
 let frameBusy = false;
-function frameRatio(px) {
-  const g = view.gate, gl = VW.renderer.getContext(), vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
-  const lim = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), vp[0], vp[1], VW.renderer.capabilities.maxTextureSize);
-  return Math.max(0.25, Math.min(px / Math.max(1, g.w, g.h), lim / Math.max(view.w, view.h), Math.sqrt(36e6 / (view.w * view.h))));
-}
 async function saveFramePng() {
   if (frameBusy || planBusy || sheetBusy || U.recording) return;
   if (U.cutOpen) { if (U.cutPlaying) { U.cutPlaying = false; U.playing = false; U.cutHold = false; U.cutHoldUntil = 0; renderCut(); } cutSettle(); } // the shot on the monitor, held still, not one the cards are being drawn from
   const shot = lookShot();
   if (!shot) { const s = selected(); if (s && U.sel.t === 'shot' && RT.size) { enterLook(s.id); setTimeout(saveFramePng, 1200); return; } return toast('Look through a camera first.'); }
   if (U.playing) { U.playing = false; renderSeq(); } // the frame on screen now is the one saved
-  frameBusy = true; $('#app').classList.add('busy'); toast('Saving the frame…', 4000);
+  const tn = U.t, blurN = blurWanted() && VW.blur.can() ? BLUR_N.frame : 1; // motion blur: the Export dialog's check
+  frameBusy = true; $('#app').classList.add('busy');
   let url = null;
   try {
-    applyView();
-    if (view.gate) { U.recRatio = frameRatio(FRAME_PX); VW.applyQualityNow(); }
-    await settle(900); // the scan's detail catches up with the bigger picture
-    if (lookShot() === shot) { applyView(); url = grabFrame(FRAME_PX, 'image/png', true); }
+    applyView(); IT.updateRigs(); IT.updatePeople();
+    const moving = blurN > 1 && movesIn(shutterTimes(shot, tn, blurN), tn);
+    toast(moving ? 'Saving the frame with its motion blur…' : 'Saving the frame…', 4000);
+    VW.holdView(() => true); // the frame is drawn here, the frame loop stands aside
+    if (view.gate) { U.recRatio = 1; VW.cropGate(FRAME_PX); } // the scan's full detail, and only the frame drawn, at full size
+    await VW.settleView(900); // the scan's detail catches up with the bigger picture
+    if (lookShot() === shot && view.crop && (await shutterFrame(shot, tn, moving ? blurN : 1, { wait: 1000 }))) url = grabFrame(FRAME_PX, 'image/png', true, true);
   } finally {
-    U.recRatio = 0; VW.applyQualityNow(); frameBusy = false;
+    U.recRatio = 0; poseAt(U.t); if (!VW.uncrop()) VW.applyQualityNow(); VW.holdView(null); VW.blur.free(); frameBusy = false;
     if (!U.recording) $('#app').classList.remove('busy');
     if (U.cutOpen) scheduleFrames(1500);
   }
@@ -17748,7 +18218,8 @@ VW.start();
 refresh();
 renderLoading();
 if (!restored) { checkHandles(); restoreAssets(); } // opening the saved project has already done both
-window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions };
+window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
+Object.assign(window.__techvis, { saveFramePng, shutterTimes, exposureOf, movesIn, poseAt, shutterFrame, cutBlur, cutBlurStop, blurWanted, BLUR_N, closeModal }); // motion blur and full-size frames (test/cut-export.mjs)
 
 return {  };
 })();
