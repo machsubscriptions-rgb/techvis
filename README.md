@@ -1,0 +1,9 @@
+# TechVis
+
+TechVis is a previs tool for film crews. You open a 3D Gaussian-splat scan of a real location, put cameras on real rigs (tripod, dolly, crane, drone, Steadicam and more), add stand-ins, lamps and kit, key the camera moves and play the shots back as a cut. It can export video, frames and a shot list.
+
+**Open it:** https://machsubscriptions-rgb.github.io/techvis/
+
+It runs in Chrome or Edge on a desktop or laptop computer. Nothing is installed or uploaded: scans and projects stay on your own computer. Drop a `.ply` or `.spz` scan onto the page to begin.
+
+This repository holds the built app only. See `CREDITS.md` for the open-source code and text it uses.

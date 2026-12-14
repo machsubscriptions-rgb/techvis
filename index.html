@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechVis</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23191E23%27/%3E%3Cg fill=%27none%27 stroke=%27%23F9982E%27 stroke-width=%273.2%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2722%27/%3E%3Cpath d=%27M30.8 10.3 44.3 32 30.9 54M23.2 12 35 32 22.8 51.8M17 16l13.2 16-13 16.3%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1.0.1">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="brand">
+      <svg class="mark" viewBox="496 496 928 928" aria-hidden="true"><path d="M936.178 528.051C1025.08 671.661 1113.99 815.284 1202.89 958.894C1114.7 1103.7 1026.51 1248.5 938.326 1393.31"/><path d="M786.405 564.98C863.687 695.899 940.981 826.806 1018.26 957.725C937.833 1088.64 857.414 1219.55 776.983 1350.47"/><path d="M663.303 645C750.563 749.124 837.822 853.261 925.081 957.386C838.92 1064.82 752.758 1172.24 666.585 1279.67"/><path d="M897.55 530.476C935.6 587.081 1027.12 739.401 1028.59 954.66C1030.11 1176.2 935.347 1333.15 897.55 1389.36"/><path d="M1393.84 959.92C1393.84 1199.57 1199.57 1393.84 959.92 1393.84C720.273 1393.84 526 1199.57 526 959.92C526 720.273 720.273 526 959.92 526C1199.57 526 1393.84 720.273 1393.84 959.92Z"/><path d="M748.317 581C775.316 634.697 832.814 766.183 833.767 949.4C834.78 1144.62 771.009 1282.94 745.578 1332.47"/></svg>
+      <span class="wordmark">MACH</span>
+      <i class="vr"></i>
+      <span class="brand-name">TechVis</span>
+      <span class="build" title="Which build of TechVis this is">Final Build 1.0.1</span>
+    </div>
+    <nav id="tabs" aria-label="Workspace"></nav>
+    <span class="bar-sp"></span>
+    <input id="projName" spellcheck="false" aria-label="Project name" title="Project name. Click to rename">
+    <div id="barRight"></div>
+  </header>
+  <div id="toolrow">
+    <nav id="tools" aria-label="Tools"></nav>
+    <div id="ctx" aria-label="This project at a glance"></div>
+  </div>
+  <aside id="left" aria-label="Outline"></aside>
+  <main id="stage">
+    <canvas id="gl"></canvas>
+    <div id="gate" hidden>
+      <div class="mask" data-m="t"></div><div class="mask" data-m="b"></div><div class="mask" data-m="l"></div><div class="mask" data-m="r"></div>
+      <div id="frame"><i class="third v1"></i><i class="third v2"></i><i class="third h1"></i><i class="third h2"></i><i class="cross"></i><i class="gl c1"></i><i class="gl c2"></i><i class="gl p1"></i><i class="gl p2"></i><i class="gl p3"></i><i class="gl p4"></i><svg class="gd" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L100 100M100 0L0 100" vector-effect="non-scaling-stroke"></path></svg>
+        <div class="burn tl" id="burnTL"></div><div class="burn tr" id="burnTR"></div><div class="burn bl" id="burnBL"></div><div class="burn br" id="burnBR"></div>
+      </div>
+    </div>
+    <div id="labels"></div>
+    <div id="hint" hidden></div>
+    <div id="viewTag"></div>
+    <div id="empty"></div>
+    <div id="loading" hidden></div>
+  </main>
+  <section id="seq" aria-label="Shot timeline" hidden></section>
+  <section id="cut" aria-label="Previs cut" hidden></section>
+  <aside id="right" aria-label="Inspector"></aside>
+  <footer id="status">
+    <div id="statusMsg"></div>
+    <div id="statusInfo"></div>
+    <div id="statusAct"></div>
+  </footer>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="modal" hidden></div>
+<div id="sheet" hidden></div>
+<input type="file" id="filePick" multiple hidden accept=".ply,.spz,.splat,.ksplat,.sog,.rad,.json,.glb,.gltf">
+<script src="app.js?v=1.0.1"></script>
+</body>
+</html>
