@@ -12406,7 +12406,9 @@ const fpvPath = (c) => {
 // The drawings and the card use a wall 8 m away and 2.5 m tall.
 const rise = (g, c, u) => {
   const r = c.rev === undefined ? { h: 8, top: 2.5 } : c.rev, cap = Math.min(40, c.top != null ? c.top - 0.5 : 40);
-  const back = r ? r.h + 2.5 : c.wall != null ? clamp(c.wall - 1, 1, 8) : 8, y1 = Math.min(cap, r ? Math.max(r.top + 2, 1.3 + ((r.top + 0.5 - 1.3) * back) / r.h) : 6), y0 = Math.min(r ? 1.5 : 0.6, y1);
+  // It starts at their chest height: on the line from their chest that met what stands in front of them, so that is what
+  // hides it (from 1.5 m a car or a low wall, met at 1.3 m, let it look over).
+  const back = r ? r.h + 2.5 : c.wall != null ? clamp(c.wall - 1, 1, 8) : 8, y1 = Math.min(cap, r ? Math.max(r.top + 2, 1.3 + ((r.top + 0.5 - 1.3) * back) / r.h) : 6), y0 = Math.min(r ? 1.3 : 0.6, y1);
   return { pos: [0, lerp(y0, y1, u), back], look: [0, 1.3, 0], lens: clamp(g.lensFor(4, Math.hypot(back, y1 - 1.3)), 18, 60) };
 };
 
@@ -12816,9 +12818,16 @@ function survey(def, A, env, st) {
   if (def.reveal) {
     const dir = st.W([0, 0, 1]).sub(st.W([0, 0, 0])).normalize(), hit = env.ray(P(1.3), dir.clone()), h = hit == null ? null : hit / s;
     c.rev = null; c.wall = h != null && h < 25 ? h : null; // c.wall: something is there, even when nothing clears it
+    // A scan is points, not a surface: one ray can slip between them (a hedge, a fence, a thin wall), so a height clears
+    // only when rays a little to each side and a little higher get past too.
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const clears = (y) => [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.4]].every(([dx, dy]) => { const q = env.ray(P(y + dy).addScaledVector(side, dx * s), dir.clone()); return q == null || q / s > h + 1.5; });
+    // Under a ceiling the drone stops half a metre below it (rise): a height it cannot look over from there, 2.5 m behind,
+    // is no reveal, only a climb into the ceiling and then a lens pulled in to where they see it coming.
+    const need = (y) => 1.3 + ((y + 0.5 - 1.3) * (h + 2.5)) / Math.max(0.8, h);
     if (c.wall != null) for (const y of [2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30]) {
-      if (c.top != null && y > c.top - 0.3) break;
-      const q = env.ray(P(y), dir.clone()); if (q == null || q / s > h + 1.5) { c.rev = { h: Math.max(0.8, h), top: y }; break; }
+      if (c.top != null && (y > c.top - 0.3 || need(y) > c.top - 0.5)) break;
+      if (clears(y)) { c.rev = { h: Math.max(0.8, h), top: y }; break; }
     }
   }
 }
@@ -13075,6 +13084,10 @@ function buildShot(id, def0, A, env, opts, made, name) {
   const p0 = plan(def, A, B, env, opts, !keep && opts.mirror === true, '', C), v0 = p0.look();
   let pl = p0, v = v0, say = '';
   if (v.blocked && auto) { const pm = plan(def, A, B, env, opts, true, '', C), vm = pm.look(); if (vm.blocked < v.blocked) { pl = pm; v = vm; } }
+  // A reveal whose climb ends with them still hidden cannot rise over what is in front of them from here (beams, a low
+  // ceiling over it): it is the plain rise on this side of it, as its notes then say. From closer in, the ways round would
+  // have it in view from the first frame.
+  if (v.blocked && def.reveal && pl.st.c.rev && opts.fallback !== false) { pl.st.c.rev = null; v = pl.look(); }
   if (v.blocked && opts.fallback !== false) {
     let d = dodge(pl, v, keep);
     if (!d && pl !== p0) { d = dodge(p0, v0, keep); if (d) pl = p0; }
