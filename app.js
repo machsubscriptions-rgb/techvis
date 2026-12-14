@@ -11879,6 +11879,7 @@ function gizmoAt(e) {
   const live = TCS.filter((c) => c.enabled && c.object);
   if (!gizmoOn || !live.length) return false;
   if (live.some((c) => c.dragging)) return true;
+  if (e.button > 0) return false; // the gizmo drags with the left button only: a right or middle drag over it pans the view
   syncGizmo();
   const r = canvas.getBoundingClientRect(), at = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1, button: e.button };
   let hit = null;
@@ -16521,7 +16522,7 @@ function seqTick() {
   ui.tcEl.replaceChildren(t.toFixed(2), h('small', null, ` / ${shot.dur.toFixed(1)} s`));
   const ev = ui.rows.some((r) => r.locked) ? SH.evalShot(shot, U.t) : null, pose = ev ? tiltPanRoll(ev.quat.toArray()) : null;
   for (const r of ui.rows) {
-    const v = r.locked ? (r.ch === 'focus' ? ev.focus : r.ch === 'pan' ? pose.pan : pose.tilt) : SH.chan(shot, r.ch, t), n = SH.keysOf(shot, r.ch).length;
+    const v = r.locked ? (r.ch === 'focus' ? ev.focus : r.ch === 'pos' ? ev.pos.toArray() : r.ch === 'pan' ? pose.pan : pose.tilt) /* a mounted camera's position rides with the vehicle */ : SH.chan(shot, r.ch, t), n = SH.keysOf(shot, r.ch).length;
     const cls = 'kb' + (SH.keyAt(shot, r.ch, t) >= 0 ? ' on' : '') + (n ? ' some' : '');
     if (r.kb.className !== cls) r.kb.className = cls;
     if (r.def.vec) r.inp.textContent = v.map((x) => x.toFixed(2)).join('  ');
@@ -18218,7 +18219,7 @@ VW.start();
 refresh();
 renderLoading();
 if (!restored) { checkHandles(); restoreAssets(); } // opening the saved project has already done both
-window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
+window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, pbSettled: async () => { while (pbBusy) await pbBusy; }, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
 Object.assign(window.__techvis, { saveFramePng, shutterTimes, exposureOf, movesIn, poseAt, shutterFrame, cutBlur, cutBlurStop, blurWanted, BLUR_N, closeModal }); // motion blur and full-size frames (test/cut-export.mjs)
 
 return {  };
