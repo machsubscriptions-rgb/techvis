@@ -14363,6 +14363,9 @@ async function call(method, path, body) {
   try { r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', credentials: 'same-origin' }); }
   catch { const e = new Error('No connection to the TechVis server.'); e.offline = true; throw e; }
   if (r.status === 409) return { conflict: true, ...(await r.json().catch(() => ({}))) };
+  // With accounts: signed out (the session ended, or the password was changed elsewhere), or not allowed (a viewer)
+  if (r.status === 401) { const e = new Error('You are signed out of the TechVis server.'); e.signedOut = true; throw e; }
+  if (r.status === 403) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'The server does not let you do that.'); e.forbidden = true; throw e; }
   if (r.status === 404) return null;
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `The server said ${r.status}.`); }
   return r.json();
@@ -14566,7 +14569,7 @@ const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoint
 const S = () => A.S;
 const U = A.U;
 // Where the project is kept: see "where the project is kept (store.js)" further down.
-const store = { repo: ST.browserRepo, server: null, pid: '', rev: 0, savedAt: 0, last: '', extra: false, adopt: false, state: 'idle', why: '', when: 0, job: null, again: false, timer: 0, fileAt: -1 };
+const store = { repo: ST.browserRepo, server: null, me: null, readOnly: false, pid: '', rev: 0, savedAt: 0, last: '', extra: false, adopt: false, state: 'idle', why: '', when: 0, job: null, again: false, timer: 0, fileAt: -1 };
 const newPid = () => 'p-' + Date.now().toString(36) + '-' + uid();
 store.pid = newPid();
 let inspLive = []; // callbacks that refresh inspector readouts without rebuilding inputs
@@ -15747,6 +15750,7 @@ function renderBarRight() {
     h('button', { class: 'btn ghost icon', title: 'How to get around, and every key (?)', onclick: showHelp }, icon('help')),
     h('button', { class: 'btn' + (store.state === 'failed' ? ' dirty' : ''), disabled: busy, 'data-menu': 'file', title: store.state === 'failed' ? 'New, open and save the project. The dot: the latest changes are not saved' : 'New, open, recent projects and a copy as a file', onclick: (e) => fileMenu(e.currentTarget) }, 'File', icon('down')),
     h('button', { class: 'btn', disabled: busy, title: 'Video, shot list, floor plan and frames', onclick: exportDialog }, icon('export'), 'Export'),
+    store.me ? h('button', { class: 'btn ghost icon', id: 'accountBtn', 'aria-label': 'Account', title: `${store.me.user.name} (${store.me.user.email}): your teams, invitations and sign out. Opens in a new tab.`, onclick: () => window.open('/account.html', '_blank', 'noopener') }, icon('person')) : null,
     h('button', { class: 'btn ghost icon', 'data-menu': 'settings', 'aria-label': 'Settings', title: 'Settings: units, labels, text size, explanations, picture quality', onclick: (e) => settingsMenu(e.currentTarget) }, icon('gear')));
   const pn = $('#projName'); if (document.activeElement !== pn) pn.value = S().name;
   pn.disabled = busy;
@@ -15768,6 +15772,8 @@ function fileMenu(anchor) {
     mitem(m, 'Open a project file', () => pickFile('project'), 'folder');
     mitem(m, 'Recent projects', recentDialog, 'list');
     if (store.rev) mitem(m, 'Earlier versions of this one', versionsDialog, 'undo');
+    if (store.me && store.readOnly) mitem(m, 'Make my own copy', ownCopy, 'dup');
+    else if (store.me) mitem(m, 'Share this project', shareDialog, 'person');
     mitem(m, projHandle ? `Save a copy to ${projHandle.name}` : 'Save a copy as a file', () => saveProject(), 'save', 'Ctrl+S');
     if (projHandle) mitem(m, 'Save a copy as a new file', () => saveProject(true), 'save');
   });
@@ -18744,14 +18750,17 @@ function setStoreState(state, why = '') {
   const el = $('#saveState'); if (!el) return;
   const t = store.when ? new Date(store.when).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
   el.className = state;
-  el.textContent = state === 'saving' ? 'Saving…' : state === 'saved' ? (store.server ? 'Saved' : 'Saved in this browser') : state === 'failed' ? 'Not saved' : '';
+  el.textContent = state === 'viewonly' ? 'View only' : state === 'saving' ? 'Saving…' : state === 'saved' ? (store.server ? 'Saved' : 'Saved in this browser') : state === 'failed' ? 'Not saved' : '';
   el.title = state === "saved" ? `Saved ${storeWhere()}${t ? ` at ${t}` : ""}. Every change is saved a moment after you make it.${store.server ? '' : ' This copy is on this computer only: File, Save a copy as a file, to move it.'}`
+    : state === 'viewonly' ? 'You can look at this project but not change it: what you do here is not saved. File, Make my own copy, to work on it.'
     : state === 'failed' ? `Not saved: ${why} Choose File, Save a copy as a file, so nothing is lost.` : state === 'saving' ? `Saving ${storeWhere()}` : '';
   const b = $('#barRight [data-menu="file"]'); if (b) b.classList.toggle('dirty', state === 'failed');
   if (state === 'failed' && was !== 'failed') toast(`Your changes are not saved: ${why} Choose File, then Save a copy as a file, so nothing is lost.`, 12000); // TV-05: never silent
 }
 const storeWhy = (err) => {
   const s = String(err && (err.name || '') + ' ' + (err.message || '') || err);
+  if (err && err.signedOut) return 'you are signed out of the TechVis server. Sign in again in another tab (Account, top right), then make any change and it is saved.';
+  if (err && err.forbidden) return `${err.message}`.replace(/\.?$/, '.');
   return /quota/i.test(s) ? 'the storage this browser gives the page is full.' : err && err.offline ? 'there is no connection to the TechVis server.' : /blocked|denied|security/i.test(s) ? 'this browser does not let the page keep anything (a private window, or a setting).' : `${(err && err.message) || s}`.replace(/\.?$/, '.');
 };
 // One write at a time. The change count is read before the write begins, so a change made while it is being written
@@ -18759,6 +18768,7 @@ const storeWhy = (err) => {
 function storeSave() {
   if (store.job) { store.again = true; return store.job; }
   if (U.pbPreview || U.recording) { clearTimeout(store.timer); store.timer = setTimeout(storeSave, 1500); return Promise.resolve(false); } // the scene is on loan: written once it is back
+  if (store.readOnly) { store.savedAt = edits.n; store.extra = false; setStoreState('viewonly'); return Promise.resolve(true); } // looked at, not changed: File, Make my own copy
   if (!storeDirty()) return Promise.resolve(true);
   if (!worthKeeping()) { store.savedAt = edits.n; store.extra = false; return Promise.resolve(true); }
   const at = edits.n;
@@ -18866,9 +18876,55 @@ async function openStored(id, rev) {
   if (!p || !p.data) return toast('That project is no longer there.', 4000);
   closeModal();
   store.when = p.updated || null;
-  if (openProject(p.data, { pid: id, rev: p.head || p.rev, old: !!rev })) {
+  if (openProject(p.data, { pid: id, rev: p.head || p.rev, old: !!rev, viewOnly: p.role === 'viewer' })) {
+    if (store.readOnly) viewOnlyToast();
     if (rev && rev !== p.head) { store.savedAt = -1; storeSave(); toast(`${S().name} is back as it was at ${new Date(p.updated).toLocaleString()}. The later version is still in Earlier versions.`, 8000); }
   }
+}
+// ---------- with accounts: sharing, and a viewer's own copy ----------
+function viewOnlyToast() { toast(`You can look at ${S().name}, not change it. File, Make my own copy, to work on it.`, 7000); }
+function ownCopy() {
+  const from = S().name;
+  store.pid = newPid(); store.rev = 0; store.readOnly = false; store.last = ''; store.adopt = false;
+  A.S.name = `${from} (my copy)`; commit(); renderBarRight(); refresh();
+  store.savedAt = -1; storeSave().then((ok) => toast(ok ? `${A.S.name} is yours: it is saved in your projects.` : `The copy is not saved: ${store.why}`, 6000));
+}
+async function shareDialog() {
+  await flush();
+  const call = async (method, url, body) => {
+    const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`); return j;
+  };
+  const base = `api/projects/${encodeURIComponent(store.pid)}/access`;
+  let acc; try { acc = await call('GET', base); } catch (err) { return toast(`Who has this project could not be read: ${err.message}`, 6000); }
+  const msg = h('p', { class: 'tip', role: 'status' }), out = h('div', { class: 'share-link', hidden: true });
+  const email = h('input', { type: 'email', placeholder: 'Their email', 'aria-label': 'Their email', class: 'share-email' });
+  const role = h('select', { 'aria-label': 'What they can do' }, h('option', { value: 'editor' }, 'Can change it'), h('option', { value: 'viewer' }, 'Can look'));
+  const people = h('div', { class: 'recent-list' });
+  const draw = () => people.replaceChildren(...(acc.people.length ? acc.people.map((p) => h('div', { class: 'recent-row share-row' },
+    h('b', null, p.name), h('span', null, `${p.email} · ${p.role === 'editor' ? 'can change it' : 'can look'}`),
+    acc.canShare ? btn('Remove', async () => { try { await call('DELETE', `${base}/${encodeURIComponent(p.id)}`); acc.people = acc.people.filter((x) => x.id !== p.id); draw(); msg.textContent = `${p.name} no longer has it.`; } catch (err) { msg.textContent = err.message; } }, 'ghost') : null)) : [h('p', { class: 'tip' }, 'No one else yet.')]));
+  draw();
+  const share = async () => {
+    msg.textContent = ''; out.hidden = true;
+    try {
+      const r = await call('POST', base, { email: email.value.trim(), role: role.value });
+      if (r.shared) { acc.people = acc.people.filter((x) => x.id !== r.shared.id).concat(r.shared); draw(); msg.textContent = `${r.shared.name} has it now.`; email.value = ''; }
+      else if (r.invite) {
+        const link = h('input', { readonly: true, value: r.invite.link, 'aria-label': 'Invitation link' });
+        out.replaceChildren(h('p', { class: 'tip' }, `No one with that address has an account here yet. Send them this link: it works once, for 14 days.`), h('div', { class: 'share-copy' }, link, btn('Copy', () => navigator.clipboard.writeText(r.invite.link).then(() => { msg.textContent = 'Link copied.'; }, () => link.select()))));
+        out.hidden = false; link.select();
+      }
+    } catch (err) { msg.textContent = err.message; }
+  };
+  email.addEventListener('keydown', (e) => { if (e.key === 'Enter') share(); });
+  modal(h('div', { class: 'dlg recent' }, h('span', { class: 'eyebrow' }, S().name), h('h2', null, 'Share this project'),
+    h('p', { class: 'sub' }, acc.team ? `Everyone in ${acc.team.name} (${acc.team.members} ${acc.team.members === 1 ? 'person' : 'people'}) has it. Share it with someone else here.` : 'Share it with someone by their email.'),
+    people,
+    acc.canShare ? h('div', { class: 'share-add' }, email, role, btn('Share', share, 'pri')) : h('p', { class: 'tip' }, 'Only the team\'s owners and editors share this project.'),
+    out, msg,
+    h('div', { class: 'foot' }, h('span', { class: 'sp' }), btn('Done', closeModal, 'pri'))));
+  if (acc.canShare) email.focus();
 }
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
 async function recentDialog() {
@@ -18927,7 +18983,7 @@ function sameLoaded(sc, o) {
 // The project is checked and filled out first (store.js checkProject), then put together in place of the open one. If
 // anything goes wrong on the way, the open project is put back as it was: never half of one and half of the other (TV-04).
 // pid and rev: where it is in the store. file: it came from a project file (or 1.0.1's copy), so it is written to the store.
-function openProject(raw, { silent, pid, rev, file } = {}) {
+function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
   const chk = ST.checkProject(raw);
   if (!chk.ok) { toast(`That project could not be opened. ${chk.problems[0]}`, 6000); return false; }
   const data = chk.project, keep = { S: A.S, T: A.T };
@@ -18975,8 +19031,8 @@ function openProject(raw, { silent, pid, rev, file } = {}) {
   // revision of the same project if the store has it
   store.pid = pid || filePid || newPid(); store.rev = pid ? rev || 0 : 0; store.adopt = !pid; store.newer = 0;
   VW.applyAllScans(); VW.refreshStats(); fixOldRoof(); resetHistory(); projHandle = null; store.fileAt = -1;
-  store.savedAt = pid ? edits.n : -1; store.extra = false;
-  setStoreState(pid ? 'saved' : 'idle');
+  store.savedAt = pid ? edits.n : -1; store.extra = false; store.readOnly = !!viewOnly;
+  setStoreState(store.readOnly ? 'viewonly' : pid ? 'saved' : 'idle');
   refresh(); checkHandles(); restoreAssets(); fetchServerScans();
   if (!pid || kit.n) saveLocal(); // into the store, and the saved copy has the rigs from now on
   const left = chk.problems.length ? ` ${pl(chk.problems.length, 'thing')} in it could not be read and ${chk.problems.length === 1 ? 'was' : 'were'} left out: ${chk.problems.slice(0, 2).join(' ')}` : '';
@@ -18991,7 +19047,7 @@ async function newProject() {
   for (const [, rt] of RT) { VW.scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* gone */ } }
   RT.clear(); A.S = blankProject(); for (const k of Object.keys(A.T)) delete A.T[k];
   store.pid = newPid(); store.rev = 0; store.adopt = false; store.newer = 0; store.fileAt = -1;
-  VW.refreshStats(); resetHistory(); projHandle = null; store.savedAt = edits.n; store.extra = false; setStoreState('idle'); refresh(); checkHandles();
+  VW.refreshStats(); resetHistory(); projHandle = null; store.savedAt = edits.n; store.extra = false; store.readOnly = false; setStoreState('idle'); refresh(); checkHandles();
   toast(was ? `New project. ${was} is kept: File, Recent projects.` : 'New project. Add a scan to begin.', 4000);
 }
 // A saved frame is drawn again bigger than the screen: 3840 pixels on the frame's longer side whatever its shape, in the
@@ -19139,6 +19195,7 @@ renderLoading();
 // runs in a browser that had 1.0.1, a copy of 1.0.1's project (1.0.1's own is read, never changed).
 const booted = (async () => {
   const pick = await ST.pickRepo(); store.repo = pick.repo; store.server = pick.server;
+  if (store.server && store.server.auth === 'accounts') { try { const r = await fetch('api/me', { cache: 'no-store' }); if (r.ok) { store.me = await r.json(); renderBarRight(); } } catch { /* the server will say */ } }
   document.documentElement.dataset.store = store.repo.kind;
   const untouched = () => edits.n === 0 && !S().scans.length && !VW.loadState.active; // nothing done while this was looked up
   let opened = false;
@@ -19147,7 +19204,8 @@ const booted = (async () => {
     const p = id ? await store.repo.load(id) : null;
     if (p && p.data && untouched()) {
       store.when = p.updated || null;
-      opened = openProject(p.data, { silent: true, pid: id, rev: p.rev });
+      opened = openProject(p.data, { silent: true, pid: id, rev: p.rev, viewOnly: p.role === 'viewer' });
+      if (opened && store.readOnly && !/host=render/.test(location.search)) viewOnlyToast();
       try { const v = JSON.parse(localStorage.getItem(VIEW_KEY(id))); if (opened && v && v.pos) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || U.speed; invalidate(); } } catch { /* none kept */ }
     } else if (!p && store.repo.kind === 'browser' && untouched() && !(await store.repo.getMeta('took101'))) {
       let old = null; try { old = localStorage.getItem('techvis.project'); } catch { /* private window */ }
