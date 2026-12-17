@@ -819,6 +819,10 @@ body.cc-dragging, body.cc-dragging * { cursor: grabbing !important; user-select:
 .recent-row.on { border-color: var(--accent-line); background: var(--accent-tint); }
 .recent-row b { font-weight: 600; color: var(--ink-title); }
 .recent-row span { font-size: var(--fs-xs); color: var(--muted); }
+.move-row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; cursor: pointer; }
+.move-row > input { grid-row: 1 / span 2; align-self: center; width: 16px; height: 16px; accent-color: var(--accent); }
+.move-row > b, .move-row > span { grid-column: 2; }
+.dlg.move .recent-list { max-height: 40vh; overflow: auto; }
 @media (max-width: 900px) { #saveState:not(.failed) { display: none; } }
 /* TV-11: no WebGL 2 */
 #nogl { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow: auto; }

@@ -14377,6 +14377,7 @@ const serverRepo = {
   load: (id, rev) => call('GET', `api/projects/${encodeURIComponent(id)}${rev ? `?rev=${rev}` : ''}`),
   async save(id, baseRev, data) {
     const j = await call('PUT', `api/projects/${encodeURIComponent(id)}`, { baseRev, data });
+    if (!j) return { ok: false, gone: true }; // with accounts: that id is someone else's project
     if (j && j.conflict) return { ok: false, conflict: true, rev: j.rev };
     return { ok: true, rev: j.rev, updated: j.updated };
   },
@@ -14979,7 +14980,7 @@ async function importModel(file) {
     const lost = S().props.filter((p) => p.kind === 'model' && p.p.asset && !PR.hasAsset(p.p.asset) && (p.p.file === file.name || p.name === base || p.name.startsWith(base + ' ')));
     if (lost.length) {
       const ids = new Set(lost.map((p) => p.p.asset));
-      for (const id of ids) { PR.setAsset(id, gltf.scene.clone(true)); dbPut('assets', id, new Blob([buf])); }
+      for (const id of ids) { PR.setAsset(id, gltf.scene.clone(true)); dbPut('assets', id, new Blob([buf])); sendModelToServer(id, file); }
       for (const p of S().props) if (p.kind === 'model' && ids.has(p.p.asset)) { p.p.file = file.name; IT.invalidateProp(p.id); }
       commit(); refresh();
       return toast(`${file.name} is back in place.`, 4000);
@@ -14993,6 +14994,7 @@ async function importModel(file) {
     if (role === 'person') { p.character = true; p.height = +new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3()).y.toFixed(3); } // framed at its real height
     if (U.cutOpen) { cutSettle(); applyView(); } // the card drawing hands the camera back: "in front of you" is the shot on the monitor
     addProp('model', aheadOnFloor(3), { name: base, p });
+    sendModelToServer(id, file);
     if (U.cutOpen) scheduleFrames(1500); // the card drawing stopped for it: it carries on, with the model in the frames
     toast('Model added in front of you. Set its scale in the panel if it comes in the wrong size.', 5000);
   } catch (err) { toast(`Could not read ${file.name}. Use an uncompressed .glb file.`, 6000); }
@@ -15012,10 +15014,26 @@ function askModelRole(name) {
     first.focus();
   });
 }
+// On a TechVis server a model is also kept there, named by its SHA-256 (p.sha), so the project has it in any browser.
+async function sendModelToServer(id, file) {
+  if (!store.server) return;
+  try {
+    const { sha } = await uploadToServer(file, () => {});
+    let any = false; for (const p of S().props) if (p.kind === 'model' && p.p.asset === id && p.p.sha !== sha) { p.p.sha = sha; any = true; }
+    if (any) saveLocal();
+  } catch (err) { toast(`${file.name} could not be copied to the TechVis server: ${err.message} It is still here, in this browser.`, 8000); }
+}
+async function serverModel(sha) {
+  if (!store.server || !sha) return null;
+  const r = await fetch(`api/assets/${sha}`, { credentials: 'same-origin' }).catch(() => null);
+  return r && r.ok ? r.blob() : null;
+}
 async function restoreAssets() {
   let any = false; const gone = new Set();
   for (const pr of S().props) if (pr.kind === 'model' && pr.p.asset && !PR.hasAsset(pr.p.asset)) {
-    const blob = await dbGet('assets', pr.p.asset).catch(() => null); if (!blob) { gone.add(pr.p.file || pr.name); continue; }
+    let blob = await dbGet('assets', pr.p.asset).catch(() => null);
+    if (!blob && pr.p.sha) { blob = await serverModel(pr.p.sha); if (blob) await dbPut('assets', pr.p.asset, blob); } // kept here from now on
+    if (!blob) { gone.add(pr.p.file || pr.name); continue; }
     try { const gltf = await new GLTFLoader().parseAsync(await blob.arrayBuffer(), ''); PR.setAsset(pr.p.asset, gltf.scene); IT.invalidateProp(pr.id); any = true; } catch { gone.add(pr.p.file || pr.name); }
   }
   if (any) refresh();
@@ -15771,6 +15789,8 @@ function fileMenu(anchor) {
     mitem(m, 'New project', newProject, 'newdoc');
     mitem(m, 'Open a project file', () => pickFile('project'), 'folder');
     mitem(m, 'Recent projects', recentDialog, 'list');
+    mitem(m, 'Bring in projects', () => bringInDialog(), 'down');
+    if (!store.server) mitem(m, 'Save all projects as one file', exportAllProjects, 'export');
     if (store.rev) mitem(m, 'Earlier versions of this one', versionsDialog, 'undo');
     if (store.me && store.readOnly) mitem(m, 'Make my own copy', ownCopy, 'dup');
     else if (store.me) mitem(m, 'Share this project', shareDialog, 'person');
@@ -18531,7 +18551,7 @@ async function intake(file, handle, want) {
   const name = file.name, isProj = /\.json$/i.test(name), isModel = /\.(glb|gltf)$/i.test(name);
   if (want === 'project' && !isProj) return toast('That is not a TechVis project file. Project files end in .techvis.json.', 5000);
   if (want === 'model' && !isModel) return toast('That is not a 3D model. Choose a .glb file.', 5000);
-  if (isProj) { let data = null; try { data = JSON.parse(await file.text()); } catch { return toast(`${name} could not be read as a project file.`, 5000); } return openProjectAsk(data); }
+  if (isProj) { let data = null; try { data = JSON.parse(await file.text()); } catch { return toast(`${name} could not be read as a project file.`, 5000); } if (data && data.format === BUNDLE) return bringInDialog([file]); return openProjectAsk(data); }
   if (isModel) return importModel(file);
   if (!SCAN_EXT.test(name)) return toast(`TechVis cannot open ${name}. Scans are PLY, SPZ, SPLAT, KSPLAT or SOG files.`, 6000);
   if (VW.loadState.active) return toast('A scan is still loading. Add the next one when it is done.', 4000);
@@ -18654,33 +18674,34 @@ async function sendJson(method, url, body) {
   if (!r.ok && r.status !== 409) throw new Error(j.error || `The server said ${r.status}.`);
   return j;
 }
+// The whole file is hashed, so the server is never told "I have it" for a file that only samples the same. A file the
+// server has (these exact bytes) is not sent again; one it has lost, or a different file, is. Resolves { sha, sent }.
+async function uploadToServer(file, onPct = (f) => { U.upPct = f; }) {
+  const sha = await ST.sha256File(file);
+  const r = await fetch(`api/assets?sha=${sha}`, { cache: 'no-store' });
+  if (r.ok && (await r.json()).asset) return { sha, sent: false };
+  const up = await sendJson('POST', 'api/uploads', { name: file.name, size: file.size });
+  let offset = up.offset || 0, tries = 0;
+  while (offset < file.size) {
+    try {
+      const r = await fetch(`api/uploads/${up.id}?offset=${offset}`, { method: 'PUT', body: file.slice(offset, Math.min(file.size, offset + PIECE_UP)), cache: 'no-store' });
+      const j = await r.json(); if (!r.ok && r.status !== 409) throw new Error(j.error || `The server said ${r.status}.`);
+      offset = j.offset; tries = 0; onPct(offset / file.size);
+    } catch (err) {
+      if (++tries > 5) throw err;
+      await sleep(800 * tries);
+      const s = await fetch(`api/uploads/${up.id}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null); if (s && s.offset >= 0) offset = s.offset;
+    }
+  }
+  const done = await sendJson('POST', `api/uploads/${up.id}/complete`);
+  if (!done.ok) throw new Error('The copy on the server is not complete.');
+  if (done.asset.sha256 !== sha) throw new Error('The copy on the server does not match the file.');
+  return { sha, sent: true };
+}
 async function sendScanToServer(sc, file) {
   if (!store.server || !sc || serverScans.up.has(sc.id)) return;
   const was = sc.asset;
-  const job = (async () => {
-    // The whole file is hashed, so the server is never told "I have it" for a scan that only samples the same. A scan
-    // the server has (this exact file) is not sent again; one it has lost, or a different file, is.
-    const sha = await ST.sha256File(file);
-    const r = await fetch(`api/assets?sha=${sha}`, { cache: 'no-store' });
-    if (r.ok && (await r.json()).asset) return { sha, sent: false };
-    const up = await sendJson('POST', 'api/uploads', { name: file.name, size: file.size });
-    let offset = up.offset || 0, tries = 0;
-    while (offset < file.size) {
-      try {
-        const r = await fetch(`api/uploads/${up.id}?offset=${offset}`, { method: 'PUT', body: file.slice(offset, Math.min(file.size, offset + PIECE_UP)), cache: 'no-store' });
-        const j = await r.json(); if (!r.ok && r.status !== 409) throw new Error(j.error || `The server said ${r.status}.`);
-        offset = j.offset; tries = 0; U.upPct = offset / file.size;
-      } catch (err) {
-        if (++tries > 5) throw err;
-        await sleep(800 * tries);
-        const s = await fetch(`api/uploads/${up.id}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null); if (s && s.offset >= 0) offset = s.offset;
-      }
-    }
-    const done = await sendJson('POST', `api/uploads/${up.id}/complete`);
-    if (!done.ok) throw new Error('The copy on the server is not complete.');
-    if (done.asset.sha256 !== sha) throw new Error('The copy on the server does not match the file.');
-    return { sha, sent: true };
-  })();
+  const job = uploadToServer(file);
   serverScans.up.set(sc.id, job);
   try {
     const { sha, sent } = await job;
@@ -18926,6 +18947,177 @@ async function shareDialog() {
     h('div', { class: 'foot' }, h('span', { class: 'sp' }), btn('Done', closeModal, 'pri'))));
   if (acc.canShare) email.focus();
 }
+// ---------- moving projects: from a browser to a TechVis server, or to another computer (Phase 2.4) ----------
+// A browser keeps its projects and 3D models in its own storage, for its own site only: a server on another address
+// cannot read them. So the browser edition writes them all into one file (File, Save all projects as one file), and
+// File, Bring in projects reads that file, on a server or in another browser. On a server it also offers this browser's
+// own projects (those kept here while the server could not be reached). A browser never keeps scans (only the
+// drawing-ready copies of the last few), so the scan files are asked for, matched by fingerprint and sent once each.
+const BUNDLE = 'techvis-projects';
+const b64of = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+const blobOf = (b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u]); };
+const modelIds = (data) => [...new Set((data.props || []).filter((p) => p.kind === 'model' && p.p && p.p.asset).map((p) => p.p.asset))];
+const gbOf = (b) => (b == null ? '' : b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
+async function exportAllProjects() {
+  await flush();
+  let list;
+  try { list = await ST.browserRepo.list(); } catch (err) { return toast(`The projects could not be listed: ${storeWhy(err)}`, 6000); }
+  if (!list.length) return toast('Nothing is saved in this browser yet.', 4000);
+  const projects = [], models = {}; let missing = 0;
+  for (const p of list) {
+    const r = await ST.browserRepo.load(p.id).catch(() => null); if (!r || !r.data) continue;
+    projects.push({ id: p.id, name: r.data.name, updated: r.updated, data: r.data });
+    for (const id of modelIds(r.data)) if (!models[id]) { const b = await dbGet('assets', id); if (b) models[id] = { b64: await b64of(b) }; else missing++; }
+  }
+  const nm = Object.keys(models).length;
+  download(`TechVis projects ${new Date().toISOString().slice(0, 10)}.techvis-projects.json`, new Blob([JSON.stringify({ format: BUNDLE, version: 1, made: new Date().toISOString(), projects, models })], { type: 'application/json' }));
+  toast(`${pl(projects.length, 'project')}${nm ? ` and ${nm} 3D model${nm === 1 ? '' : 's'}` : ''} saved as one file. Where they go, choose File, Bring in projects, then this file. Scans are not in it: keep their files.${missing ? ` ${missing} model${missing === 1 ? ' was' : 's were'} not in this browser and ${missing === 1 ? 'is' : 'are'} not in the file.` : ''}`, 12000);
+  return { projects: projects.length, models: nm };
+}
+// What chosen files hold: files of all projects, or single projects' files. Each project: { key, id, name, data, models, from }.
+async function readProjectFiles(files) {
+  const found = [], bad = [];
+  for (const f of files) {
+    let j = null; try { j = JSON.parse(await f.text()); } catch { /* below */ }
+    if (j && j.format === BUNDLE && Array.isArray(j.projects)) {
+      for (const p of j.projects) { const c = p && ST.checkProject(p.data); if (c && c.ok) found.push({ key: `f:${f.name}:${p.id}`, id: p.id || '', name: c.project.name, updated: p.updated, data: c.project, models: j.models || {}, from: f.name }); }
+    } else { const c = j && ST.checkProject(j); if (c && c.ok) found.push({ key: `f:${f.name}`, id: j.pid || '', name: c.project.name, updated: f.lastModified, data: c.project, models: {}, from: f.name }); else bad.push(f.name); }
+  }
+  return { found, bad };
+}
+// Those kept in this browser and not moved to the server yet (the server's own address only).
+async function browserLeft() {
+  if (!store.server) return [];
+  const moved = (await ST.browserRepo.getMeta('moved')) || {};
+  return (await ST.browserRepo.list().catch(() => [])).filter((p) => !moved[p.id]);
+}
+// One project into the store: its models with it (sent to the server, and kept in this browser), its scans named at once
+// when the server already has them for you (the same fingerprint and size), under its own id unless that is taken.
+async function moveProject(item, have, cache) {
+  const data = JSON.parse(JSON.stringify(item.data));
+  for (const id of modelIds(data)) {
+    if (!cache.has(id)) cache.set(id, (async () => {
+      const m = item.models && item.models[id];
+      const blob = m && m.b64 ? blobOf(m.b64) : await dbGet('assets', id);
+      if (!blob) return null;
+      if (m) await dbPut('assets', id, blob);
+      if (!store.server) return null;
+      const pr = data.props.find((p) => p.p && p.p.asset === id);
+      return (await uploadToServer(new File([blob], (pr && pr.p.file) || 'model.glb'), () => {})).sha;
+    })().catch(() => null));
+    const sha = await cache.get(id);
+    if (sha) for (const p of data.props) if (p.kind === 'model' && p.p && p.p.asset === id) p.p.sha = sha;
+  }
+  if (store.server) for (const sc of data.scans) if (!sc.asset && sc.fp) {
+    const a = await fetch(`api/assets?fp=${encodeURIComponent(sc.fp)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (a && a.asset && (sc.bytes == null || a.asset.size === sc.bytes)) sc.asset = a.asset.sha256;
+  }
+  let id = item.id && !have.has(item.id) ? item.id : newPid();
+  for (let i = 0; i < 3; i++) {
+    data.pid = id;
+    const r = await store.repo.save(id, 0, data);
+    if (r && r.ok) { have.add(id); return { id, rev: r.rev, data, name: data.name }; }
+    id = newPid(); // that id is taken: by one moved before, or by someone else's project
+  }
+  throw new Error('the store would not keep it.');
+}
+// The scans the moved projects need and the server does not have: one entry a file, with each project entry it is for.
+function scansWanted(moved) {
+  const want = new Map();
+  for (const m of moved) for (const sc of m.data.scans) if (!sc.asset) {
+    const k = sc.fp || `${sc.file}|${sc.bytes}`;
+    if (!want.has(k)) want.set(k, { key: k, file: sc.file, bytes: sc.bytes, fp: sc.fp, need: [], state: 'waiting' });
+    want.get(k).need.push({ id: m.id, sid: sc.id });
+  }
+  return [...want.values()];
+}
+async function nameScan(w, sha) {
+  const by = new Map(); for (const n of w.need) { if (!by.has(n.id)) by.set(n.id, []); by.get(n.id).push(n.sid); }
+  for (const [id, sids] of by) {
+    if (id === store.pid) { for (const sc of S().scans) if (sids.includes(sc.id)) sc.asset = sha; saveLocal(); fetchServerScans(); continue; }
+    for (let tries = 0; tries < 3; tries++) { // another window may save it meanwhile: read it again and name the scan in that
+      const p = await store.repo.load(id); if (!p || !p.data) break;
+      for (const sc of p.data.scans || []) if (sids.includes(sc.id)) sc.asset = sha;
+      const r = await store.repo.save(id, p.rev, p.data); if (r.ok) break;
+    }
+  }
+}
+async function bringInDialog(files) {
+  await flush();
+  let have;
+  try { have = new Set((await store.repo.list()).map((p) => p.id)); } catch (err) { return toast(`The projects could not be listed: ${storeWhy(err)}`, 6000); }
+  const items = [], pick = new Set();
+  for (const p of await browserLeft()) { items.push({ key: `b:${p.id}`, id: p.id, name: p.name || 'Untitled recce', updated: p.updated, shots: p.shots, scans: p.scans, from: 'this browser', browser: true }); pick.add(`b:${p.id}`); }
+  const msg = h('p', { class: 'tip', role: 'status' }), listEl = h('div', { class: 'recent-list' }), body = h('div');
+  const add = async (fs) => {
+    const { found, bad } = await readProjectFiles(fs);
+    for (const f of found) if (!items.some((i) => i.key === f.key)) { items.push(f); pick.add(f.key); }
+    msg.textContent = bad.length ? `${bad.join(', ')}: not a TechVis project file.` : found.length ? '' : 'There are no projects in that file.';
+    draw();
+  };
+  const fileIn = h('input', { type: 'file', multiple: true, accept: '.json,application/json', hidden: true, onchange: () => { const fs = [...fileIn.files]; fileIn.value = ''; add(fs); } });
+  const shotsOf = (i) => (i.data ? i.data.shots.length : i.shots || 0), scansOf = (i) => (i.data ? i.data.scans.map((s) => s.file) : i.scans || []);
+  const row = (i) => {
+    const box = h('input', { type: 'checkbox', checked: pick.has(i.key), disabled: !!i.done, 'aria-label': `Bring in ${i.name}`, onchange: () => { if (box.checked) pick.add(i.key); else pick.delete(i.key); draw(); } });
+    return h('label', { class: 'recent-row move-row' + (i.done ? ' on' : '') }, box, h('b', null, i.name), h('span', null, [i.done ? 'Brought in' : '', `from ${i.from}`, pl(shotsOf(i), 'shot'), scansOf(i).join(', ') || 'no scan', !i.done && i.id && have.has(i.id) ? 'already here: comes in as a copy' : '', i.updated ? ago(i.updated) : ''].filter(Boolean).join(' · ')));
+  };
+  const go = btn('Bring them in', () => run(), 'pri');
+  const draw = () => {
+    listEl.replaceChildren(...(items.length ? items.map(row) : [h('p', { class: 'tip' }, store.server ? 'Choose the file saved in the other browser (File, Save all projects as one file there), or projects\' own files.' : 'Choose the file saved in the other browser (File, Save all projects as one file there).')]));
+    const n = items.filter((i) => pick.has(i.key) && !i.done).length;
+    go.textContent = n ? `Bring in ${pl(n, 'project')}` : 'Bring them in'; go.disabled = !n;
+  };
+  const run = async () => {
+    const todo = items.filter((i) => pick.has(i.key) && !i.done); if (!todo.length) return;
+    go.disabled = true; const done = [], failed = [], cache = new Map();
+    const moved = store.server ? (await ST.browserRepo.getMeta('moved')) || {} : {};
+    for (const [k, i] of todo.entries()) {
+      msg.textContent = `Bringing in ${i.name} (${k + 1} of ${todo.length})…`;
+      try {
+        if (!i.data) { const r = await ST.browserRepo.load(i.id); if (!r || !r.data) throw new Error('it is no longer in this browser.'); i.data = r.data; }
+        const m = await moveProject(i, have, cache); done.push(m); i.done = m.id; pick.delete(i.key);
+        if (i.browser) { moved[i.id] = m.id; await ST.browserRepo.setMeta('moved', moved); }
+      } catch (err) { failed.push(`${i.name} (${storeWhy(err)})`); if (err.signedOut) break; }
+    }
+    scansStep(done, failed);
+  };
+  // After: the scans they need, then open one.
+  const scansStep = (done, failed) => {
+    const want = store.server ? scansWanted(done) : [];
+    const wl = h('div', { class: 'recent-list' }), note = h('p', { class: 'tip', role: 'status' });
+    const drawWant = () => wl.replaceChildren(...want.map((w) => h('div', { class: 'recent-row' + (w.state === 'done' ? ' on' : '') }, h('b', null, w.file),
+      h('span', null, [gbOf(w.bytes), `for ${pl(new Set(w.need.map((n) => n.id)).size, 'project')}`, w.state === 'done' ? 'on the server' : w.state === 'sending' ? `sending ${Math.round((w.pct || 0) * 100)}%` : w.state === 'failed' ? `not sent: ${w.why}` : 'not chosen yet'].filter(Boolean).join(' · ')))));
+    const scanIn = h('input', { type: 'file', multiple: true, accept: '.ply,.spz,.splat,.ksplat,.sog,.rad', hidden: true, onchange: async () => {
+      const fs = [...scanIn.files]; scanIn.value = ''; const strays = [];
+      for (const f of fs) {
+        const fp = await ST.fingerprint(f).catch(() => null);
+        const w = want.find((x) => x.state !== 'done' && (x.fp ? x.fp === fp : x.file === f.name && x.bytes === f.size));
+        if (!w) { strays.push(f.name); continue; }
+        w.state = 'sending'; w.pct = 0; drawWant();
+        try { const { sha } = await uploadToServer(f, (p) => { w.pct = p; drawWant(); }); await nameScan(w, sha); w.state = 'done'; }
+        catch (err) { w.state = 'failed'; w.why = err.message; }
+        drawWant();
+      }
+      const left = want.filter((x) => x.state !== 'done').length;
+      note.textContent = [strays.length ? `${strays.join(', ')}: not a scan of these projects (they are matched by what is in the file, not its name).` : '', left ? `${left} still to send.` : 'Every scan is on the server.'].filter(Boolean).join(' ');
+    } });
+    drawWant();
+    body.replaceChildren(...[ // the DOM's own replaceChildren writes a null as the word
+      h('span', { class: 'eyebrow' }, 'Bring in projects'), h('h2', null, done.length ? `${pl(done.length, 'project')} brought in` : 'Nothing brought in'),
+      h('p', { class: 'sub' }, [done.length ? `${done.length === 1 ? 'It is' : 'They are'} kept ${storeWhere()} now.` : '', failed.length ? `Not brought in: ${failed.join('; ')}.` : ''].filter(Boolean).join(' ')),
+      want.length ? h('div', null, h('p', { class: 'sub' }, `A browser does not keep scans, so ${want.length === 1 ? 'this one comes' : 'these come'} from this computer. Choose the files: each is checked by what is in it and sent once.`), wl, h('div', { class: 'share-add' }, btn('Choose the scan files', () => scanIn.click(), 'pri')), note, scanIn)
+        : store.server && done.some((m) => m.data.scans.length) ? h('p', { class: 'tip' }, 'Their scans are on the server already.') : !store.server && done.some((m) => m.data.scans.length) ? h('p', { class: 'tip' }, 'Their scans stay on this computer: open a project and drop its scan file on it.') : null,
+      done.length ? h('div', { class: 'recent-list' }, done.map((m) => h('button', { class: 'recent-row', onclick: () => openStored(m.id) }, h('b', null, m.name), h('span', null, 'Open it')))) : null,
+      h('div', { class: 'foot' }, want.length ? h('span', { class: 'tip' }, 'A scan not sent now can be dropped on its project later.') : null, h('span', { class: 'sp' }), btn('Done', closeModal, done.length ? '' : 'pri'))].filter(Boolean));
+  };
+  body.replaceChildren(h('span', { class: 'eyebrow' }, 'Projects'), h('h2', null, 'Bring in projects'),
+    h('p', { class: 'sub' }, store.server ? 'Projects from a browser come in to the TechVis server, with their 3D models, and their scans after.' : 'Projects saved in another browser come in to this one, with their 3D models.'),
+    listEl, h('div', { class: 'share-add' }, btn('Choose a file', () => fileIn.click())), msg, fileIn,
+    h('div', { class: 'foot' }, btn('Cancel', closeModal), h('span', { class: 'sp' }), go));
+  draw();
+  modal(h('div', { class: 'dlg recent move' }, body));
+  if (files && files.length) await add(files);
+}
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
 async function recentDialog() {
   await flush();
@@ -18934,7 +19126,7 @@ async function recentDialog() {
   const row = (p) => h('button', { class: 'recent-row' + (p.id === store.pid ? ' on' : ''), onclick: () => openStored(p.id) },
     h('b', null, p.name || 'Untitled recce'), h('span', null, [p.id === store.pid ? 'Open now' : '', `${pl(p.shots || 0, 'shot')}`, (p.scans || []).join(', ') || 'no scan', ago(p.updated)].filter(Boolean).join(' · ')));
   modal(h('div', { class: 'dlg recent' }, h('span', { class: 'eyebrow' }, 'Projects'), h('h2', null, 'Recent projects'),
-    h('p', { class: 'sub' }, store.server ? 'Kept on the TechVis server. Any browser that opens TechVis from it sees them.' : 'Kept in this browser, on this computer only. To move one to another computer, open it and choose File, Save a copy as a file.'),
+    h('p', { class: 'sub' }, store.server ? 'Kept on the TechVis server. Any browser that opens TechVis from it sees them.' : 'Kept in this browser, on this computer only. To move them to another computer or to a TechVis server: File, Save all projects as one file, then File, Bring in projects there.'),
     list.length ? h('div', { class: 'recent-list' }, list.slice(0, 30).map(row)) : h('p', { class: 'tip' }, 'Nothing saved yet. A project is kept as soon as it has a scan or anything placed in it.'),
     h('div', { class: 'foot' }, store.rev ? btn('Earlier versions of this one', versionsDialog) : null, h('span', { class: 'sp' }), btn('Close', closeModal, 'pri'))));
 }
@@ -19214,9 +19406,16 @@ const booted = (async () => {
     }
   } catch (err) { toast(`The last project could not be opened: ${storeWhy(err)}`, 7000); }
   if (!opened) { checkHandles(); restoreAssets(); } // opening the project has already done both
-  if (store.server) { listenToServer(); if (!/host=render/.test(location.search)) toast(`Projects are kept on the TechVis server${store.server.name ? ` (${store.server.name})` : ''}.`, 3500); }
+  if (store.server) {
+    listenToServer();
+    if (!/host=render/.test(location.search)) {
+      const left = await browserLeft();
+      toast(left.length ? `${pl(left.length, 'project')} ${left.length === 1 ? 'is' : 'are'} kept in this browser only, not on the server. File, Bring in projects, moves ${left.length === 1 ? 'it' : 'them'} there.` : `Projects are kept on the TechVis server${store.server.name ? ` (${store.server.name})` : ''}.`, left.length ? 9000 : 3500);
+    }
+  }
 })();
 window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, pbSettled: async () => { while (pbBusy) await pbBusy; }, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
+Object.assign(window.__techvis, { exportAllProjects, bringInDialog, readProjectFiles, browserLeft, restoreAssets }); // moving projects (Phase 2.4)
 Object.assign(window.__techvis, { exportCut, cutShots, loadServerScan, fetchServerScans, sendScanToServer, serverLoading: () => serverScans.busy > 0 || serverScans.up.size > 0 }); // the server (1.0.2)
 Object.assign(window.__techvis, { store, storeSave, flush, booted, frameSplit, calibrate, choose, recentDialog, versionsDialog, openStored, ST, edits, newPid }); // the project store (1.0.2)
 Object.assign(window.__techvis, { saveFramePng, shutterTimes, exposureOf, movesIn, poseAt, shutterFrame, cutBlur, cutBlurStop, blurWanted, BLUR_N, closeModal }); // motion blur and full-size frames (test/cut-export.mjs)
