@@ -7692,6 +7692,7 @@ const ICONS = {
   key: 'M12 4l8 8-8 8-8-8z',
   gear: 'M10.1 4.9L10.6 2.5L13.4 2.5L13.9 4.9L15.7 5.6L17.7 4.3L19.7 6.3L18.4 8.3L19.1 10.1L21.5 10.6L21.5 13.4L19.1 13.9L18.4 15.7L19.7 17.7L17.7 19.7L15.7 18.4L13.9 19.1L13.4 21.5L10.6 21.5L10.1 19.1L8.3 18.4L6.3 19.7L4.3 17.7L5.6 15.7L4.9 13.9L2.5 13.4L2.5 10.6L4.9 10.1L5.6 8.3L4.3 6.3L6.3 4.3L8.3 5.6zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z',
   slow: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5l3 2',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
 };
 function icon(name) {
   return h('svg', { viewBox: '0 0 24 24', fill: name === 'play' || name === 'pause' || name === 'select' || name === 'stop' ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': name === 'play' || name === 'pause' ? 0 : 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
@@ -14387,6 +14388,23 @@ const serverRepo = {
   setMeta: (k, v) => call('PUT', `api/meta/${encodeURIComponent(k)}`, { value: v }).catch(() => {}),
 };
 
+// A review link (?review=<token>): the one project it opens, its newest version, view only. Nothing is saved.
+function reviewRepo(token) {
+  const base = `api/review/${encodeURIComponent(token)}`;
+  return {
+    kind: 'review', where: 'a review link', token,
+    list: async () => [],
+    async load() {
+      const r = await fetch(base, { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || `The server said ${r.status}.`), { forbidden: true });
+      return j;
+    },
+    save: async () => ({ ok: false, readOnly: true }),
+    history: async () => [], remove: async () => {}, getMeta: async () => null, setMeta: async () => {},
+  };
+}
+
 // The server answers api/health with { app: 'techvis-server' }. Anything else (a static host, no network): the browser.
 async function pickRepo() {
   // The server marks the page it serves (server/server.mjs puts window.TECHVIS_SERVER in), so a static host is never asked.
@@ -14394,7 +14412,10 @@ async function pickRepo() {
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
       const r = await fetch('api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
-      if (r.ok) { const j = await r.json(); if (j && j.app === 'techvis-server') return { repo: serverRepo, server: j }; }
+      if (r.ok) {
+        const j = await r.json(), review = new URLSearchParams(location.search).get('review');
+        if (j && j.app === 'techvis-server') return review ? { repo: reviewRepo(review), server: j, review } : { repo: serverRepo, server: j };
+      }
     } catch { /* no server */ }
   }
   return { repo: browserRepo, server: null };
@@ -14523,7 +14544,670 @@ async function sha256File(file, onProgress) {
   return Array.from(H, (x) => x.toString(16).padStart(8, '0')).join('');
 }
 
-return { KEEP, browserRepo, serverRepo, pickRepo, checkProject, fingerprint, sameScan, sha256File };
+return { KEEP, browserRepo, serverRepo, reviewRepo, pickRepo, checkProject, fingerprint, sameScan, sha256File };
+})();
+// ---- src/merge.js ----
+const __tvm_merge = (() => {
+
+// Two people's changes to one project, put together (Phase 4, CollaborationService). A three-way merge by item: the
+// version both started from (base), the one here (mine) and the one saved meanwhile elsewhere (theirs).
+//   Lists of things with ids (shots, kit, notes, measures, scans, walks) are merged thing by thing: one added here and
+//   another there are both kept; one removed on one side and untouched on the other goes; one changed on both sides is
+//   merged field by field. Settings objects (the look, the cut, the project camera) field by field too.
+//   Where both changed the same field differently, this side's wins (the person here is the one acting now) and the
+//   clash is reported, so the app can say so; the other side's version stays in the project's history.
+//   A thing removed on one side and changed on the other is kept, changed, and reported.
+// No imports: tested in Node (test/merge.mjs).
+const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
+const hasIds = (...lists) => lists.some((l) => Array.isArray(l) && l.length) && lists.every((l) => l == null || (Array.isArray(l) && l.every((x) => isObj(x) && typeof x.id === 'string')));
+const label = (x) => (x && (x.name || x.slate || x.file || x.text)) || (x && x.id) || '';
+// What is not part of the project's content: where this window's view is, and which project it is.
+const OURS = new Set(['view', 'pid']);
+
+// A value changed on one side only takes that side; on both, the same way, either; differently, mine, reported.
+function value3(b, m, t, clash) {
+  if (same(m, t)) return m;
+  if (same(b, m)) return t;
+  if (same(b, t)) return m;
+  clash(); return m;
+}
+// An object field by field (one level: the fields' values are compared whole).
+function fields3(b, m, t, clash) {
+  b = isObj(b) ? b : {}; const out = {};
+  for (const k of new Set([...Object.keys(m), ...Object.keys(t), ...Object.keys(b)])) {
+    const v = value3(b[k], m[k], t[k], () => clash(k));
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+// A list of things with ids.
+function list3(where, b = [], m = [], t = [], clashes) {
+  const B = new Map(b.map((x) => [x.id, x])), M = new Map(m.map((x) => [x.id, x])), T = new Map(t.map((x) => [x.id, x]));
+  const out = new Map();
+  for (const id of new Set([...M.keys(), ...T.keys(), ...B.keys()])) {
+    const bx = B.get(id), mx = M.get(id), tx = T.get(id);
+    if (!bx) { // new on one side or both (ids are random: both is the same thing saved twice)
+      if (mx && tx && !same(mx, tx)) { out.set(id, fields3({}, mx, tx, (f) => clashes.push({ where, id, name: label(mx), field: f, kind: 'both-changed' }))); continue; }
+      out.set(id, mx || tx); continue;
+    }
+    if (!mx && !tx) continue; // removed on both sides
+    if (!mx) { if (same(bx, tx)) continue; out.set(id, tx); clashes.push({ where, id, name: label(tx), kind: 'removed-here-changed-there' }); continue; }
+    if (!tx) { if (same(bx, mx)) continue; out.set(id, mx); clashes.push({ where, id, name: label(mx), kind: 'changed-here-removed-there' }); continue; }
+    out.set(id, isObj(mx) && isObj(tx) ? fields3(bx, mx, tx, (f) => clashes.push({ where, id, name: label(mx), field: f, kind: 'both-changed' })) : value3(bx, mx, tx, () => clashes.push({ where, id, name: label(mx), kind: 'both-changed' })));
+  }
+  // The order: theirs, unless only this side reordered; then the other side's new things after the one they followed.
+  const ids = (l) => l.map((x) => x.id), kept = (l) => ids(l).filter((id) => out.has(id));
+  const reorderedHere = !same(kept(b).filter((id) => M.has(id) && T.has(id)), kept(m).filter((id) => B.has(id) && T.has(id)));
+  const reorderedThere = !same(kept(b).filter((id) => M.has(id) && T.has(id)), kept(t).filter((id) => B.has(id) && M.has(id)));
+  const [first, second] = reorderedHere && !reorderedThere ? [m, t] : [t, m];
+  const order = kept(first);
+  const second_ = kept(second);
+  second_.forEach((id, i) => {
+    if (order.includes(id)) return;
+    let at = 0; for (let j = i - 1; j >= 0; j--) { const k = order.indexOf(second_[j]); if (k >= 0) { at = k + 1; break; } }
+    order.splice(at, 0, id);
+  });
+  for (const id of out.keys()) if (!order.includes(id)) order.push(id);
+  return order.map((id) => out.get(id));
+}
+
+// The project put together, and the clashes: [{ where, id?, name?, field?, kind }].
+function merge3(base, mine, theirs) {
+  base = isObj(base) ? base : {};
+  const clashes = [], data = {};
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(base)])) {
+    const b = base[k], m = mine[k], t = theirs[k];
+    let v;
+    if (OURS.has(k)) v = m !== undefined ? m : t;
+    else if (k === 'thumbs') v = fields3(isObj(b) ? b : {}, isObj(m) ? m : {}, isObj(t) ? t : {}, () => {}); // pictures: whichever is newer per shot, no report
+    else if (hasIds(b, m, t)) v = list3(k, b || [], m || [], t || [], clashes);
+    else if (isObj(m) && isObj(t)) v = fields3(b, m, t, (f) => clashes.push({ where: k, field: f, kind: 'both-changed' }));
+    else v = value3(b, m, t, () => clashes.push({ where: k, kind: 'both-changed' }));
+    if (v !== undefined) data[k] = v;
+  }
+  return { data, clashes };
+}
+
+// What changed between two versions, for a person: "Shot 3 changed, Dolly added, 1 note removed".
+const NOUN = { shots: ['shot', 'shots'], props: ['thing', 'things'], notes: ['note', 'notes'], measures: ['measurement', 'measurements'], scans: ['scan', 'scans'], walks: ['walk', 'walks'] };
+function describeChanges(before, after) {
+  before = isObj(before) ? before : {}; after = isObj(after) ? after : {};
+  const out = [];
+  for (const k of Object.keys(NOUN)) {
+    const b = new Map((before[k] || []).map((x) => [x.id, x])), a = new Map((after[k] || []).map((x) => [x.id, x]));
+    const added = [...a.keys()].filter((id) => !b.has(id)), removed = [...b.keys()].filter((id) => !a.has(id)), changed = [...a.keys()].filter((id) => b.has(id) && !same(a.get(id), b.get(id)));
+    const say = (ids, verb, from) => { if (!ids.length) return; out.push(ids.length <= 2 ? `${ids.map((id) => label(from.get(id)) || NOUN[k][0]).join(' and ')} ${verb}` : `${ids.length} ${NOUN[k][1]} ${verb}`); };
+    say(added, 'added', a); say(changed, 'changed', a); say(removed, 'removed', b);
+  }
+  for (const k of ['name', 'look', 'cut', 'defaults', 'lensKit', 'sceneNo', 'units', 'where', 'day']) if (k in after && !same(before[k], after[k])) out.push(k === 'name' ? `renamed ${after.name}` : k === 'look' ? 'the look changed' : k === 'cut' ? 'the cut settings changed' : k === 'defaults' ? 'the project camera changed' : k === 'lensKit' ? 'the lens kit changed' : k === 'sceneNo' ? 'the scene number changed' : k === 'where' ? 'the place changed' : k === 'day' ? 'the shooting day changed' : 'the units changed');
+  return out;
+}
+
+return { merge3, describeChanges };
+})();
+// ---- src/sun.js ----
+const __tvm_sun = (() => {
+
+// The sun for a place and a moment: where it stands in the sky, when it rises and sets, and which way its light comes
+// from in the scene. No imports, so the same file runs in the browser and in Node.
+// Positions follow NOAA's solar calculator (after Jean Meeus, Astronomical Algorithms). It is good to about 0.01° for
+// 1900-2100, far finer than a recce needs; near the horizon the real error is the weather, not the sums.
+
+const RAD = Math.PI / 180;
+const sin = (d) => Math.sin(d * RAD), cos = (d) => Math.cos(d * RAD), tan = (d) => Math.tan(d * RAD);
+const mod = (a, n) => ((a % n) + n) % n;
+const MIN = 60000;
+const HORIZON = -0.833; // the sun's centre when its top edge touches a flat horizon: 50' of refraction and radius
+
+// The sun's declination (degrees) and the equation of time (minutes) at an instant, in milliseconds since 1970.
+// NOAA works in UT and ignores the 1-2 minutes between UT and dynamical time: the sun moves 0.001° in that time.
+function ephem(ms) {
+  const T = (ms / 86400000 + 2440587.5 - 2451545) / 36525;
+  const L0 = mod(280.46646 + T * (36000.76983 + T * 0.0003032), 360);
+  const M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+  const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+  const C = sin(M) * (1.914602 - T * (0.004817 + 0.000014 * T)) + sin(2 * M) * (0.019993 - 0.000101 * T) + sin(3 * M) * 0.000289;
+  const om = 125.04 - 1934.136 * T, lam = L0 + C - 0.00569 - 0.00478 * sin(om);
+  const eps = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60 + 0.00256 * cos(om);
+  const decl = Math.asin(sin(eps) * sin(lam)) / RAD, y = tan(eps / 2) ** 2;
+  const eot = 4 * (y * sin(2 * L0) - 2 * e * sin(M) + 4 * e * y * sin(M) * cos(2 * L0) - 0.5 * y * y * sin(4 * L0) - 1.25 * e * e * sin(2 * M)) / RAD;
+  return { decl, eot };
+}
+
+// The geometric position, before the air bends it: azimuth, elevation and the hour angle (0 at the meridian).
+function geo(ms, lat, lon) {
+  const { decl, eot } = ephem(ms);
+  const H = mod(ms / MIN + eot + 4 * lon, 1440) / 4 - 180;
+  const el = Math.asin(Math.max(-1, Math.min(1, sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(H)))) / RAD;
+  // atan2 rather than NOAA's arccos, so the poles and the zenith give a finite answer instead of NaN.
+  const az = mod(Math.atan2(sin(H), cos(H) * sin(lat) - tan(decl) * cos(lat)) / RAD + 180, 360);
+  return { az, el, H };
+}
+
+// NOAA's refraction, in degrees, for a geometric elevation. Below the horizon it fades smoothly instead of jumping.
+function refraction(el) {
+  if (el > 85) return 0;
+  const t = tan(el);
+  if (el > 5) return (58.1 / t - 0.07 / t ** 3 + 0.000086 / t ** 5) / 3600;
+  if (el > -0.575) return (1735 + el * (-518.2 + el * (103.4 + el * (-12.79 + el * 0.711)))) / 3600;
+  return -20.774 / t / 3600;
+}
+
+// Where the sun is seen from a place at an instant. date is a JS Date; lat and lon are degrees, north and east
+// positive. azimuth is degrees clockwise from true north (0-360); elevation is what the eye sees, refraction included.
+// geometric is the elevation without the air, the one sunTimes uses, as almanacs do.
+function sunPosition(date, lat, lon) {
+  const g = geo(+date, lat, lon);
+  return { azimuth: g.az, elevation: g.el + refraction(g.el), geometric: g.el };
+}
+
+// The sun's day at a place: the local calendar day y-m-d (m is 1-12) where clocks run tzMinutes ahead of UTC (+60 for
+// CET, -300 for EST). All times are JS Dates. Like almanacs, the altitudes are geometric: sunrise and sunset at -0.833°
+// (the top edge on the horizon, refraction included in that figure), civil dawn and dusk at -6°, the blue-hour marks
+// at -4°, the golden-hour marks at +6°. A time the sun never reaches that day is null; polar says 'day' when the sun
+// never sets, 'night' when it never rises, else null.
+function sunTimes(y, m, d, lat, lon, tzMinutes = 0) {
+  const t0 = Date.UTC(y, m - 1, d) - tzMinutes * MIN, el = (ms) => geo(ms, lat, lon).el;
+  // One sample a minute finds every crossing that lasts a minute or more; bisection then pins each to the millisecond,
+  // so the times agree with sunPosition itself and not with a separate formula.
+  const s = []; for (let i = 0; i <= 1440; i++) s.push(el(t0 + i * MIN));
+  const crossings = (h) => {
+    const out = [];
+    for (let i = 0; i < 1440; i++) {
+      const a = s[i] - h; if ((a < 0) === (s[i + 1] - h < 0)) continue;
+      let lo = t0 + i * MIN, hi = lo + MIN;
+      for (let k = 0; k < 17; k++) { const mid = (lo + hi) / 2; if ((el(mid) - h < 0) === (a < 0)) lo = mid; else hi = mid; }
+      out.push({ t: Math.round((lo + hi) / 2), up: a < 0 });
+    }
+    return out;
+  };
+  const at = (c) => (c ? new Date(c.t) : null);
+  const rising = (h) => at(crossings(h).find((c) => c.up)), setting = (h) => at(crossings(h).reverse().find((c) => !c.up));
+  const hz = crossings(HORIZON);
+  // Day length counts every stretch above the horizon, so a day where the sun sets and rises again still adds up.
+  let up = s[0] > HORIZON, from = t0, ms = 0;
+  for (const c of hz) { if (up) ms += c.t - from; up = c.up; from = c.t; }
+  if (up) ms += t0 + 1440 * MIN - from;
+  // Solar noon is the meridian crossing; the hour angle turns 360° a day, so a few steps converge to the millisecond.
+  let noon = t0 + 720 * MIN; for (let k = 0; k < 4; k++) noon -= geo(noon, lat, lon).H * 4 * MIN;
+  return {
+    sunrise: at(hz.find((c) => c.up)), sunset: at([...hz].reverse().find((c) => !c.up)), solarNoon: new Date(Math.round(noon)),
+    civilDawn: rising(-6), civilDusk: setting(-6), blueMorningStart: rising(-4), blueEveningEnd: setting(-4),
+    goldenMorningEnd: rising(6), goldenEveningStart: setting(6),
+    dayLengthMinutes: ms / MIN, polar: hz.length ? null : s[0] > HORIZON ? 'day' : 'night',
+  };
+}
+
+// The direction from the scene towards the sun, as a unit [x, y, z] in the three.js scene (Y up). With northDeg 0 north
+// is -Z and east is +X. northDeg turns true north clockwise (seen from above) away from -Z: at 90 north is +X.
+function sunDirection(azimuth, elevation, northDeg = 0) {
+  const a = azimuth + northDeg, c = cos(elevation);
+  return [c * sin(a), sin(elevation), -c * cos(a)];
+}
+
+const POINTS = ['north', 'north-north-east', 'north-east', 'east-north-east', 'east', 'east-south-east', 'south-east', 'south-south-east',
+  'south', 'south-south-west', 'south-west', 'west-south-west', 'west', 'west-north-west', 'north-west', 'north-north-west'];
+
+// A short phrase for people, such as 'low in the south-west (12° up)' or 'below the horizon', on a 16-point compass.
+function describeSun(azimuth, elevation) {
+  // -0.5° seen is about where sunTimes puts sunrise and sunset, so the words and the times agree.
+  if (!(elevation >= -0.5)) return 'below the horizon';
+  const where = POINTS[Math.round(mod(azimuth, 360) / 22.5) % 16], up = Math.round(elevation);
+  if (up <= 0) return `on the horizon in the ${where}`;
+  if (up >= 80) return `almost overhead (${up}° up)`;
+  return `${up < 20 ? 'low in' : up < 50 ? 'in' : 'high in'} the ${where} (${up}° up)`;
+}
+
+return { HORIZON, sunPosition, sunTimes, sunDirection, describeSun };
+})();
+// ---- src/schedule.js ----
+const __tvm_schedule = (() => {
+
+// Production planning (roadmap Phase 4): from the planned shots, the order to shoot them in, how long each setup takes,
+// the day laid out on the clock, and the day written for spreadsheets (CSV) and calendars (iCalendar).
+// No imports and no DOM: it runs in the page and in Node alike, and every answer depends only on what it is given.
+//
+// A setup is one camera position and its lighting: every shot with the same setup key (the slate's scene number and
+// letter, 1A, 1B). A and B cameras rolling together on one setup are one setup, as in the kit list.
+// All times are whole minutes, so the estimates add up exactly and the day can be written as HH:MM.
+
+// ---------- the defaults (every one can be overridden with opts.minutes) ----------
+// rigs: minutes to build, level and rehearse each kind of rig at a new setup. The six asked for, plus the other rigs
+//   TechVis has, so none of them falls to unknown: a slider and a gimbal are quick, a jib is about a dolly, and a cable
+//   cam, a Spidercam or a motion control arm takes a long time to rig and program.
+// turnaround: minutes added when the camera turns to face another way (lights, flags and crew move round).
+// takes: takes per shot. A take lasts max(takeMin, action seconds / 60 × takeFactor) minutes, then reset minutes.
+// lensChange: minutes for each lens change between shots within a setup.
+const DEFAULT_MINUTES = Object.freeze({
+  rigs: Object.freeze({ tripod: 15, dolly: 45, crane: 90, steadicam: 30, handheld: 10, drone: 30, 'car mount': 60, slider: 20, gimbal: 20, jib: 45, cable: 120, 'motion control': 120, unknown: 20 }),
+  turnaround: 30, takes: 4, takeMin: 1, takeFactor: 1.5, reset: 2, lensChange: 3,
+});
+// Directions: at most 3, and a direction holds headings no more than 90° apart. A shoot facing every way still gets
+// at most 3, because more would not change the advice (shoot one way, then turn round).
+const DEFAULT_DIRECTIONS = 3, DEFAULT_SPREAD = 90;
+
+const minutesOf = (m = {}) => ({ ...DEFAULT_MINUTES, ...m, rigs: { ...DEFAULT_MINUTES.rigs, ...(m.rigs || {}) } });
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const up = (x) => Math.ceil(x - 1e-9); // whole minutes, never rounding 12.0000001 up to 13
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The kind of rig from the label a shot shows (SH.rigLabel: 'Dolly on straight track', 'Vehicle mount, hood mount',
+// 'Telescopic crane on track'). A label that is itself a key of rigs wins, so a project can add its own kinds.
+// The order matters: 'Motion control arm' is not a jib, and a crane on track is not a dolly.
+function rigKind(label, rigs = DEFAULT_MINUTES.rigs) {
+  const s = String(label || '').trim().toLowerCase();
+  if (s && Object.prototype.hasOwnProperty.call(rigs, s)) return s;
+  if (/motion control|\bmoco\b/.test(s)) return 'motion control';
+  if (/crane|techno/.test(s)) return 'crane';
+  if (/\bjib\b/.test(s)) return 'jib';
+  if (/spidercam|cable/.test(s)) return 'cable';
+  if (/drone/.test(s)) return 'drone';
+  if (/mount|camera car|low-loader|car rig/.test(s)) return 'car mount';
+  if (/steadicam/.test(s)) return 'steadicam';
+  if (/gimbal|ronin/.test(s)) return 'gimbal';
+  if (/handheld|hand-held|easyrig/.test(s)) return 'handheld';
+  if (/dolly|track/.test(s)) return 'dolly';
+  if (/slider/.test(s)) return 'slider';
+  if (/tripod|sticks|hi-?hat|high hat/.test(s)) return 'tripod';
+  return 'unknown';
+}
+
+// ---------- directions ----------
+const norm = (h) => ((h % 360) + 360) % 360;
+// The way a setup faces: the mean of its shots' headings taken on the circle, so 350° and 10° average to 0°, not 180°.
+function meanHeading(hs) {
+  const ok = hs.map(num).filter((h) => h != null);
+  if (!ok.length) return null;
+  let x = 0, y = 0; for (const h of ok) { x += Math.cos((h * Math.PI) / 180); y += Math.sin((h * Math.PI) / 180); }
+  if (Math.hypot(x, y) < 1e-9) return norm(ok[0]); // facing evenly every way: take the first
+  return norm((Math.atan2(y, x) * 180) / Math.PI);
+}
+// Headings into directions. Sorted round the circle, the headings are cut at the widest gaps between them: one cut
+// makes one direction (the circle opened out), k cuts make k. The fewest directions whose every spread is within
+// opts.spread is taken, up to opts.max. Wraparound comes free: 350° and 10° are 20° apart on the circle.
+// Returns a direction number for each heading (0, 1, 2 in order of first appearance), or null for a missing heading.
+function directionsOf(headings, opts = {}) {
+  const max = Math.max(1, opts.max ?? DEFAULT_DIRECTIONS), spread = opts.spread ?? DEFAULT_SPREAD;
+  const pts = []; headings.forEach((h, i) => { if (num(h) != null) pts.push({ i, h: norm(h) }); });
+  const out = headings.map(() => null);
+  if (!pts.length) return out;
+  pts.sort((a, b) => a.h - b.h || a.i - b.i);
+  const n = pts.length, gap = pts.map((p, j) => (j === n - 1 ? pts[0].h + 360 - p.h : pts[j + 1].h - p.h));
+  const wide = gap.map((g, j) => j).sort((a, b) => gap[b] - gap[a] || a - b);
+  let label = null;
+  for (let k = 1; k <= Math.min(max, n); k++) {
+    const cuts = new Set(wide.slice(0, k)), start = (Math.min(...cuts) + 1) % n, lab = new Array(n), spr = [0];
+    for (let t = 0, c = 0; t < n; t++) {
+      const j = (start + t) % n; lab[j] = c;
+      if (cuts.has(j)) { c++; spr.push(0); } else spr[c] += gap[j];
+    }
+    label = lab;
+    if (spr.every((s) => s <= spread + 1e-9)) break;
+  }
+  // Number the directions in the order the user first meets them, so direction 0 is where their list starts.
+  const seen = new Map(), byI = new Map(pts.map((p, j) => [p.i, label[j]]));
+  for (let i = 0; i < headings.length; i++) if (byI.has(i)) { const l = byI.get(i); if (!seen.has(l)) seen.set(l, seen.size); out[i] = seen.get(l); }
+  return out;
+}
+
+// ---------- shooting order ----------
+// Within a setup: shots on different cameras (A cam, B cam) roll together, so a pass of the setup takes as long as its
+// longest shot; shots on one camera are shot one after another. A shot with no camera is on the A camera.
+function setupTimes(list, M) {
+  const cams = new Map();
+  for (const sh of list) { const c = sh.cam || 'A cam'; (cams.get(c) || cams.set(c, []).get(c)).push(sh); }
+  const passes = Math.max(...[...cams.values()].map((l) => l.length));
+  const take = (sh) => Math.max(M.takeMin, ((num(sh.dur) || 0) / 60) * M.takeFactor) + M.reset;
+  let shooting = 0, lensChanges = 0;
+  for (let p = 0; p < passes; p++) {
+    let longest = 0, change = false;
+    for (const l of cams.values()) {
+      if (l[p]) longest = Math.max(longest, M.takes * take(l[p]));
+      if (p > 0 && l[p] && l[p - 1] && num(l[p].lens) !== num(l[p - 1].lens)) change = true;
+    }
+    shooting += longest; if (change) lensChanges++; // two cameras changing lens at once is one wait
+  }
+  return { shooting: up(shooting), lensChanges };
+}
+const widest = (list) => { const ls = list.map((s) => num(s.lens)).filter((l) => l != null); return ls.length ? Math.min(...ls) : Infinity; };
+const byLens = (a, b) => (num(a.lens) ?? Infinity) - (num(b.lens) ?? Infinity); // Array sort is stable: ties keep order
+
+// shots: [{ id, slate, setup, name, rig, lens, heading, dur, people, cam }]. opts: { keep, minutes, directions, spread }.
+// Returns the setups in shooting order: [{ setup, slate, shots, rig, kind, heading, direction, turnaround,
+// lensChanges, minutes: { setup, shooting, total }, reason }].
+function shootingOrder(shots, opts = {}) {
+  const M = minutesOf(opts.minutes), keep = !!opts.keep, groups = new Map();
+  for (const sh of shots || []) { const k = String(sh.setup ?? sh.slate ?? sh.id ?? ''); (groups.get(k) || groups.set(k, []).get(k)).push(sh); }
+  const setups = [...groups].map(([setup, list]) => {
+    const kinds = list.map((s) => rigKind(s.rig, M.rigs));
+    // Two cameras on two rigs are built at the same time by their own crews: the slower one sets the setup's time.
+    const kind = kinds.reduce((a, k) => ((M.rigs[k] ?? M.rigs.unknown) > (M.rigs[a] ?? M.rigs.unknown) ? k : a), kinds[0]);
+    const ordered = keep ? list.slice() : list.slice().sort(byLens); // the wide first, so the light is set for it
+    return { setup, slate: list[0].slate ?? setup, shots: ordered, rig: [...new Set(list.map((s) => s.rig || cap(kind)))].join(' + '), kind, heading: meanHeading(list.map((s) => s.heading)) };
+  });
+  const dirs = directionsOf(setups.map((s) => s.heading), { max: opts.directions, spread: opts.spread });
+  setups.forEach((s, i) => { s.direction = dirs[i]; });
+
+  let order = setups;
+  if (!keep) {
+    // Each direction as one block, in the order the user first meets them. A setup with no heading goes with the first.
+    const ids = [...new Set(dirs.filter((d) => d != null))], blocks = ids.length ? ids.map((d) => setups.filter((s) => s.direction === d)) : [[]];
+    blocks[0].push(...setups.filter((s) => s.direction == null));
+    order = []; let last = null;
+    for (const block of blocks) {
+      // Within a direction, one rig at a time; the rig already up from the last direction goes first, to keep it.
+      const kinds = [...new Set(block.map((s) => s.kind))];
+      if (last && kinds.includes(last)) kinds.sort((a, b) => (b === last) - (a === last));
+      for (const k of kinds) { order.push(...block.filter((s) => s.kind === k).sort((a, b) => widest(a.shots) - widest(b.shots))); last = k; }
+    }
+  }
+
+  let prevDir = null, prevKind = null;
+  return order.map((s, i) => {
+    const t = setupTimes(s.shots, M), turn = s.direction != null && prevDir != null && s.direction !== prevDir;
+    const setupMin = up((M.rigs[s.kind] ?? M.rigs.unknown) + (turn ? M.turnaround : 0) + t.lensChanges * M.lensChange);
+    const why = i === 0 ? ['first setup'] : [turn ? 'turnaround' : s.direction == null || prevDir == null ? 'direction not known' : 'same direction as before', s.kind === prevKind ? 'same rig' : `rig change to ${cap(s.kind)}`];
+    if (keep) why.unshift('your order');
+    if (s.direction != null) prevDir = s.direction;
+    prevKind = s.kind;
+    return { ...s, turnaround: turn, lensChanges: t.lensChanges, minutes: { setup: setupMin, shooting: t.shooting, total: setupMin + t.shooting }, reason: why.join(', ') };
+  });
+}
+
+// ---------- the day ----------
+const pad2 = (n) => String(n).padStart(2, '0');
+// Minutes from midnight to 'HH:MM'. A day running past midnight goes on counting (24:30, 25:10), as call sheets do.
+const clock = (m) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+function minutesAt(s) {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(s).trim());
+  if (!m) throw new Error(`Not a time: ${s}. Write it as HH:MM, for example 08:00.`);
+  return +m[1] * 60 + +m[2];
+}
+
+// order: from shootingOrder (or anything with setup and minutes.total). opts: { start: '08:00', meal: { after: 360,
+// minutes: 60 } or false, wrap: '19:00' }. The meal comes at the last setup boundary before 6 hours of work, never
+// inside a setup; if the first setup alone is longer, straight after it. After a meal the count starts again, so a
+// long day gets a second meal 6 hours later. A wrap earlier than the start is the next morning (a night shoot).
+// Returns [{ kind: 'setup'|'meal', setup?, start, end, minutes, from, to, over }]: from and to are minutes from the
+// day's midnight, and over is true when the entry ends after the wrap.
+function daySchedule(order, opts = {}) {
+  const start = minutesAt(opts.start ?? '08:00');
+  const meal = opts.meal === false ? null : { after: 360, minutes: 60, ...(opts.meal || {}) };
+  let wrap = opts.wrap == null ? null : minutesAt(opts.wrap);
+  if (wrap != null && wrap <= start) wrap += 1440;
+  const out = [], put = (e, m) => { out.push({ ...e, start: clock(t), end: clock(t + m), minutes: m, from: t, to: t + m, over: wrap != null && t + m > wrap }); t += m; };
+  let t = start, worked = 0;
+  for (const s of order || []) {
+    const m = s.minutes.total;
+    if (meal && worked > 0 && worked + m > meal.after) { put({ kind: 'meal' }, meal.minutes); worked = 0; }
+    put({ kind: 'setup', setup: s.setup, shots: (s.shots || []).map(shotLabel), rig: s.rig, note: s.reason }, m);
+    worked += m;
+  }
+  return out;
+}
+const shotLabel = (sh) => [sh.name, sh.cam].filter(Boolean).join(' ');
+
+// ---------- CSV (RFC 4180) ----------
+// A field with a comma, a quote or a line break is quoted, its quotes doubled. A field that starts with = + - @ (or a
+// tab or return) gets a leading apostrophe, so a spreadsheet shows it as text and never runs it as a formula: shot
+// names come from project files that may come from someone else.
+const csvField = (v) => {
+  let s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+// day: from daySchedule; order: from shootingOrder, to look setups up by key (the day's own copies are used without it).
+// CRLF line ends and a UTF-8 byte order mark first, so Excel reads accents and non-Latin names right.
+function scheduleCsv(day, order) {
+  const by = new Map((order || []).map((s) => [s.setup, s]));
+  const rows = [['Start', 'End', 'Setup', 'Shots', 'Rig', 'Minutes', 'Notes']];
+  for (const e of day || []) {
+    const s = e.kind === 'setup' ? by.get(e.setup) : null;
+    const notes = e.kind === 'meal' ? 'Meal break' : (s ? s.reason : e.note) || '';
+    rows.push([e.start, e.end, e.kind === 'meal' ? 'Meal' : e.setup, e.kind === 'meal' ? '' : (s ? s.shots.map(shotLabel) : e.shots || []).join(', '),
+      e.kind === 'meal' ? '' : (s ? s.rig : e.rig) || '', e.minutes, [notes, e.over ? 'runs past wrap' : ''].filter(Boolean).join('; ')]);
+  }
+  return '\uFEFF' + rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
+}
+
+// ---------- iCalendar (RFC 5545) ----------
+// TEXT values: backslash, semicolon and comma escaped, every kind of line break written as \n.
+const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
+const octets = (cp) => (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4);
+// Lines longer than 75 octets are folded: CRLF and a space, the space counting in the next line's 75. Octets are counted
+// in UTF-8 and a fold falls only between whole characters (for...of walks code points, so an emoji's two halves stay
+// together), as section 3.1 asks.
+function foldLine(line) {
+  const parts = []; let cur = '', n = 0, room = 75;
+  for (const ch of line) {
+    const b = octets(ch.codePointAt(0));
+    if (n + b > room) { parts.push(cur); cur = ''; n = 0; room = 74; }
+    cur += ch; n += b;
+  }
+  parts.push(cur);
+  return parts.join('\r\n ');
+}
+// A small 53-bit string hash (cyrb53), for UIDs that are the same every time from the same seed, date and setup.
+function hash(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
+// The date and time of a minute of the day, in iCalendar's basic form. Minutes past 24:00 fall on the next date.
+function stamp(date, m) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  if (!d) throw new Error(`Not a date: ${date}. Write it as YYYY-MM-DD.`);
+  const day = new Date(Date.UTC(+d[1], +d[2] - 1, +d[3] + Math.floor(m / 1440)));
+  const mm = ((m % 1440) + 1440) % 1440;
+  return `${day.getUTCFullYear()}${pad2(day.getUTCMonth() + 1)}${pad2(day.getUTCDate())}T${pad2(Math.floor(mm / 60))}${pad2(mm % 60)}00`;
+}
+const utc = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`; };
+
+// day: from daySchedule. opts: { date: 'YYYY-MM-DD', tz: 'Europe/London' or null, title, location, uidSeed, now }.
+// With tz null the times are floating (local wherever the calendar is opened). With a tz they carry TZID=<the IANA
+// name>. No VTIMEZONE is written: RFC 5545 asks for one with each TZID, but it cannot be made offline without a
+// time zone database, and Google Calendar, Outlook and Apple Calendar all read IANA names without it.
+// now (a Date or milliseconds) is DTSTAMP, so the same day always gives the same file; without it, the time now.
+// An empty day is a calendar with no events: strictly RFC 5545 wants at least one component, but calendar apps
+// open it as an empty calendar.
+function scheduleIcs(day, opts = {}) {
+  const { date, tz = null, title = 'Shooting day', location = '', uidSeed = 'techvis' } = opts;
+  const dtstamp = utc(opts.now ?? Date.now());
+  const tzid = tz ? `;TZID=${/[:;,"]/.test(tz) ? `"${tz.replace(/"/g, '')}"` : tz}` : '';
+  const at = (e, k) => (typeof e[k === 'start' ? 'from' : 'to'] === 'number' ? e[k === 'start' ? 'from' : 'to'] : minutesAt(e[k]));
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TechVis//Shooting schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(title)}`];
+  if (tz) L.push(`X-WR-TIMEZONE:${tz}`);
+  let meals = 0;
+  for (const e of day || []) {
+    const key = e.kind === 'meal' ? `meal ${++meals}` : `setup ${e.setup}`;
+    const summary = e.kind === 'meal' ? 'Meal break' : [`Setup ${e.setup}`, (e.shots || []).join(', ')].filter(Boolean).join(': ');
+    const desc = e.kind === 'meal' ? title : [title, e.rig && `Rig: ${e.rig}`, e.note, e.over && 'Runs past wrap'].filter(Boolean).join('\n');
+    L.push('BEGIN:VEVENT', `UID:${hash(`${uidSeed}|${date}|${key}`)}-${String(date).replace(/-/g, '')}@techvis`, `DTSTAMP:${dtstamp}`,
+      `DTSTART${tzid}:${stamp(date, at(e, 'start'))}`, `DTEND${tzid}:${stamp(date, at(e, 'end'))}`, `SUMMARY:${icsText(summary)}`);
+    if (location) L.push(`LOCATION:${icsText(location)}`);
+    L.push(`DESCRIPTION:${icsText(desc)}`, 'END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(foldLine).join('\r\n') + '\r\n';
+}
+
+return { DEFAULT_MINUTES, DEFAULT_DIRECTIONS, rigKind, directionsOf, shootingOrder, clock, minutesAt, daySchedule, scheduleCsv, icsText, foldLine, scheduleIcs };
+})();
+// ---- src/editorial.js ----
+const __tvm_editorial = (() => {
+
+// Editorial interchange for the Cut, so an editor can take the previs into an edit suite:
+// - edl(): a CMX3600 EDL, read by Avid, Premiere and Resolve;
+// - fcpxml(): an FCPXML 1.10 document, read by Final Cut Pro and Resolve;
+// - sidecar(): a plain object for JSON, with the camera data both formats drop.
+// The Cut exports one movie with every shot one after another. So each event or clip points at that one movie, with
+// its source in and out at the shot's place in it, and is named after the shot. No imports: runs in browsers and Node.
+//
+// The input, cut: { title, movie: 'Name.mp4', fps, start: '01:00:00:00', width?, height?, reel?, shots: [{ slate, name,
+// dur (seconds on screen), cam, body, lens, tstop, frame, fps (capture), height, tilt, heading, focus, rig, move,
+// action, notes }] }.
+
+// The timeline rates we write. Timecode counts at the nominal rate (24 for 23.976, 30 for 29.97), non-drop.
+// num/den is one frame's duration in seconds, as FCPXML writes it.
+const RATES = [
+  { fps: 23.976, base: 24, num: 1001, den: 24000, tag: '2398' },
+  { fps: 24, base: 24, num: 1, den: 24, tag: '24' },
+  { fps: 25, base: 25, num: 1, den: 25, tag: '25' },
+  { fps: 29.97, base: 30, num: 1001, den: 30000, tag: '2997' },
+  { fps: 30, base: 30, num: 1, den: 30, tag: '30' },
+];
+// A rate we do not write (or none) falls back to 24, the rate the Cut's movie plays at.
+function rateOf(fps) {
+  const f = +fps; // 23.98 and 24000/1001 read as 23.976, 30000/1001 as 29.97
+  return RATES.find((r) => Math.abs(r.fps - f) < 0.006) || RATES[1];
+}
+
+// Frames for a time. Given a list of shot durations, the frames of each shot: shot k starts at the frame nearest the
+// sum of the earlier durations, so the rounding never adds up and the shots' frames sum to the rounded total. Every
+// shot keeps one frame at least. This is the split the Cut's video export makes, so the spans match the movie.
+// Frames count at the nominal rate: a 2 s shot is 48 frames at 23.976 as at 24, frame for frame with the 24 fps movie.
+function frames(seconds, fps) {
+  const n = rateOf(fps).base;
+  if (!Array.isArray(seconds)) return Math.max(0, Math.round((+seconds || 0) * n));
+  const out = []; let clock = 0, prev = 0;
+  for (const s of seconds) { clock += Math.max(0, +s || 0); const cut = Math.max(prev + 1, Math.round(clock * n)); out.push(cut - prev); prev = cut; }
+  return out;
+}
+
+// Non-drop-frame timecode, HH:MM:SS:FF, wrapping at 24 hours as a timecode clock does.
+const p2 = (v) => String(v).padStart(2, '0');
+function timecode(frame, fps) {
+  const n = rateOf(fps).base, day = n * 86400;
+  let f = Math.round(+frame || 0) % day; if (f < 0) f += day;
+  return `${p2(Math.floor(f / (n * 3600)))}:${p2(Math.floor(f / (n * 60)) % 60)}:${p2(Math.floor(f / n) % 60)}:${p2(f % n)}`;
+}
+// Timecode back to a frame count; null when it does not read as timecode at this rate.
+function tcFrames(tc, fps) {
+  const n = rateOf(fps).base, m = /^(\d{1,2})[:;.](\d{2})[:;.](\d{2})[:;.](\d{2})$/.exec(String(tc ?? '').trim());
+  if (!m) return null;
+  const [hh, mm, ss, ff] = m.slice(1).map(Number);
+  return hh > 23 || mm > 59 || ss > 59 || ff >= n ? null : ((hh * 60 + mm) * 60 + ss) * n + ff;
+}
+
+// Text on one line: line breaks and control characters become spaces, so no field can break an EDL line.
+const line = (v) => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+// Shortened by characters (not UTF-16 halves), so a name in any script is never cut through a letter.
+const clip = (s, max) => { const a = Array.from(s); return a.length <= max ? s : a.slice(0, max - 3).join('').trimEnd() + '...'; };
+// XML text and attributes: the five escapes, and characters XML 1.0 forbids taken out.
+const xml = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+// The camera fields carried for each shot, in the order a camera report reads.
+const CAMERA = ['cam', 'body', 'lens', 'tstop', 'frame', 'fps', 'height', 'tilt', 'heading', 'focus', 'rig', 'move', 'action', 'notes'];
+// A bare number gets its unit; text (as the shot list writes it) is kept as it is.
+const UNIT = { lens: (v) => `${v}mm`, tstop: (v) => `T${v}`, fps: (v) => `${v} fps`, height: (v) => `${v} m`, focus: (v) => `${v} m`, tilt: (v) => `${v}°`, heading: (v) => `${v}°` };
+const LABEL = { height: 'height ', tilt: 'tilt ', heading: 'heading ', focus: 'focus ', action: 'action: ', notes: 'notes: ' };
+const field = (sh, k) => { const v = sh[k]; if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return ''; const t = line(typeof v === 'number' && UNIT[k] ? UNIT[k](v) : v); return t ? (LABEL[k] || '') + t : ''; };
+// The short camera line (EDL comment, marker name) and the full one with the action and notes (FCPXML note).
+const camLine = (sh) => CAMERA.slice(0, 12).map((k) => field(sh, k)).filter(Boolean).join('; ');
+const camFull = (sh) => CAMERA.map((k) => field(sh, k)).filter(Boolean).join('; ');
+
+// One reading of the cut that every format shares: each shot's span in the movie, in frames.
+function plan(cut) {
+  const c = cut || {}, rate = rateOf(c.fps ?? 24), list = (Array.isArray(c.shots) ? c.shots : []).map((s) => s || {});
+  const split = frames(list.map((s) => s.dur), rate.fps), size = (v, d) => (Number.isInteger(+v) && +v > 0 ? +v : d);
+  let at = 0;
+  const shots = list.map((sh, i) => {
+    const slate = line(sh.slate), name = line(sh.name), o = { sh, slate, name, label: [slate, name].filter(Boolean).join(' ') || `Shot ${i + 1}`, src: at, len: split[i] };
+    at += split[i]; return o;
+  });
+  return {
+    title: line(c.title) || 'TechVis cut', movie: line(c.movie) || 'TechVis previs.mp4', rate, shots, total: at,
+    start: tcFrames(c.start, rate.fps) ?? tcFrames('01:00:00:00', rate.fps), width: size(c.width, 1920), height: size(c.height, 1080),
+  };
+}
+
+// A reel name as CMX3600 allows: at most 8 letters, digits or underscores. AX is the usual name for a file-based source.
+const reelName = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 8) || 'AX';
+
+// ---------- CMX3600 EDL ----------
+// One video event per shot, a cut each. Source times are the shot's span in the movie (whose timecode starts at
+// 00:00:00:00); record times run on from cut.start. The columns are the fixed ones CMX3600 readers expect.
+// Lines end in CRLF, as the format was written on systems that did.
+function edl(cut) {
+  const p = plan(cut), tc = (f) => timecode(f, p.rate.fps), reel = reelName(cut && cut.reel);
+  const out = [`TITLE: ${clip(p.title, 70)}`, 'FCM: NON-DROP FRAME', ''];
+  p.shots.forEach((s, i) => {
+    out.push(`${String(i + 1).padStart(3, '0')}  ${reel.padEnd(8)} V     C        ${tc(s.src)} ${tc(s.src + s.len)} ${tc(p.start + s.src)} ${tc(p.start + s.src + s.len)}`);
+    out.push(`* FROM CLIP NAME: ${s.label}`);
+    // Kept short: some readers drop or cut long comment lines.
+    out.push(`* COMMENT: ${clip(camLine(s.sh), 160) || 'no camera data'}`);
+    out.push(`* SOURCE FILE: ${p.movie}`); // tells the editor which file the AX reel is
+    out.push('');
+  });
+  return out.join('\r\n') + '\r\n';
+}
+
+// ---------- FCPXML 1.10 ----------
+// Every time is a rational number of seconds made of whole frames.
+const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+function rational(n, r) {
+  if (!n) return '0s';
+  const a = n * r.num, g = gcd(a, r.den), d = r.den / g;
+  return d === 1 ? `${a / g}s` : `${a / g}/${d}s`;
+}
+// The movie sits next to the FCPXML file: a relative URL, its name percent-encoded.
+const fileUrl = (name) => './' + encodeURIComponent(name);
+
+function fcpxml(cut) {
+  const p = plan(cut), r = p.rate, t = (n) => rational(n, r);
+  // Final Cut's own name for the format, only where we are sure of it; otherwise it reads the format from its numbers.
+  const named = p.width === 1920 && p.height === 1080 ? ` name="FFVideoFormat1080p${r.tag}"` : '';
+  const asset = p.movie.replace(/\.[^.]+$/, '') || p.movie;
+  const out = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE fcpxml>',
+    '<fcpxml version="1.10">',
+    '  <resources>',
+    `    <format id="r1"${named} frameDuration="${t(1)}" width="${p.width}" height="${p.height}" colorSpace="1-1-1 (Rec. 709)"/>`,
+    `    <asset id="r2" name="${xml(asset)}" start="0s" duration="${t(p.total)}" hasVideo="1" hasAudio="0" format="r1" videoSources="1">`,
+    `      <media-rep kind="original-media" src="${xml(fileUrl(p.movie))}"/>`,
+    '    </asset>',
+    '  </resources>',
+    '  <library>',
+    `    <event name="${xml(p.title)}">`,
+    `      <project name="${xml(p.title)}">`,
+    `        <sequence format="r1" duration="${t(p.total)}" tcStart="${t(p.start)}" tcFormat="NDF">`,
+    '          <spine>',
+  ];
+  // Offsets are on the sequence's clock, which starts at tcStart, as Final Cut writes them. start is the shot's place
+  // in the movie. The keyword names the slate; the marker on the first frame carries the camera data.
+  for (const s of p.shots) {
+    const words = ['TechVis', s.slate, line(s.sh.cam)].filter(Boolean).join(', ');
+    out.push(
+      `            <asset-clip ref="r2" offset="${t(p.start + s.src)}" name="${xml(s.label)}" start="${t(s.src)}" duration="${t(s.len)}" format="r1" tcFormat="NDF">`,
+      `              <note>${xml(camFull(s.sh))}</note>`,
+      `              <keyword start="${t(s.src)}" duration="${t(s.len)}" value="${xml(words)}"/>`,
+      `              <marker start="${t(s.src)}" duration="${t(1)}" value="${xml(clip(camLine(s.sh), 160) || s.label)}" note="${xml(camFull(s.sh))}"/>`,
+      '            </asset-clip>');
+  }
+  out.push('          </spine>', '        </sequence>', '      </project>', '    </event>', '  </library>', '</fcpxml>');
+  return out.join('\n') + '\n';
+}
+
+// ---------- sidecar ----------
+// Everything the EDL and FCPXML leave out, keyed by slate and timecode so it can be matched to either.
+const keep = (v) => (v == null || (typeof v === 'number' && !isFinite(v)) ? '' : typeof v === 'number' || typeof v === 'boolean' ? v : String(v));
+function sidecar(cut) {
+  const p = plan(cut), tc = (f) => timecode(f, p.rate.fps);
+  return {
+    format: 'techvis-editorial', version: 1, title: p.title, movie: p.movie, fps: p.rate.fps, start: tc(p.start),
+    shots: p.shots.map((s) => ({
+      slate: s.slate, name: s.name, recordIn: tc(p.start + s.src), recordOut: tc(p.start + s.src + s.len), sourceIn: tc(s.src), sourceOut: tc(s.src + s.len),
+      frames: s.len, camera: Object.fromEntries(CAMERA.map((k) => [k, keep(s.sh[k])])),
+    })),
+  };
+}
+
+return { rateOf, frames, timecode, tcFrames, CAMERA, reelName, edl, fcpxml, sidecar };
 })();
 // ---- src/main.js ----
 const __tvm_main = (() => {
@@ -14545,6 +15229,10 @@ const TH = __tvm_thumbs;
 const PB = __tvm_playbook;
 const SP = __tvm_shotparse;
 const ST = __tvm_store;
+const MG = __tvm_merge;
+const SUN = __tvm_sun;
+const SCH = __tvm_schedule;
+const ED = __tvm_editorial;
 const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoints, rebuildHelpers, syncFx, setupGizmo, updateLabels, applyView, tiltPanRoll } = __tvm_items;
 // TechVis: actions, panels, keyboard, project files.
 // import * as THREE from 'three';
@@ -14565,12 +15253,32 @@ const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoint
 // import * as PB from './playbook.js';
 // import * as SP from './shotparse.js';
 // import * as ST from './store.js';
+// import * as MG from './merge.js';
+// import * as SUN from './sun.js';
+// import * as SCH from './schedule.js';
+// import * as ED from './editorial.js';
 // import { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoints, rebuildHelpers, syncFx, setupGizmo, updateLabels, applyView, tiltPanRoll } from './items.js';
 
 const S = () => A.S;
 const U = A.U;
 // Where the project is kept: see "where the project is kept (store.js)" further down.
-const store = { repo: ST.browserRepo, server: null, me: null, readOnly: false, pid: '', rev: 0, savedAt: 0, last: '', extra: false, adopt: false, state: 'idle', why: '', when: 0, job: null, again: false, timer: 0, fileAt: -1 };
+// ---------- the app's own errors (Phase 2.6): sent to the server this page came from, where its admin sees them on
+// /server.html; in the static edition kept in this browser only (Settings, Advanced), never sent anywhere ----------
+const ERR_KEY = 'techvis102.errors', errSeen = new Set(), errWaiting = [];
+let errWhere = null, errSent = 0; // null until the boot knows whether there is a server
+function reportError(message, stack, where) {
+  message = String(message || ''); if (!message || /^Script error\.?$|ResizeObserver loop/.test(message)) return; // a cross-origin script's, and a browser notice that is not an error
+  const key = message + '|' + String(stack || '').slice(0, 200); if (errSeen.has(key) || errSeen.size > 100) return; errSeen.add(key);
+  const e = { at: Date.now(), message: message.slice(0, 500), stack: String(stack || '').slice(0, 4000), where: String(where || '').slice(0, 300), build: '1.0.2' };
+  if (errWhere === null) { errWaiting.push(e); return; }
+  if (errWhere === 'server') { if (errSent++ < 30) fetch('api/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e) }).catch(() => {}); return; }
+  try { const list = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); list.unshift(e); localStorage.setItem(ERR_KEY, JSON.stringify(list.slice(0, 50))); } catch { /* private window */ }
+}
+const localErrors = () => { try { return JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); } catch { return []; } };
+function errorsGoTo(where) { errWhere = where; for (const e of errWaiting.splice(0)) reportError(e.message, e.stack, e.where); }
+window.addEventListener('error', (ev) => reportError(ev.message, ev.error && ev.error.stack, ev.filename ? `${ev.filename.split('/').pop()}:${ev.lineno}` : ''));
+window.addEventListener('unhandledrejection', (ev) => { const r = ev.reason; reportError(r && r.message ? r.message : String(r), r && r.stack, 'a promise'); });
+const store = { repo: ST.browserRepo, server: null, me: null, base: null, page: null, review: null, reviewData: null, readOnly: false, pid: '', rev: 0, savedAt: 0, last: '', extra: false, adopt: false, state: 'idle', why: '', when: 0, job: null, again: false, timer: 0, fileAt: -1 };
 const newPid = () => 'p-' + Date.now().toString(36) + '-' + uid();
 store.pid = newPid();
 let inspLive = []; // callbacks that refresh inspector readouts without rebuilding inputs
@@ -15025,7 +15733,7 @@ async function sendModelToServer(id, file) {
 }
 async function serverModel(sha) {
   if (!store.server || !sha) return null;
-  const r = await fetch(`api/assets/${sha}`, { credentials: 'same-origin' }).catch(() => null);
+  const r = await fetch(assetUrl(sha), { credentials: 'same-origin' }).catch(() => null);
   return r && r.ok ? r.blob() : null;
 }
 async function restoreAssets() {
@@ -15762,17 +16470,18 @@ const BUILD_NAME = 'Build 1.0.2';
 $('.brand .build').textContent = BUILD_NAME;
 function renderBarRight() {
   const busy = !!U.recording;
-  $('#barRight').replaceChildren(
+  $('#barRight').replaceChildren(...[ // a null child would be written as the word "null"
     h('button', { class: 'btn ghost icon', title: 'Undo (Ctrl+Z)', disabled: busy || !canUndo(), onclick: () => undo() }, icon('undo')),
     h('button', { class: 'btn ghost icon', title: 'Redo (Ctrl+Shift+Z)', disabled: busy || !canRedo(), onclick: () => redo() }, icon('redo')),
     h('button', { class: 'btn ghost icon', title: 'How to get around, and every key (?)', onclick: showHelp }, icon('help')),
     h('button', { class: 'btn' + (store.state === 'failed' ? ' dirty' : ''), disabled: busy, 'data-menu': 'file', title: store.state === 'failed' ? 'New, open and save the project. The dot: the latest changes are not saved' : 'New, open, recent projects and a copy as a file', onclick: (e) => fileMenu(e.currentTarget) }, 'File', icon('down')),
     h('button', { class: 'btn', disabled: busy, title: 'Video, shot list, floor plan and frames', onclick: exportDialog }, icon('export'), 'Export'),
     store.me ? h('button', { class: 'btn ghost icon', id: 'accountBtn', 'aria-label': 'Account', title: `${store.me.user.name} (${store.me.user.email}): your teams, invitations and sign out. Opens in a new tab.`, onclick: () => window.open('/account.html', '_blank', 'noopener') }, icon('person')) : null,
-    h('button', { class: 'btn ghost icon', 'data-menu': 'settings', 'aria-label': 'Settings', title: 'Settings: units, labels, text size, explanations, picture quality', onclick: (e) => settingsMenu(e.currentTarget) }, icon('gear')));
+    h('button', { class: 'btn ghost icon', 'data-menu': 'settings', 'aria-label': 'Settings', title: 'Settings: units, labels, text size, explanations, picture quality', onclick: (e) => settingsMenu(e.currentTarget) }, icon('gear'))].filter(Boolean));
   const pn = $('#projName'); if (document.activeElement !== pn) pn.value = S().name;
   pn.disabled = busy;
   if (settingsOpen()) drawSettings(settingsMenu.el); // Settings, while open, keeps up: the units after an undo, a scan's copy saved
+  if (presence.others.size) renderPresenceDots(); // the dots of who else is here, drawn again with the bar
 }
 // After a newer change, an undo or a redo, the Undo toast no longer names what its Undo would do: it goes.
 function dropUndoToast() { if (toast.undo) { toast.undo = false; $('#toast').hidden = true; } }
@@ -15785,7 +16494,10 @@ hooks.history = () => {
 let projHandle = null;
 function fileMenu(anchor) {
   if (menu.close) return closeMenu();
+  if (store.review) return menu(anchor, (m) => { mitem(m, 'Comments and approvals', () => reviewDialog(), 'list'); });
   menu(anchor, (m) => {
+    m.append(h('div', { class: 'menu-note', title: store.server ? 'This page came from a TechVis server: projects are kept there and open in any browser that can reach it. A local development server, not a cloud deployment.' : 'This page keeps projects in this browser, on this computer. Save a copy as a file to take one elsewhere.' },
+      store.server ? `Kept on the TechVis server${store.server.name ? `: ${store.server.name}` : ''}` : 'Kept in this browser'));
     mitem(m, 'New project', newProject, 'newdoc');
     mitem(m, 'Open a project file', () => pickFile('project'), 'folder');
     mitem(m, 'Recent projects', recentDialog, 'list');
@@ -15794,6 +16506,8 @@ function fileMenu(anchor) {
     if (store.rev) mitem(m, 'Earlier versions of this one', versionsDialog, 'undo');
     if (store.me && store.readOnly) mitem(m, 'Make my own copy', ownCopy, 'dup');
     else if (store.me) mitem(m, 'Share this project', shareDialog, 'person');
+    if (store.server && store.rev) mitem(m, 'Comments and approvals', () => reviewDialog(), 'list');
+    mitem(m, 'Plan the shooting day', dayDialog, 'sun');
     mitem(m, projHandle ? `Save a copy to ${projHandle.name}` : 'Save a copy as a file', () => saveProject(), 'save', 'Ctrl+S');
     if (projHandle) mitem(m, 'Save a copy as a new file', () => saveProject(true), 'save');
   });
@@ -15829,6 +16543,8 @@ function drawSettings(m) {
     line('Picture quality', seg([{ v: 'auto', name: 'Auto', title: 'Picks for this computer, and eases off when the picture runs slowly' }, { v: 'fast', name: 'Smooth', title: 'Lightest: smooth on most laptops' }, { v: 'balanced', name: 'Balanced' }, { v: 'best', name: 'Sharp', title: 'More detail while moving. Needs a strong graphics card' }], () => U.quality, (v) => { VW.setQuality(v); ui.quality = v; saveUi(); drawSettings(m); }),
       U.quality === 'auto' ? `Auto picks for this computer and eases off when the picture runs slowly. Now: ${QNAME[VW.qualityNow()]}. The view always sharpens when the camera stops.` : 'The view sharpens to full detail whenever the camera stops. Sharp keeps more detail while moving and needs a strong graphics card.'),
     h('div', { class: 'set-checks' }, check('Curve editor in the timeline', () => !!U.advanced, (v) => { U.advanced = v; try { localStorage.setItem(ADV_KEY, String(v)); } catch { /* private window */ } refresh(); }, 'Adds the Keys / Curves switch to the timeline, to shape a move as curves')),
+    h('div', { class: 'set-sub' }, 'Errors'),
+    errorsLine(m),
     h('div', { class: 'set-sub' }, 'Saved copies of big scans'),
     copies.map((sc) => { const cs = VW.cacheState.get(sc.id);
       if (cs.state === 'saved') return h('p', { class: 'tip keep' }, `${sc.name}: ${cs.from ? 'opened from' : 'kept as'} a ready-to-draw copy (${(cs.bytes / 1e9).toFixed(2)} GB), so it reopens in seconds. `, h('button', { class: 'linkbtn', onclick: () => VW.forgetSaved(sc.id).then(() => { if (settingsOpen()) drawSettings(m); }) }, 'Forget the copy'));
@@ -15841,6 +16557,18 @@ function drawSettings(m) {
     store.replaceChildren(done.length ? `${done.length} ${done.length === 1 ? 'copy' : 'copies'} kept on this computer, ${gb.toFixed(2)} GB. They never leave it. ` : 'Big scans are kept on this computer in a ready-to-draw form, so they open in seconds next time. None are kept now.',
       ...(done.length ? [h('button', { class: 'linkbtn', onclick: () => VW.forgetAllSaved().then(() => { if (settingsOpen()) drawSettings(m); }) }, done.length > 1 ? 'Forget them all' : 'Forget it')] : []));
   });
+}
+// What Settings says of errors: on a server, where its admin sees them; here, the ones this browser kept, to copy for a report.
+function errorsLine(m) {
+  if (store.server) {
+    const admin = store.server.auth !== 'accounts' || !!(store.me && store.me.user && store.me.user.admin);
+    return h('p', { class: 'tip' }, 'Errors in the app are sent to this server. ', admin ? h('a', { href: 'server.html', target: '_blank', rel: 'noopener' }, 'The server: its state, errors and backups') : 'Its admin sees them.');
+  }
+  const list = localErrors();
+  if (!list.length) return h('p', { class: 'tip' }, 'None kept. Errors in the app are kept in this browser only, never sent anywhere.');
+  return h('p', { class: 'tip' }, `${list.length} kept in this browser (never sent anywhere), the last ${new Date(list[0].at).toLocaleString()}. `,
+    h('button', { class: 'linkbtn', onclick: (e) => navigator.clipboard.writeText(list.map((x) => `${new Date(x.at).toISOString()} ${x.message}${x.where ? ` (${x.where})` : ''}\n${x.stack}`).join('\n\n')).then(() => { e.target.textContent = 'Copied'; }, () => {}) }, 'Copy them for a report'), ' · ',
+    h('button', { class: 'linkbtn', onclick: () => { try { localStorage.removeItem(ERR_KEY); } catch { /* private window */ } if (settingsOpen()) drawSettings(m); } }, 'Clear'));
 }
 // Everything that leaves the app, in one place.
 function exportDialog() {
@@ -15868,8 +16596,10 @@ function exportDialog() {
     h('div', { class: 'xp' },
       card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : `${n === 1 ? 'Your shot' : `All ${n} shots in order`} as one MP4, ${liveRec ? 'recorded as the cut plays' : 'rendered frame by frame'} at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion. ${liveRec ? 'This browser records the cut as it plays, so the video has no motion blur. Chrome renders it frame by frame, with motion blur.' : canBlur ? 'Motion blur draws each moving frame 8 times, so the video takes several times longer to make.' : ''}`, [size, blurChk, B('Export video', exportCut, !n || !has, 'pri')], !n || !has, true),
       card('Shot list', 'A frame of every shot with its slate, lens, frame rate, height, rig and move, then the floor plan, the kit list and your notes.', [B('Print or save as PDF', () => openSheet().then(() => { if (sheetOpen()) setTimeout(() => window.print(), 400); }), false, 'pri'), B('Spreadsheet (CSV)', exportCsv, !s.shots.length)]),
+      card('Shooting day', n ? `The ${n === 1 ? 'setup' : `${countSetups()} setups`} in the order to shoot them, on the clock from the call to the wrap, with the sun at each. A call sheet to print, a spreadsheet, or a calendar.` : 'Add a camera first: every shot in the cut is a setup on the day.', [B('Plan the day', dayDialog, false, 'pri'), B('Calendar (.ics)', saveDayIcs, !n)]),
+      card('For the editor', n ? `The cut as an edit list for Premiere, Resolve, Avid or Final Cut, lined up with the previs video at 24 frames a second, each shot's camera details as notes.` : 'Add a camera first. The edit list follows the shots in the Cut.', [B('EDL', () => saveEditorial('edl'), !n), B('Final Cut XML', () => saveEditorial('fcpxml'), !n), B('Camera notes', () => saveEditorial('notes'), !n)], !n),
       card('Floor plan', has ? 'The scan from straight above, with every camera, person and note labelled.' : 'Load the scan to draw the floor plan.', [B('Save as PNG', savePlanPng, !has)], !has),
-      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has)], !shot || !has))), { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
+      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has), store.server && store.rev && !store.readOnly ? B('Draw it on the server', () => serverStill(shot), !shot, '') : null], !shot || !has))), { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
 }
 $('#projName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
@@ -16360,6 +17090,7 @@ function shotPanel(shot) {
         const pose = IT.poseOf(shot), a = pose && subjectOf(shot, { ...pose, t: tSec(shot) }), b = a && nearestOther(a);
         return b ? btn(`Reverse on ${b.name}`, () => matchShot(shot, a, b), 'sm', `The matching shot of ${b.name}: the same size, lens and height as this one on ${a.name}, from the same side of the line, so their eyelines meet`) : null;
       })())),
+    store.server && (store.rev || store.review) ? reviewGroup(shot) : null,
     h('div', { class: 'grp', 'data-open': shot.notes ? '1' : null }, h('h4', null, 'Notes for this shot'), text(shot, 'notes', { area: true, placeholder: 'Blocking, rigging, lens swaps, time of day' })),
     footButtons(btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
   ];
@@ -16648,6 +17379,7 @@ function scanPanel(sc) {
       loaded ? null : h('div', { class: 'btns' }, btn('Choose the file', () => pickFile('scan'), 'sm')),
       loaded && ply ? field('Detail', seg([{ v: false, name: 'Full detail', title: 'As much of the scan as the browser can hold' }, { v: true, name: 'Faster for laptops', title: 'Fewer splats, so the picture moves smoothly on a lighter computer' }], () => !!sc.load.fast, (v) => setScanDetail(sc, v))) : null,
       loaded && ply ? h('p', { class: 'tip' }, 'Faster for laptops draws fewer splats, so the picture moves smoothly on a lighter computer. Changing it loads the scan again.') : null,
+      convertGroup(sc, ply),
       loaded ? h('div', { class: 'btns' },
         btn('Scan on its side? Turn it', () => turnScanUp(sc), 'sm', 'Stands the scan the next likeliest way up. Press again to keep turning'),
         btn('Set the scale from a measurement', () => startScalePick(sc), 'sm', 'Click two points in the scan whose real distance you know, then type it')) : null,
@@ -16660,6 +17392,64 @@ function scanPanel(sc) {
       h('p', { class: 'tip' }, 'Moves, turns or resizes the whole scan. Position is in metres across, up and along; 1 is the scale it was captured at.')),
     footButtons(loaded ? btn('Go to', goToSel, '', 'Bring the whole scan into view') : null),
   ];
+}
+// ---------- scans made lighter on the server (Phase 3): a job of the server's own, then a new scan to load ----------
+// Thin keeps a share of the splats (the ones that matter most for the picture: services/convert.mjs); SPZ keeps them all
+// in a much smaller file. Either is a new scan on the server: the one in the project is not changed until you load it.
+const convJobs = new Map(); // scan id -> { state, progress, error, result, kind, name }
+let convShare = 0.25;
+function convertGroup(sc, ply) {
+  if (!store.server || store.review || store.readOnly || !sc.asset || !ply) return null;
+  const c = convJobs.get(sc.id), busy = !!c && (c.state === 'queued' || c.state === 'running');
+  const share = selectEl([{ v: '0.5', name: 'Half the splats' }, { v: '0.25', name: 'A quarter' }, { v: '0.1', name: 'A tenth' }], String(convShare), (v) => { convShare = Number(v); });
+  share.disabled = busy; share.setAttribute('aria-label', 'How much of the scan to keep');
+  const done = c && c.state === 'done' && c.result && c.result.assets[0];
+  return h('div', { class: 'conv' },
+    field('On the server', share, (() => { const b = btn('Make a lighter copy', () => convertOnServer(sc, 'thin', convShare), 'sm', 'The server makes a new scan with fewer splats, keeping the ones that matter most. This one stays as it is.'); b.disabled = busy; return b; })()),
+    h('div', { class: 'btns' }, (() => { const b = btn('Make an SPZ', () => convertOnServer(sc, 'spz'), 'sm', 'Every splat in a file about a tenth of the size, quicker to send to other browsers'); b.disabled = busy; return b; })(),
+      done ? btn(`Load ${done.name}`, () => loadConverted(done), 'sm pri', 'Adds the new scan to this project') : null),
+    busy ? h('p', { class: 'tip keep' }, `${c.kind === 'spz' ? 'Making the SPZ' : 'Making the lighter copy'} on the server: ${c.state === 'queued' ? 'waiting its turn' : `${Math.floor(c.progress || 0)}%`}. You can carry on meanwhile.`)
+      : c && c.state === 'failed' ? h('p', { class: 'tip bad' }, `It was not made: ${c.error}`)
+      : done ? h('p', { class: 'tip keep' }, `${done.name}: ${fmtMB(done.size)}, ${done.count.toLocaleString()} splats, from ${fmtMB(c.result.from.size)}.`) : null);
+}
+const fmtMB = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(0.1, b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`);
+async function convertOnServer(sc, kind, fraction) {
+  if (!store.server || !sc.asset) return;
+  const id = sc.id, set = (o) => { convJobs.set(id, { ...(convJobs.get(id) || {}), ...o }); if (U.sel && U.sel.t === 'scan' && U.sel.id === id) renderRight(); srvWorkSoon(); };
+  set({ state: 'queued', progress: 0, kind, name: sc.file, error: null, result: null });
+  try {
+    let j = await sendJson('POST', 'api/jobs', { type: 'convert-scan', asset: sc.asset, kind, fraction });
+    if (!j.id) throw new Error(j.error || 'The server did not take the job.');
+    while (j.state === 'queued' || j.state === 'running') {
+      set({ state: j.state, progress: j.progress || 0 });
+      await sleep(800);
+      const r = await fetch(`api/jobs/${j.id}`, { cache: 'no-store', credentials: 'same-origin' }); j = await r.json(); if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`);
+    }
+    if (j.state !== 'done') throw new Error(j.error || 'The job did not finish.');
+    const a = j.result.assets[0];
+    set({ state: 'done', progress: 100, result: j.result });
+    toast(`${a.name} is ready on the server: ${fmtMB(a.size)}, ${a.count.toLocaleString()} splats, from ${fmtMB(j.result.from.size)}.`, 10000, { label: 'Load it', fn: () => loadConverted(a) });
+  } catch (err) { set({ state: 'failed', error: err.message }); toast(`${sc.file} was not converted: ${err.message}`, 7000); }
+}
+// The same frame drawn by the app on the server (jobs.mjs, render-still): for a computer whose own graphics are slow.
+// The project is saved first, so the server draws what is on screen here.
+async function serverStill(shot) {
+  if (!store.server || !shot) return;
+  try {
+    await flush();
+    let j = await sendJson('POST', 'api/jobs', { type: 'render-still', project: store.pid, shot: shot.id, t: U.t });
+    if (!j.id) throw new Error(j.error || 'The server did not take the job.');
+    toast(`The server is drawing ${slated(shot)}…`, 120000);
+    while (j.state === 'queued' || j.state === 'running') { await sleep(1000); const r = await fetch(`api/jobs/${j.id}`, { cache: 'no-store', credentials: 'same-origin' }); j = await r.json(); if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`); }
+    if (j.state !== 'done') throw new Error(j.error || 'The job did not finish.');
+    const r = await fetch(`api/jobs/${j.id}/result`, { credentials: 'same-origin' }); if (!r.ok) throw new Error(`The server said ${r.status}.`);
+    download(j.result.name || `${fileSafe(`${S().name} ${slated(shot)}`)}.png`, await r.blob());
+    toast(`Frame of ${slated(shot)}, drawn on the server${j.result.gl ? ` (${j.result.gl})` : ''}, saved to your Downloads folder.`, 5000);
+  } catch (err) { toast(`The server did not draw the frame: ${err.message}`, 7000); }
+}
+async function loadConverted(a) {
+  const r = await loadServerScan(a.sha256, a.name);
+  if (r && r.ok === false) toast(`${a.name} could not be loaded: ${r.error}`, 6000);
 }
 // "Scan on its side? Turn it": the next likeliest way up (viewer.js), one Undo step a press.
 function turnScanUp(sc) { VW.turnScan(sc); VW.refreshStats(); if (!U.look && !U.plan) VW.frameScan(sc); commit(); refresh(); }
@@ -17688,6 +18478,7 @@ function renderCutSide() {
     renderCut(); scheduleFrames(1200);
   }, 'sm', 'Give every other shot this shot\'s colour');
   if (copy) copy.disabled = !has || !others.length;
+  const sunBtn = all ? null : btn('Match the sun', () => matchSun(cur), 'sm', whereOf() ? 'A grade for the light at the time this setup is shot on the shooting day: warmer near sunrise and sunset, darker and bluer after. The scan itself is not relit.' : 'Set the place first: File, Plan the shooting day');
   const sync = () => { // the values again, in the same controls
     const g = all ? S().look : cur.grade || {};
     for (const x of sl) if (!(press.down && document.activeElement === x.el)) { x.el.value = +g[x.d.k] || 0; x.val.textContent = x.d.fmt(+g[x.d.k] || 0); }
@@ -17701,7 +18492,7 @@ function renderCutSide() {
       h('button', { class: 'btn ghost cs-x', title: 'Hide this panel. Colour and frame rate in the bar brings it back.', onclick: () => setCutSide(false) }, icon('close'))),
     h('div', { class: 'grp' }, h('h4', null, 'Colour'),
       cur ? field('Set for', seg([{ v: false, name: 'This shot', title: 'Only the shot on the monitor' }, { v: true, name: 'All shots', title: 'Every shot, and the Scene and the Plan too' }], () => all, (v) => { gradeAll = v; renderCutSide(); })) : null,
-      rows, h('div', { class: 'btns' }, reset, copy),
+      rows, h('div', { class: 'btns' }, reset, copy, sunBtn),
       h('p', { class: 'tip' }, all ? 'On every shot, and in the Scene and the Plan too: brighten a dark scan here. Each shot\'s own colour adds to this.' : `Only ${cur.name}: through this shot, in the Cut, the video, saved frames and the shot list. It adds to the All shots colour.`)),
     cur ? h('div', { class: 'grp' }, h('h4', null, 'Frame rate'),
       field('Frame rate', numSelect(FPS_LIST, () => fpsOf(cur), (v) => { cur.fps = v; commit(); refresh(); scheduleFrames(800); }, (x) => `${x} fps`)),
@@ -18104,8 +18895,22 @@ function renderFoot() {
   $('#statusMsg').replaceChildren(h('i', { class: 'dot ' + st.dot }), h('span', { class: 'msg' }, st.msg));
   $('#statusAct').replaceChildren(...acts.map((a) => h('button', { class: 'btn ' + a.cls, title: a.title, disabled: a.off, onclick: a.fn }, a.label)));
 }
+// What the server is doing for this page, in the status line: a scan going up, one coming down, one being made lighter.
+// Drawn at once, not on the next frame: a frame of a big scan on a slow computer can take seconds, and this is a few words.
+const srvWorkSoon = () => renderSrvWork();
+function renderSrvWork() {
+  let el = $('#srvWork');
+  if (!el) { el = h('div', { id: 'srvWork', role: 'status', hidden: true }); $('#statusInfo').before(el); }
+  const parts = [];
+  if (U.upPct != null) parts.push(`Copying ${U.upName || 'the scan'} to the server: ${Math.floor(U.upPct * 100)}%`);
+  if (serverScans.busy > 0) parts.push(`Fetching ${serverScans.fetching || 'the scans'} from the server…`);
+  for (const [, c] of convJobs) if (c.state === 'queued' || c.state === 'running') parts.push(`${c.kind === 'spz' ? 'Making an SPZ of' : 'Making a lighter copy of'} ${c.name} on the server: ${c.state === 'queued' ? 'waiting' : `${Math.floor(c.progress || 0)}%`}`);
+  const text = parts.join(' · ');
+  if (el.textContent !== text) el.textContent = text;
+  if (el.hidden !== !text) el.hidden = !text;
+}
 function renderStatus() {
-  renderFoot();
+  renderFoot(); renderSrvWork();
   const host = $('#statusInfo');
   if (!statEls) {
     const speedBy = (f) => { U.speed = clamp(U.speed * f, 0.3, 30); renderStatus(); };
@@ -18168,6 +18973,7 @@ const scanRecs = new Map(); // the record of every loaded scan, so an undo can n
 function keepScanRecs() { for (const sc of S().scans) if (RT.has(sc.id)) scanRecs.set(sc.id, JSON.stringify(sc)); for (const id of [...scanRecs.keys()]) if (!RT.has(id)) scanRecs.delete(id); }
 function refresh() {
   keepScanRecs();
+  sunSync();
   rebuildHelpers(); syncFx(); setupGizmo();
   renderTabs(); renderTools(); renderBarRight(); renderLeft(); renderRight(); renderSeq(); renderCut(); renderViewTag(); renderEmpty(); renderStatus();
   invalidate();
@@ -18383,6 +19189,8 @@ VW.navHooks.focusPull = (d) => {
 };
 
 VW.frameHooks.pre = (dt) => {
+  liveFrame = true; queueMicrotask(() => { liveFrame = false; }); // only the render that follows in this frame is the live view's (presence outlines may show); a picture drawn later is not
+  if (store.page && Date.now() - presence.at > 500) presenceSay();
   if (U.cutPlaying) tickCut();
   const shot = U.cutPlaying || U.recording ? lookShot() : activeShot();
   if (U.playing && shot) {
@@ -18676,7 +19484,7 @@ async function sendJson(method, url, body) {
 }
 // The whole file is hashed, so the server is never told "I have it" for a file that only samples the same. A file the
 // server has (these exact bytes) is not sent again; one it has lost, or a different file, is. Resolves { sha, sent }.
-async function uploadToServer(file, onPct = (f) => { U.upPct = f; }) {
+async function uploadToServer(file, onPct = (f) => { U.upPct = f; U.upName = file.name; srvWorkSoon(); }) {
   const sha = await ST.sha256File(file);
   const r = await fetch(`api/assets?sha=${sha}`, { cache: 'no-store' });
   if (r.ok && (await r.json()).asset) return { sha, sent: false };
@@ -18711,21 +19519,22 @@ async function sendScanToServer(sc, file) {
     if (sent || sha !== was) toast(`${sc.file} is on the TechVis server: this project opens with it in any browser.`, 4000);
   } catch (err) {
     toast(`${sc.file} could not be copied to the TechVis server: ${err.message} It is still open here. Drop the file again to try again.`, 8000);
-  } finally { serverScans.up.delete(sc.id); U.upPct = null; }
+  } finally { serverScans.up.delete(sc.id); U.upPct = null; srvWorkSoon(); }
 }
 // The project's scans that are on the server and not open here: fetched and loaded, one after another.
 async function fetchServerScans() {
   if (!store.server) return;
   const want = S().scans.filter((sc) => sc.asset && !RT.has(sc.id));
   if (!want.length) return;
-  serverScans.busy++;
+  serverScans.busy++; srvWorkSoon();
   try {
     for (const sc of want) {
+      serverScans.fetching = sc.file; srvWorkSoon();
       while (VW.loadState.active) await sleep(200);
       if (!S().scans.includes(sc) || RT.has(sc.id)) continue;
       let file;
       try {
-        const r = await fetch(`api/assets/${sc.asset}`, { credentials: 'same-origin' });
+        const r = await fetch(assetUrl(sc.asset), { credentials: 'same-origin' });
         if (!r.ok) throw new Error(r.status === 404 ? 'the server does not have it' : `the server said ${r.status}`);
         file = new File([await r.blob()], sc.file);
       } catch (err) { toast(`${sc.file} could not be fetched from the TechVis server: ${err.message}.`, 7000); continue; }
@@ -18733,11 +19542,11 @@ async function fetchServerScans() {
       serverScans.byId.set(sc.id, { sha: sc.asset, fp: sc.fp });
       await VW.loadScan(file, { target: sc.id, fp: sc.fp || (await ST.fingerprint(file).catch(() => null)) });
     }
-  } finally { serverScans.busy--; checkHandles(); refresh(); }
+  } finally { serverScans.busy--; serverScans.fetching = null; srvWorkSoon(); checkHandles(); refresh(); }
 }
 // For a render session (server/services/render.mjs): load a scan the server has, as a new scan of the open project.
 async function loadServerScan(sha, name) {
-  const r = await fetch(`api/assets/${sha}`, { credentials: 'same-origin' }); if (!r.ok) return { ok: false, error: `The server said ${r.status}.` };
+  const r = await fetch(assetUrl(sha), { credentials: 'same-origin' }); if (!r.ok) return { ok: false, error: `The server said ${r.status}.` };
   const file = new File([await r.blob()], name || 'scan.ply'), fp = await ST.fingerprint(file).catch(() => null);
   const link = await linkScan(file, fp); if (!link) return { ok: false, error: 'Cancelled.' };
   const before = new Set(S().scans.map((s) => s.id));
@@ -18805,6 +19614,17 @@ function storeSave() {
       try { r = await store.repo.save(store.pid, store.rev, data); }
       catch (err) { if (!/quota/i.test(String(err && (err.name || err.message)))) throw err; data = projectData(false); r = await store.repo.save(store.pid, store.rev, data); } // short of room: without the pictures
       if (r.conflict && store.adopt) r = await store.repo.save(store.pid, r.rev, data); // a file opened on purpose becomes the newest revision; the one before stays in its history
+      // Saved elsewhere since this window had it: the two are put together thing by thing (merge.js) and that is saved
+      // as the newest. Only when this window knows the version it started from; otherwise what it did becomes a copy.
+      let merged = null;
+      for (let i = 0; i < 3 && r.conflict && store.base && !store.adopt; i++) {
+        const newest = await store.repo.load(store.pid).catch(() => null);
+        if (!newest || !newest.data) break;
+        const mg = MG.merge3(store.base, data, newest.data);
+        r = await store.repo.save(store.pid, newest.head || newest.rev, mg.data);
+        if (r.ok) merged = { mg, mine: data, theirs: newest.data };
+      }
+      if (merged) data = merged.mg.data;
       if (r.conflict) {
         // Another window or computer saved this project since this one had it. What was done here becomes a copy.
         const from = S().name;
@@ -18813,8 +19633,14 @@ function storeSave() {
         if (r.ok) { A.S.name = data.name; commit(); renderBarRight(); toast(`${from} was changed in another window or on another computer. What you did here is kept as ${data.name}: File, Recent projects has both.`, 12000); }
       }
       if (!r || !r.ok) throw new Error('The store did not take the project.');
-      store.rev = r.rev; store.adopt = false; store.when = r.updated || Date.now(); store.last = JSON.stringify(data);
+      if (merged && !canReloadNow()) {
+        // Not now (a recording, a picture being made): the merged version is saved, and this window catches up at its next
+        // save, which is put together with it the same way. Until then it keeps the version it started from.
+        store.extra = true; clearTimeout(store.timer); store.timer = setTimeout(storeSave, 2000); setStoreState('saving'); return true;
+      }
+      store.rev = r.rev; store.adopt = false; store.when = r.updated || Date.now(); store.last = JSON.stringify(data); store.base = data;
       store.savedAt = at;
+      if (merged) afterMerge(merged, at);
       store.repo.setMeta('last', store.pid);
       tellOthers();
       setStoreState(storeDirty() ? 'saving' : 'saved');
@@ -18842,16 +19668,241 @@ async function flush() {
 const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('techvis102') : null;
 function tellOthers() { try { if (chan) chan.postMessage({ pid: store.pid, rev: store.rev }); } catch { /* one window only */ } }
 function savedElsewhere(m, where) {
-  if (!m || m.pid !== store.pid || !(m.rev > store.rev) || store.job) return;
-  if (storeDirty()) return toast(`${S().name} was changed ${where}. What you do here will be kept as a copy.`, 8000);
-  toast(`${S().name} was changed ${where}.`, 12000, { label: 'Show the newer one', fn: () => openStored(store.pid) });
+  if (!m || m.pid !== store.pid || !(m.rev > store.rev)) return;
+  store.newer = Math.max(store.newer || 0, m.rev);
+  followNewer(m.by ? `by ${m.by}` : where);
+}
+// Another window's or person's save is brought in as it happens (Phase 4): the view, what is selected, the tab and the
+// camera looked through stay as they were. While this window has changes of its own not yet saved, its next save puts the
+// two together (merge3) instead. While something needs the scene as it is (a recording, a picture being made, a dialog,
+// a path being drawn) it waits and tries again.
+let following = null;
+function canReloadNow() { return !(U.recording || U.pbPreview || U.playing || U.cutPlaying || U.pathEdit || modalOpen() || frameBusy || planBusy || sheetBusy || pointerHeld || IT.gizmoBusy()); }
+let pointerHeld = false; // a press on the view: something may be being moved
+window.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
+for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { pointerHeld = false; }, true);
+function followNewer(who) {
+  if (following) return following;
+  following = (async () => {
+    for (let tries = 0; tries < 200; tries++) {
+      if (!(store.newer > store.rev)) return;
+      if (store.job) { await store.job; continue; }
+      if (storeDirty()) { clearTimeout(store.timer); store.timer = setTimeout(storeSave, 50); return; } // the save merges
+      if (!canReloadNow()) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+      const p = await store.repo.load(store.pid).catch(() => null);
+      if (!p || !p.data || (p.head || p.rev) <= store.rev) return;
+      if (storeDirty() || store.job || !canReloadNow()) continue;
+      const said = MG.describeChanges(store.base, p.data);
+      reloadInPlace(p.data, p.head || p.rev, p.role === 'viewer' || store.readOnly);
+      if (said.length) toast(`${S().name} changed ${who}: ${said.slice(0, 3).join(', ')}${said.length > 3 ? ` and ${said.length - 3} more` : ''}.`, 6000);
+      return;
+    }
+  })().finally(() => { following = null; });
+  return following;
+}
+// The project as saved, put on screen without moving anyone: the open scans stay loaded (openProject keeps them).
+function reloadInPlace(data, rev, viewOnly) {
+  const keep = { tab: tabNow(), sel: U.sel, look: U.look, t: U.t, plan: U.plan, view: { pos: cam.position.toArray(), quat: cam.quaternion.toArray(), speed: U.speed } };
+  if (!openProject({ ...data, view: keep.view }, { pid: store.pid, rev, silent: true, viewOnly })) return false;
+  if (keep.sel && find(keep.sel.t, keep.sel.id)) U.sel = keep.sel;
+  if (keep.look && find('shot', keep.look)) { enterLook(keep.look); U.t = keep.t; }
+  else if (keep.tab === 'plan' && !U.plan && RT.size) VW.enterPlan(true);
+  if (keep.tab === 'cut' && RT.size) openCut();
+  refresh(); invalidate();
+  return true;
+}
+// After a save that was put together with one from elsewhere: the merged project on screen, and a word about any clash.
+// Changes made here while it was being saved are put on top (a second merge), and saved next.
+function afterMerge({ mg, mine, theirs }, at) {
+  let data = mg.data, later = false;
+  if (edits.n !== at) { data = MG.merge3(mine, projectData(true), data).data; later = true; }
+  const said = MG.describeChanges(mine, theirs);
+  reloadInPlace(data, store.rev, store.readOnly);
+  store.base = mg.data;
+  if (later) { store.savedAt = -1; saveLocal(); }
+  const clash = mg.clashes.length ? ` ${mg.clashes.length === 1 ? 'One thing was' : `${mg.clashes.length} things were`} changed on both sides (${mg.clashes.slice(0, 2).map((c) => `${c.name || c.where}${c.field ? ` ${c.field}` : ''}`).join(', ')}): yours is kept, theirs is in Earlier versions.` : '';
+  toast(`${S().name} was also changed elsewhere${said.length ? ` (${said.slice(0, 2).join(', ')})` : ''}. Both are kept.${clash}`, mg.clashes.length ? 12000 : 6000);
 }
 if (chan) chan.onmessage = (e) => savedElsewhere(e.data, 'in another window');
 // With a server, every browser on the project hears of a save (CollaborationService, first form: server-sent events).
 function listenToServer() {
   if (!store.server || typeof EventSource === 'undefined') return;
   const es = new EventSource('api/events');
-  es.onmessage = (e) => { let m = null; try { m = JSON.parse(e.data); } catch { return; } setTimeout(() => savedElsewhere(m, 'elsewhere'), 300); };
+  es.onmessage = (e) => {
+    let m = null; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.hello) { store.page = m.hello.id; presence.color = m.hello.color; presence.pid = null; presenceSay(true); return; } // also after a reconnection: say again where we are
+    if (m.presence) return presenceHeard(m.presence);
+    if (m.review) { if (m.review === store.pid) loadReview(); return; }
+    setTimeout(() => savedElsewhere(m, 'elsewhere'), 300);
+  };
+}
+// ---------- reviews: comments and approvals, and review links (Phase 5) ----------
+// On a server only. A review link opens one project, view only, for someone without an account; they and everyone who
+// can open the project comment (on a shot or the whole project) and approve shots or ask for changes. Who can change the
+// project makes and withdraws links and resolves comments. Not part of the project's data: no new version is made.
+const assetUrl = (sha) => (store.review ? `api/review/${encodeURIComponent(store.review.token)}/assets/${sha}` : `api/assets/${sha}`);
+const REVIEW_NAME = 'techvis102.reviewName';
+const reviewName = () => { try { return localStorage.getItem(REVIEW_NAME) || ''; } catch { return ''; } };
+const reviewBase = () => (store.review ? `api/review/${encodeURIComponent(store.review.token)}` : `api/projects/${encodeURIComponent(store.pid)}`);
+async function reviewCall(method, path, body) {
+  const r = await fetch(`${reviewBase()}${path}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`); return j;
+}
+let reviewLoading = null, reviewDraw = null;
+function loadReview() {
+  if (!store.server || !(store.rev || store.review)) return Promise.resolve(null);
+  if (reviewLoading) return reviewLoading;
+  reviewLoading = reviewCall('GET', store.review ? '/review' : '/reviews').then((d) => { store.reviewData = d; if (reviewDraw) reviewDraw(); if (U.sel && U.sel.t === 'shot') renderRight(); return d; }).catch(() => null).finally(() => { reviewLoading = null; });
+  return reviewLoading;
+}
+const canEditReview = () => !store.review && !store.readOnly;
+const approvalWord = (s) => (s === 'approved' ? 'Approved' : 'Changes asked');
+function approvalsOf(shotId) { return ((store.reviewData && store.reviewData.approvals) || []).filter((a) => a.shot === (shotId || null)); }
+function commentsOf(shotId) { return ((store.reviewData && store.reviewData.comments) || []).filter((c) => c.shot === (shotId || null)); }
+function myApprovalKey() { return store.me && store.me.user ? `u:${store.me.user.id}` : null; }
+function approvalChips(shotId) {
+  return approvalsOf(shotId).map((a) => h('span', { class: `appr ${a.state}`, title: `${a.author}: ${approvalWord(a.state)}${a.note ? ` (${a.note})` : ''}, ${new Date(a.at).toLocaleString()}${a.via ? ', by a review link' : ''}` }, `${a.state === 'approved' ? '✓' : '✎'} ${a.author}`));
+}
+// In the shot's panel: its approvals and comments in one line, and the way in.
+function reviewGroup(shot) {
+  if (!store.reviewData) loadReview();
+  const n = commentsOf(shot.id).filter((c) => !c.resolved).length;
+  return h('div', { class: 'grp' }, h('h4', null, 'Review'),
+    h('div', { class: 'appr-line' }, ...approvalChips(shot.id), approvalsOf(shot.id).length ? null : h('span', { class: 'tip' }, 'Not approved yet.'), n ? h('span', { class: 'tip' }, ` · ${n} open ${n === 1 ? 'comment' : 'comments'}`) : null),
+    h('div', { class: 'btns', style: { marginTop: '6px' } }, btn('Approve', () => setApproval(shot.id, 'approved'), 'sm'), btn('Ask for changes', () => reviewDialog(shot.id, 'changes'), 'sm'), btn('Comments', () => reviewDialog(shot.id), 'sm')));
+}
+async function setApproval(shotId, state, note = '') {
+  if (store.review && !reviewName()) return reviewDialog(shotId, 'name'); // who it is, first
+  try { await reviewCall('POST', '/approvals', { shot: shotId || null, state, note, author: reviewName(), rev: store.rev }); await loadReview(); toast(state === 'none' ? 'Your approval is taken back.' : `${shotId ? slateOf(find('shot', shotId)) || 'The shot' : 'The project'}: ${approvalWord(state).toLowerCase()} by you.`, 3000); }
+  catch (err) { toast(`Not saved: ${err.message}`, 6000); }
+}
+async function reviewDialog(shotId = null, want = '') {
+  await loadReview();
+  const shots = S().shots;
+  let filter = shotId || 'all';
+  const name = h('input', { value: reviewName(), placeholder: 'Your name', 'aria-label': 'Your name', maxlength: 80, class: 'rv-name' });
+  name.addEventListener('change', () => { try { localStorage.setItem(REVIEW_NAME, name.value.trim()); } catch { /* private window */ } });
+  const where = h('select', { 'aria-label': 'About' }, h('option', { value: '' }, 'The whole project'), shots.map((s) => h('option', { value: s.id }, `${slateOf(s)} ${s.name}`.trim())));
+  where.value = shotId || '';
+  const text = h('textarea', { rows: 3, placeholder: want === 'changes' ? 'What should change?' : 'Your comment', 'aria-label': 'Comment', maxlength: 2000 });
+  const msg = h('p', { class: 'tip', role: 'status' });
+  const list = h('div', { class: 'recent-list rv-list' }), table = h('div', { class: 'rv-shots' }), links = h('div', { class: 'rv-links' });
+  const show = h('select', { 'aria-label': 'Show' }, h('option', { value: 'all' }, 'All comments'), h('option', { value: 'open' }, 'Open comments'), h('option', { value: '' }, 'The whole project'), shots.map((s) => h('option', { value: s.id }, `${slateOf(s)} ${s.name}`.trim())));
+  show.value = filter; show.onchange = () => { filter = show.value; draw(); };
+  const post = async (state) => {
+    if (store.review && !name.value.trim()) { msg.textContent = 'Say who you are first: your name.'; name.focus(); return; }
+    if (store.review) try { localStorage.setItem(REVIEW_NAME, name.value.trim()); } catch { /* private window */ }
+    try {
+      if (state) await reviewCall('POST', '/approvals', { shot: where.value || null, state, note: text.value.trim(), author: name.value.trim(), rev: store.rev });
+      if (text.value.trim()) await reviewCall('POST', '/comments', { shot: where.value || null, text: text.value.trim(), author: name.value.trim(), rev: store.rev });
+      text.value = ''; msg.textContent = state ? `${approvalWord(state)}.` : 'Comment added.'; await loadReview();
+    } catch (err) { msg.textContent = err.message; }
+  };
+  const draw = () => {
+    const d = store.reviewData || { comments: [], approvals: [] };
+    table.replaceChildren(...[null, ...shots.map((s) => s.id)].map((id) => { const s = id && find('shot', id); const chips = approvalChips(id);
+      return h('div', { class: 'rv-row' }, h('b', null, s ? `${slateOf(s)} ${s.name}`.trim() : 'The whole project'), h('span', { class: 'appr-line' }, ...(chips.length ? chips : [h('span', { class: 'tip' }, '—')])),
+        h('span', { class: 'rv-acts' }, btn('Approve', () => setApproval(id, 'approved'), 'sm'), btn('Changes', () => { where.value = id || ''; text.placeholder = 'What should change?'; text.focus(); want = 'changes'; }, 'sm'))); }));
+    const cs = d.comments.filter((c) => filter === 'all' || (filter === 'open' ? !c.resolved : (c.shot || '') === filter)).slice().reverse();
+    list.replaceChildren(...(cs.length ? cs.map((c) => { const s = c.shot && find('shot', c.shot);
+      return h('div', { class: 'recent-row rv-c' + (c.resolved ? ' done' : '') },
+        h('b', null, c.author), h('span', { class: 'tip' }, ` ${s ? `on ${slateOf(s) || s.name}` : c.shot ? 'on a shot that is gone' : 'on the project'} · ${new Date(c.at).toLocaleString()}${c.via ? ' · by a review link' : ''}${c.resolved ? ` · resolved by ${c.resolvedBy || 'someone'}` : ''}`),
+        h('p', null, c.text),
+        h('span', { class: 'rv-acts' }, s ? btn('Show the shot', () => { closeModal(); select('shot', s.id); }, 'sm') : null,
+          canEditReview() ? btn(c.resolved ? 'Open again' : 'Resolve', async () => { try { await reviewCall('PUT', `/comments/${c.id}`, { resolved: !c.resolved }); await loadReview(); } catch (err) { msg.textContent = err.message; } }, 'sm') : null,
+          canEditReview() || (myApprovalKey() && c.user === store.me.user.id) ? btn('Remove', async () => { try { await reviewCall('DELETE', `/comments/${c.id}`); await loadReview(); } catch (err) { msg.textContent = err.message; } }, 'sm') : null)); })
+      : [h('p', { class: 'tip' }, 'No comments here yet.')]));
+    if (canEditReview()) {
+      const live = (d.links || []).filter((l) => l.live), label = h('input', { placeholder: 'Who it is for (e.g. the client)', 'aria-label': 'Who the link is for', maxlength: 80 });
+      const days = h('select', { 'aria-label': 'Works for' }, [[3, '3 days'], [7, 'a week'], [14, 'two weeks'], [30, 'a month'], [90, '3 months']].map(([v, t]) => h('option', { value: v }, `Works for ${t}`))); days.value = '14';
+      const out = h('div', { class: 'share-link', hidden: true });
+      links.replaceChildren(h('h3', null, 'Review links'), h('p', { class: 'tip' }, 'Someone with a review link sees this project as it is now, view only, without an account, and can comment and approve. Nothing else on the server.'),
+        h('div', { class: 'share-add' }, label, days, btn('Make a review link', async () => {
+          try { const r = await reviewCall('POST', '/reviews', { label: label.value.trim(), days: +days.value }); const inp = h('input', { readonly: true, value: r.link, 'aria-label': 'Review link' });
+            out.replaceChildren(h('p', { class: 'tip' }, `A link for ${r.review.label}, until ${new Date(r.review.expires).toLocaleDateString()}. It is shown once: copy it now.`), h('div', { class: 'share-copy' }, inp, btn('Copy', () => navigator.clipboard.writeText(r.link).then(() => { msg.textContent = 'Link copied.'; }, () => inp.select()))));
+            out.hidden = false; inp.select(); await loadReview(); } catch (err) { msg.textContent = err.message; }
+        }, 'pri')), out,
+        ...live.map((l) => h('div', { class: 'recent-row' }, h('b', null, l.label), h('span', { class: 'tip' }, ` · made by ${l.by || 'someone'} · works until ${new Date(l.expires).toLocaleDateString()}`), btn('Withdraw', async () => { try { await reviewCall('DELETE', `/reviews/${l.id}`); await loadReview(); msg.textContent = `${l.label}: withdrawn. It no longer opens.`; } catch (err) { msg.textContent = err.message; } }, 'sm'))));
+    } else links.replaceChildren();
+  };
+  reviewDraw = draw; draw();
+  modal(h('div', { class: 'dlg wide review' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, S().name), h('h2', null, 'Comments and approvals'),
+    store.review ? h('p', { class: 'sub' }, 'You are reviewing this project by a link: look around, then approve the shots or say what should change.') : null,
+    h('h3', null, 'Shots'), table,
+    h('h3', null, 'Comments'), h('div', { class: 'rv-filter' }, show), list,
+    h('div', { class: 'rv-new' }, store.review ? name : null, where, text, h('div', { class: 'btns' }, btn('Add the comment', () => post(''), 'pri'), btn('Approve', () => post('approved')), btn('Ask for changes', () => post('changes')))),
+    msg, links,
+    h('div', { class: 'foot' }, h('span', { class: 'sp' }), btn('Done', closeModal, 'pri'))), { onClose: () => { reviewDraw = null; } });
+  if (want === 'changes') text.focus(); else if (want === 'name') { msg.textContent = 'Say who you are first: your name.'; name.focus(); }
+}
+// Opened by a review link: the project, view only; its comments kept up to date every 20 seconds.
+async function openReview(token) {
+  store.review = { token };
+  let p = null;
+  try { p = await store.repo.load(); } catch (err) { $('#app').classList.remove('busy'); return toast(`This review link does not open: ${err.message}`, 15000); }
+  store.review.link = p.link; store.reviewData = p.review; store.when = p.updated || null;
+  if (openProject(p.data, { silent: true, pid: p.pid, rev: p.rev, viewOnly: true })) {
+    document.documentElement.dataset.review = '1';
+    toast(`You are reviewing ${S().name}: look around, then approve the shots or say what should change.`, 12000, { label: 'Comments and approvals', fn: () => reviewDialog() });
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') loadReview(); }, 20000);
+}
+
+// ---------- presence: who else has this project open, and where they are looking from (Phase 4) ----------
+// Each person is a camera outline in their colour in the scene (never in a picture, a frame or a movie) and a dot at the
+// top. Only with a server; nothing is sent in the static edition.
+const presence = { pid: null, last: '', at: 0, timer: 0, color: '', others: new Map(), ghosts: new THREE.Group() };
+presence.ghosts.name = 'others';
+VW.scene.add(presence.ghosts);
+const ghostShown = () => !(U.look || U.cutOpen || U.recording || U.pbPreview || frameBusy || planBusy || sheetBusy);
+let liveFrame = false; // true only in the live view's own render: a picture, a frame or a movie never has the outlines
+{ const was = VW.scene.onBeforeRender; VW.scene.onBeforeRender = function (...a) { presence.ghosts.visible = liveFrame && ghostShown() && presence.others.size > 0; sunMark.visible = liveFrame && ghostShown() && sunMark.children.length > 0; liveFrame = false; if (was) was.apply(this, a); }; }
+function presenceView() { return { pos: cam.position.toArray().map((v) => +v.toFixed(3)), quat: cam.quaternion.toArray().map((v) => +v.toFixed(4)), fov: +cam.fov.toFixed(1) }; }
+// Say where this page is: at once when the project changes, else at most twice a second while the view moves.
+function presenceSay(now = false) {
+  if (!store.server || !store.page) return;
+  const pid = store.rev > 0 || store.base ? store.pid : null, msg = JSON.stringify({ id: store.page, pid, cam: presenceView(), look: U.look || null });
+  if (msg === presence.last && !now) return;
+  const wait = now ? 0 : Math.max(0, 500 - (Date.now() - presence.at));
+  clearTimeout(presence.timer);
+  presence.timer = setTimeout(async () => {
+    const body = { id: store.page, pid, cam: presenceView(), look: U.look || null }, text = JSON.stringify(body);
+    if (text === presence.last && !now) return;
+    presence.last = text; presence.at = Date.now();
+    const moved = presence.pid !== pid; presence.pid = pid;
+    if (moved) { presence.others.clear(); drawGhosts(); }
+    try {
+      const r = await fetch('api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: text });
+      if (r.ok) { const j = await r.json(); for (const o of j.here || []) presenceHeard(o); }
+    } catch { /* offline: the events stream reconnects and says hello again */ }
+  }, wait);
+}
+function presenceHeard(p) {
+  if (!p || p.id === store.page) return;
+  if (p.gone || p.pid !== store.pid) presence.others.delete(p.id); else presence.others.set(p.id, p);
+  drawGhosts();
+}
+function drawGhosts() {
+  for (const c of [...presence.ghosts.children]) { presence.ghosts.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  for (const p of presence.others.values()) {
+    if (!p.cam) continue;
+    const t = Math.tan(rad(p.cam.fov / 2)) * 0.6, w = t * 1.6, d = 0.6, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const c = [V(-w, t, -d), V(w, t, -d), V(w, -t, -d), V(-w, -t, -d)], O = V(0, 0, 0), pts = [];
+    for (let i = 0; i < 4; i++) pts.push(O, c[i], c[i], c[(i + 1) % 4]);
+    pts.push(V(-w * 0.35, t, -d), V(0, t * 1.4, -d), V(0, t * 1.4, -d), V(w * 0.35, t, -d));
+    const g = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: p.color, transparent: true, opacity: 0.95, depthTest: false }));
+    g.renderOrder = 999; g.position.fromArray(p.cam.pos); g.quaternion.fromArray(p.cam.quat); g.userData.who = p.name;
+    presence.ghosts.add(g);
+  }
+  renderPresenceDots(); invalidate();
+}
+function renderPresenceDots() {
+  let el = $('#presence');
+  if (!el) { const bar = $('#barRight'); if (!bar) return; el = h('div', { id: 'presence', role: 'status', 'aria-live': 'polite' }); bar.prepend(el); }
+  const list = [...presence.others.values()];
+  el.replaceChildren(...[...list.slice(0, 6).map((p) => h('span', { class: 'who', style: `--who:${p.color}`, title: `${p.name} has this project open${p.look ? ', looking through a camera' : ''}` }, (p.name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())),
+    list.length > 6 ? h('span', { class: 'who more' }, `+${list.length - 6}`) : null].filter(Boolean));
+  el.hidden = !list.length;
 }
 // Before this window moves to another project, the one open is written to the store first: nothing is lost and there
 // is nothing to ask (TV-03). Only if that fails is there a question, and it says what would be lost.
@@ -18906,7 +19957,7 @@ async function openStored(id, rev) {
 function viewOnlyToast() { toast(`You can look at ${S().name}, not change it. File, Make my own copy, to work on it.`, 7000); }
 function ownCopy() {
   const from = S().name;
-  store.pid = newPid(); store.rev = 0; store.readOnly = false; store.last = ''; store.adopt = false;
+  store.pid = newPid(); store.rev = 0; store.readOnly = false; store.last = ''; store.adopt = false; store.base = null; presenceSay(true);
   A.S.name = `${from} (my copy)`; commit(); renderBarRight(); refresh();
   store.savedAt = -1; storeSave().then((ok) => toast(ok ? `${A.S.name} is yours: it is saved in your projects.` : `The copy is not saved: ${store.why}`, 6000));
 }
@@ -19222,6 +20273,8 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
   // where it is kept: a project from the store carries on where it is; one from a file goes into the store, as the newest
   // revision of the same project if the store has it
   store.pid = pid || filePid || newPid(); store.rev = pid ? rev || 0 : 0; store.adopt = !pid; store.newer = 0;
+  store.base = pid ? JSON.parse(JSON.stringify(data)) : null; // the version this window starts from, for merge3
+  if (presence.pid !== store.pid) presenceSay(true);
   VW.applyAllScans(); VW.refreshStats(); fixOldRoof(); resetHistory(); projHandle = null; store.fileAt = -1;
   store.savedAt = pid ? edits.n : -1; store.extra = false; store.readOnly = !!viewOnly;
   setStoreState(store.readOnly ? 'viewonly' : pid ? 'saved' : 'idle');
@@ -19238,7 +20291,7 @@ async function newProject() {
   resetSession();
   for (const [, rt] of RT) { VW.scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* gone */ } }
   RT.clear(); A.S = blankProject(); for (const k of Object.keys(A.T)) delete A.T[k];
-  store.pid = newPid(); store.rev = 0; store.adopt = false; store.newer = 0; store.fileAt = -1;
+  store.pid = newPid(); store.rev = 0; store.adopt = false; store.newer = 0; store.fileAt = -1; store.base = null; presenceSay(true);
   VW.refreshStats(); resetHistory(); projHandle = null; store.savedAt = edits.n; store.extra = false; store.readOnly = false; setStoreState('idle'); refresh(); checkHandles();
   toast(was ? `New project. ${was} is kept: File, Recent projects.` : 'New project. Add a scan to begin.', 4000);
 }
@@ -19370,6 +20423,195 @@ function exportCsv() {
   toast('Shot list saved to your Downloads folder as a spreadsheet.', 4000);
 }
 
+// ---------- the shooting day (Phase 4): where and when, the order to shoot the setups in, the day on the clock, the sun ----------
+// The order and the clock come from schedule.js, the sun from sun.js: neither needs a page or a network. The place and the
+// day are saved with the project (S().where, S().day). The sun is worked out here, from the date and the place: nothing
+// is looked up online. Times are clock times at the place: its offset from UTC is set in the dialog, else this computer's.
+const pad2 = (n) => String(n).padStart(2, '0');
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const whereOf = () => { const w = S().where; return w && Number.isFinite(w.lat) && Number.isFinite(w.lon) ? w : null; };
+const dayOf = () => ({ date: todayIso(), start: '08:00', wrap: '19:00', meal: true, keep: false, tz: null, sun: false, sunAt: null, ...(S().day || {}) });
+const tzOf = (d) => (Number.isFinite(d.tz) ? d.tz : -new Date(`${d.date}T12:00:00`).getTimezoneOffset());
+const ymd = (d) => d.date.split('-').map(Number);
+const atClock = (d, minutes) => { const [y, m, dd] = ymd(d); return new Date(Date.UTC(y, m - 1, dd) + (minutes - tzOf(d)) * 60000); };
+const clockOf = (d, date) => (date ? SCH.clock(Math.round((+date - +atClock(d, 0)) / 60000)) : '');
+const tzName = (m) => `UTC${m < 0 ? '−' : '+'}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? ':' + pad2(Math.abs(m) % 60) : ''}`;
+// The shots in the cut, as schedule.js reads them: a setup is a slate (A and B cameras rolling together share one).
+const countSetups = () => new Set(cutShots().map(slateOf)).size;
+function planShots() {
+  return cutShots().map((sh) => {
+    const s0 = SH.evalShot(sh, 0), a = tiltPanRoll(s0.quat.toArray());
+    return { id: sh.id, slate: slateOf(sh), setup: slateOf(sh), name: sh.name, cam: camOf(sh), rig: SH.rigLabel(sh), lens: s0.lens, heading: a.pan, dur: sh.dur };
+  });
+}
+// Where the sun is at a clock time of the day, and what that means for a setup facing heading (the plan's degrees).
+function sunFor(d, w, minutes, heading) {
+  const p = SUN.sunPosition(atClock(d, minutes), w.lat, w.lon), out = { ...p, words: SUN.describeSun(p.azimuth, p.elevation), warn: '' };
+  if (p.elevation < -0.5) out.warn = p.elevation < -6 ? 'after dark' : 'after sunset';
+  else if (heading != null && Number.isFinite(heading)) {
+    const off = Math.abs((((heading - (w.north || 0) - p.azimuth) % 360) + 540) % 360 - 180); // 0: the camera faces the sun
+    if (off < 35 && p.elevation < 25) out.warn = 'facing into a low sun';
+    else if (off > 145 && p.elevation < 15) out.warn = 'low sun behind the camera: crew shadows may show';
+  }
+  return out;
+}
+function dayPlan() {
+  const d = dayOf(), w = whereOf(), order = SCH.shootingOrder(planShots(), { keep: d.keep });
+  let day; try { day = SCH.daySchedule(order, { start: d.start, wrap: d.wrap || null, meal: d.meal ? {} : false }); } catch { day = SCH.daySchedule(order, {}); }
+  const by = new Map(order.map((s) => [s.setup, s]));
+  if (w) for (const e of day) if (e.kind === 'setup') { e.sun = sunFor(d, w, e.from, by.get(e.setup) && by.get(e.setup).heading); if (e.sun.warn) e.note = [e.note, e.sun.warn].filter(Boolean).join(', '); }
+  const [y, m, dd] = ymd(d), times = w ? SUN.sunTimes(y, m, dd, w.lat, w.lon, tzOf(d)) : null;
+  return { d, w, order, day, by, times };
+}
+function sunLine(p) {
+  if (!p.w) return 'Set where the shoot is (latitude and longitude) to see the sun.';
+  const t = p.times, c = (x) => clockOf(p.d, x);
+  if (t.polar === 'day') return 'The sun does not set at this place on this day.';
+  if (t.polar === 'night') return 'The sun does not rise at this place on this day.';
+  return [t.sunrise && `Sunrise ${c(t.sunrise)}`, t.goldenMorningEnd && `golden hour until ${c(t.goldenMorningEnd)}`, t.goldenEveningStart && `golden hour from ${c(t.goldenEveningStart)}`, t.sunset && `sunset ${c(t.sunset)}`, t.civilDusk && `dark ${c(t.civilDusk)}`].filter(Boolean).join(', ') + ` (${tzName(tzOf(p.d))}).`;
+}
+const dayTitle = (p) => `${S().name}: shooting day ${new Date(`${p.d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`;
+const placeLine = (w) => (w ? [w.place, `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`].filter(Boolean).join(', ') : '');
+function setDay(k, v) { S().day = { ...dayOf(), [k]: v }; commit(); drawSun(); }
+function setWhere(k, v) { const w = { lat: null, lon: null, north: 0, place: '', ...(S().where || {}) }; w[k] = v; S().where = w; commit(); drawSun(); }
+function dayDialog() {
+  if (U.recording) return;
+  const body = h('div');
+  const num = (get, set, attrs) => { const i = h('input', { type: 'number', step: 'any', value: get() ?? '', ...attrs }); i.onchange = () => { const v = i.value.trim() === '' ? null : Number(i.value); set(Number.isFinite(v) ? v : null); draw(); }; return i; };
+  const txt = (type, get, set, attrs) => { const i = h('input', { type, value: get() ?? '', ...attrs }); i.onchange = () => { set(i.value); draw(); }; return i; };
+  const tzOpts = [{ v: '', name: 'This computer\'s' }]; for (let m = -720; m <= 840; m += 30) tzOpts.push({ v: String(m), name: tzName(m) });
+  function draw() {
+    const p = dayPlan(), d = p.d, w = S().where || {};
+    const tz = selectEl(tzOpts, d.tz == null ? '' : String(d.tz), (v) => { setDay('tz', v === '' ? null : Number(v)); draw(); }); tz.title = 'The clocks at the place: hours from UTC, summer time included';
+    const rows = p.day.map((e) => e.kind === 'meal'
+      ? h('tr', { class: 'meal' }, h('td', null, `${e.start}–${e.end}`), h('td', { colspan: 5 }, 'Meal break'))
+      : h('tr', { class: e.over ? 'over' : '' }, h('td', null, `${e.start}–${e.end}`), h('td', null, h('b', null, e.setup)), h('td', null, (e.shots || []).join(', ')), h('td', null, e.rig || ''), h('td', null, `${e.minutes} min`),
+        h('td', null, [p.by.get(e.setup) ? p.by.get(e.setup).reason : '', e.sun ? `sun ${e.sun.words}` : '', e.sun && e.sun.warn ? h('b', { class: 'warn' }, e.sun.warn) : '', e.over ? h('b', { class: 'warn' }, 'runs past wrap') : ''].filter(Boolean).flatMap((x, i) => (i ? ['; ', x] : [x])))));
+    const n = p.order.length, last = p.day.length ? p.day[p.day.length - 1].end : d.start;
+    body.replaceChildren(...[ // a null child would be written as the word "null"
+      h('div', { class: 'dp-grid' },
+        h('div', null, h('h4', null, 'Where'),
+          field('Place', txt('text', () => w.place, (v) => setWhere('place', v.trim()), { placeholder: 'Name, for the call sheet', maxLength: 80 })),
+          field('Latitude', num(() => w.lat, (v) => setWhere('lat', v == null ? null : clamp(v, -90, 90)), { min: -90, max: 90, placeholder: '51.5074', 'aria-label': 'Latitude' })),
+          field('Longitude', num(() => w.lon, (v) => setWhere('lon', v == null ? null : clamp(v, -180, 180)), { min: -180, max: 180, placeholder: '-0.1278', 'aria-label': 'Longitude' })),
+          field('North', num(() => w.north || 0, (v) => setWhere('north', ((v || 0) % 360 + 360) % 360), { min: 0, max: 359, step: 1, 'aria-label': 'North' }), h('span', { class: 'unit' }, '° clockwise from the top of the plan')),
+          h('p', { class: 'tip keep' }, 'Copy the latitude and longitude from any map (right-click a place). North: turn the plan until its top faces the way the scan\'s top does on the map.')),
+        h('div', null, h('h4', null, 'When'),
+          field('Date', txt('date', () => d.date, (v) => setDay('date', v || todayIso()))),
+          field('Call', txt('time', () => d.start, (v) => setDay('start', v || '08:00'))),
+          field('Wrap', txt('time', () => d.wrap, (v) => setDay('wrap', v || null))),
+          field('Time zone', tz),
+          check('A meal break after 6 hours', () => d.meal, (v) => { setDay('meal', v); draw(); }),
+          check('Keep the order of the cut', () => d.keep, (v) => { setDay('keep', v); draw(); }, 'Off: TechVis orders the setups to save time (one direction at a time, one rig at a time, the wide first). On: as the shots stand in the cut.'))),
+      h('p', { class: 'sun-line' }, icon('sun'), ' ', sunLine(p)),
+      n ? h('table', { class: 'day-t' }, h('tr', null, ['Time', 'Setup', 'Shots', 'Rig', 'Takes', 'Why, and the sun'].map((x) => h('th', null, x))), rows)
+        : h('p', { class: 'sub' }, 'No shots in the cut yet. Add a camera: every shot in the Cut is one row here.'),
+      n ? h('p', { class: 'sub' }, `${pl(n, 'setup')}, done at ${last}${d.wrap ? ` (wrap ${d.wrap})` : ''}. Times are estimates from each rig, the takes and the turnarounds: change them on the day as the crew needs.`) : null,
+      h('div', { class: 'btns' },
+        btn('Print the call sheet', () => { closeModal(); callSheet(); }, 'pri', 'A page with the day on the clock, the sun, and the kit, to print or save as PDF'),
+        btn('Spreadsheet (CSV)', () => saveDayCsv(), '', 'The day as a spreadsheet'),
+        btn('Calendar (.ics)', () => saveDayIcs(), '', 'Each setup as an event, for Google Calendar, Outlook or Apple Calendar'),
+        check('Show the sun in the scene', () => !!d.sun, (v) => { setDay('sun', v); if (v && !whereOf()) toast('Set the latitude and longitude first.', 4000); draw(); }, 'An arrow towards the sun and its shadow line on the floor, in the Scene and the Plan, at the time below'),
+        txt('time', () => d.sunAt || d.start, (v) => setDay('sunAt', v || null), { 'aria-label': 'Sun at', title: 'The time the sun in the scene is shown at' }))].filter(Boolean));
+    for (const b of body.querySelectorAll('.btns button')) b.disabled = !n && b.textContent !== 'Print the call sheet' ? true : b.disabled;
+  }
+  draw();
+  modal(h('div', { class: 'dlg wide day-dlg' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Plan'), h('h2', null, 'The shooting day'),
+    h('p', { class: 'sub' }, 'The order to shoot the setups in, the day on the clock and where the sun is, worked out on this computer.'), body));
+}
+function saveDayCsv() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); download(`${fileSafe(S().name)} shooting day ${p.d.date}.csv`, SCH.scheduleCsv(p.day, p.order), 'text/csv;charset=utf-8'); toast('The shooting day saved to your Downloads folder as a spreadsheet.', 4000); }
+function saveDayIcs() {
+  const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.');
+  // A time zone the calendar can name exactly is only known for this computer's own; else floating times (the clock at the place).
+  const own = p.d.tz == null ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
+  download(`${fileSafe(S().name)} shooting day ${p.d.date}.ics`, SCH.scheduleIcs(p.day, { date: p.d.date, tz: own || null, title: dayTitle(p), location: placeLine(p.w), uidSeed: store.pid || S().name }), 'text/calendar;charset=utf-8');
+  toast('The shooting day saved to your Downloads folder as a calendar file. Open it to add the setups to your calendar.', 5000);
+}
+function callSheet() {
+  if (U.recording || sheetOpen()) return;
+  const p = dayPlan(), s = S(), el = $('#sheet'), kit = kitList();
+  el.replaceChildren(
+    h('div', { class: 'sheet-bar' }, h('b', null, 'Call sheet'), h('span', { class: 'sp' }), btn('Calendar (.ics)', saveDayIcs), btn('Spreadsheet (CSV)', saveDayCsv), btn('Print or save as PDF', () => window.print(), 'pri'), btn('Close', closeSheet, '', 'Close (Esc)')),
+    h('div', { class: 'sheet-body' },
+      h('h1', null, s.name),
+      h('div', { class: 'sub' }, [dayTitle(p).replace(`${s.name}: s`, 'S') + '.', `Scene ${sceneNo()}.`, `Call ${p.d.start}${p.d.wrap ? `, wrap ${p.d.wrap}` : ''}.`, p.w ? `${placeLine(p.w)}.` : ''].filter(Boolean).join(' ')),
+      h('p', null, h('b', null, 'Sun: '), sunLine(p)),
+      h('h2', null, 'The day'),
+      p.day.length ? h('table', null, h('tr', null, ['Time', 'Setup', 'Shots', 'Rig', 'Minutes', 'Notes'].map((x) => h('th', null, x))),
+        p.day.map((e) => e.kind === 'meal' ? h('tr', null, h('td', null, `${e.start}–${e.end}`), h('td', { colspan: 5 }, h('b', null, 'Meal break')))
+          : h('tr', null, h('td', null, `${e.start}–${e.end}`), h('td', null, h('b', null, e.setup)), h('td', null, (e.shots || []).join(', ')), h('td', null, e.rig || ''), h('td', null, String(e.minutes)),
+            h('td', null, [p.by.get(e.setup) ? p.by.get(e.setup).reason : '', e.sun ? `sun ${e.sun.words}` : '', e.sun && e.sun.warn ? e.sun.warn.toUpperCase() : '', e.over ? 'RUNS PAST WRAP' : ''].filter(Boolean).join('; ')))))
+        : h('p', { class: 'sub' }, 'No shots in the cut yet.'),
+      kit.length ? [h('h2', null, 'People and kit'), h('table', null, h('tr', null, ['Item', 'Needed'].map((x) => h('th', null, x))), kit.map((k) => h('tr', null, h('td', null, k.line), h('td', null, String(k.need ?? k.n ?? '')))))] : null,
+      s.notes.length ? [h('h2', null, 'Location notes'), h('table', null, [...s.notes].sort((a, b) => a.cat.localeCompare(b.cat)).map((n) => h('tr', null, h('td', null, D.catById(n.cat).name), h('td', null, h('b', null, n.title)), h('td', { style: { whiteSpace: 'pre-wrap' } }, n.text || ''))))] : null,
+      h('p', { class: 'sub', style: { marginTop: '24px' } }, 'Times are estimates from each rig, the takes and the turnarounds. The sun is worked out from the date and the place, without weather or the buildings around.')));
+  el.hidden = false;
+}
+
+// The sun in the scene: a line from the middle of the scan towards the sun, a disc at its end, and the way shadows fall
+// on the floor. In the live view only (as the presence outlines), never in a picture, frame or video.
+const sunMark = new THREE.Group(); sunMark.name = 'sun'; sunMark.visible = false; VW.scene.add(sunMark);
+let sunInfo = null;
+let sunSig = '';
+function sunSync() { const d = S().day, sig = d && d.sun ? JSON.stringify([S().where, d, S().scans.map((x) => [x.id, !!VW.getStats(x.id)])]) : ''; if (sig !== sunSig) { sunSig = sig; drawSun(); } }
+function drawSun() {
+  for (const c of [...sunMark.children]) { sunMark.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  sunInfo = null;
+  const d = dayOf(), w = whereOf();
+  if (!d.sun || !w) { invalidate(); return; }
+  let at; try { at = SCH.minutesAt(d.sunAt || d.start); } catch { at = 720; }
+  const p = SUN.sunPosition(atClock(d, at), w.lat, w.lon), dir = new THREE.Vector3(...SUN.sunDirection(p.azimuth, p.elevation, w.north || 0));
+  let mid = new THREE.Vector3(), size = 6, n = 0, ground = VW.planFloor() || 0;
+  for (const sc of S().scans) { const st = VW.getStats(sc.id); if (st) { mid.add(st.mid); size = Math.max(size, st.max.distanceTo(st.min)); n++; } }
+  if (n) mid.divideScalar(n); mid.y = ground;
+  const len = size * 0.45, col = p.elevation > -0.5 ? 0xFAB219 : 0x7A8FB8, line = (pts, c, op = 0.95) => { const g = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: op, depthTest: false })); g.renderOrder = 998; return g; };
+  const top = mid.clone().addScaledVector(dir, len);
+  sunMark.add(line([mid, top], col));
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(size * 0.025, 16, 12), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: col, roughness: 1, metalness: 0, depthTest: false, transparent: true, opacity: 0.95 }));
+  disc.position.copy(top); disc.renderOrder = 998; sunMark.add(disc);
+  if (p.elevation > -0.5) { const flat = new THREE.Vector3(-dir.x, 0, -dir.z); if (flat.lengthSq() > 1e-6) { flat.normalize(); sunMark.add(line([mid, mid.clone().addScaledVector(flat, len * Math.min(3, 1 / Math.max(0.15, Math.tan(rad(Math.max(1, p.elevation))))) * 0.5)], 0x222D34, 0.9)); } }
+  const nd = new THREE.Vector3(...SUN.sunDirection(0, 0, w.north || 0)); // north on the floor, short
+  sunMark.add(line([mid, mid.clone().addScaledVector(nd, size * 0.12)], 0xEEF1F3, 0.8));
+  sunInfo = { ...p, at: SCH.clock(at), dir: dir.toArray() };
+  invalidate();
+}
+// "Match the sun": a grade for one shot that suggests the light at the time its setup is shot. It is a grade on the
+// picture, not relighting: the scan keeps the light it was captured in, and the tip says so.
+function sunGrade(el) {
+  if (el < -6) return { exposure: -2, warmth: -0.45, saturation: -0.35 };
+  if (el < -0.5) return { exposure: -1, warmth: -0.35, saturation: -0.1 };
+  if (el < 6) return { exposure: -0.3, warmth: 0.45, saturation: 0.12 };
+  if (el < 15) return { exposure: 0, warmth: 0.2, saturation: 0.05 };
+  return { exposure: 0, warmth: 0, saturation: 0 };
+}
+function matchSun(sh) {
+  const p = dayPlan(); if (!p.w) { toast('Set where the shoot is first: File, Plan the shooting day.', 5000); return false; }
+  const e = p.day.find((x) => x.kind === 'setup' && x.setup === slateOf(sh));
+  if (!e) { toast('Only a shot in the cut has a time on the shooting day.', 4000); return false; }
+  const mid = Math.round((e.from + e.to) / 2), s = sunFor(p.d, p.w, mid, null), g = sunGrade(s.elevation);
+  sh.grade = { ...(sh.grade || {}), ...g }; if (!graded(sh.grade)) delete sh.grade;
+  regraded([sh]); if (commit()) undoToast(`${slated(sh)} is graded for ${SCH.clock(mid)}, the sun ${s.words}. A grade that suggests that light: the scan itself is not relit.`);
+  renderCut(); scheduleFrames(1200);
+  return true;
+}
+
+// ---------- the cut for an editor (Phase 4): EDL, FCPXML and the camera notes, lined up with the previs video ----------
+// The video is 24 frames a second, the shots in cut order, each as long as it plays on screen (editorial.js). The editor
+// links the MP4 from Export, Previs video, as the one source clip.
+function cutForEditor() {
+  const s = S(), tall = s.cut.size === 720 ? 720 : 1080;
+  return { title: s.name, movie: `${fileSafe(s.name)} previs.mp4`, fps: 24, start: '01:00:00:00', width: Math.round((tall * 16) / 9), height: tall,
+    shots: cutShots().map((sh) => ({ ...shotRow(sh), dur: screenDur(sh) })) };
+}
+function saveEditorial(kind) {
+  if (!cutShots().length) return toast('No shots in the cut yet.');
+  const c = cutForEditor(), base = `${fileSafe(S().name)} cut`;
+  if (kind === 'edl') download(`${base}.edl`, ED.edl(c), 'text/plain;charset=utf-8');
+  else if (kind === 'fcpxml') download(`${base}.fcpxml`, ED.fcpxml(c), 'application/xml;charset=utf-8');
+  else download(`${base} camera notes.json`, JSON.stringify(ED.sidecar(c), null, 2), 'application/json');
+  toast(`${kind === 'edl' ? 'The EDL' : kind === 'fcpxml' ? 'The Final Cut XML' : 'The camera notes'} saved to your Downloads folder. Link it to ${c.movie} from Export, Previs video.`, 5000);
+}
+
 // ---------- boot ----------
 // A window with nothing waiting goes without a word and writes nothing (TV-02: a clean window never writes an old copy).
 // One with changes still being written asks the browser to hold the page a moment.
@@ -19386,7 +20628,8 @@ renderLoading();
 // The project this window opens: the one named in the address (?project=), or the one last saved, or the first time 1.0.2
 // runs in a browser that had 1.0.1, a copy of 1.0.1's project (1.0.1's own is read, never changed).
 const booted = (async () => {
-  const pick = await ST.pickRepo(); store.repo = pick.repo; store.server = pick.server;
+  const pick = await ST.pickRepo(); store.repo = pick.repo; store.server = pick.server; errorsGoTo(store.server && !pick.review ? 'server' : 'local');
+  if (pick.review) return openReview(pick.review);
   if (store.server && store.server.auth === 'accounts') { try { const r = await fetch('api/me', { cache: 'no-store' }); if (r.ok) { store.me = await r.json(); renderBarRight(); } } catch { /* the server will say */ } }
   document.documentElement.dataset.store = store.repo.kind;
   const untouched = () => edits.n === 0 && !S().scans.length && !VW.loadState.active; // nothing done while this was looked up
@@ -19416,6 +20659,10 @@ const booted = (async () => {
 })();
 window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, pbSettled: async () => { while (pbBusy) await pbBusy; }, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
 Object.assign(window.__techvis, { exportAllProjects, bringInDialog, readProjectFiles, browserLeft, restoreAssets }); // moving projects (Phase 2.4)
+Object.assign(window.__techvis, { reportError, localErrors }); // errors (Phase 2.6)
+Object.assign(window.__techvis, { commit, presence, followNewer, reloadInPlace, MG, reviewDialog, loadReview }); // working together (Phase 4)
+Object.assign(window.__techvis, { convertOnServer, convJobs, loadConverted, renderSrvWork, serverStill });
+Object.assign(window.__techvis, { dayDialog, dayPlan, sunFor, matchSun, callSheet, cutForEditor, saveEditorial, drawSun, sunMark, sunInfo: () => sunInfo, SUN, SCH, ED }); // the shooting day and the cut for an editor (Phase 4)
 Object.assign(window.__techvis, { exportCut, cutShots, loadServerScan, fetchServerScans, sendScanToServer, serverLoading: () => serverScans.busy > 0 || serverScans.up.size > 0 }); // the server (1.0.2)
 Object.assign(window.__techvis, { store, storeSave, flush, booted, frameSplit, calibrate, choose, recentDialog, versionsDialog, openStored, ST, edits, newPid }); // the project store (1.0.2)
 Object.assign(window.__techvis, { saveFramePng, shutterTimes, exposureOf, movesIn, poseAt, shutterFrame, cutBlur, cutBlurStop, blurWanted, BLUR_N, closeModal }); // motion blur and full-size frames (test/cut-export.mjs)
