@@ -18745,7 +18745,7 @@ function setStoreState(state, why = '') {
   const t = store.when ? new Date(store.when).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
   el.className = state;
   el.textContent = state === 'saving' ? 'Saving…' : state === 'saved' ? (store.server ? 'Saved' : 'Saved in this browser') : state === 'failed' ? 'Not saved' : '';
-  el.title = state === 'saved' ? `Saved ${storeWhere()} at ${t}. Every change is saved a moment after you make it.${store.server ? '' : ' This copy is on this computer only: File, Save a copy as a file, to move it.'}`
+  el.title = state === "saved" ? `Saved ${storeWhere()}${t ? ` at ${t}` : ""}. Every change is saved a moment after you make it.${store.server ? '' : ' This copy is on this computer only: File, Save a copy as a file, to move it.'}`
     : state === 'failed' ? `Not saved: ${why} Choose File, Save a copy as a file, so nothing is lost.` : state === 'saving' ? `Saving ${storeWhere()}` : '';
   const b = $('#barRight [data-menu="file"]'); if (b) b.classList.toggle('dirty', state === 'failed');
   if (state === 'failed' && was !== 'failed') toast(`Your changes are not saved: ${why} Choose File, then Save a copy as a file, so nothing is lost.`, 12000); // TV-05: never silent
@@ -18861,6 +18861,7 @@ async function openStored(id, rev) {
   try { p = await store.repo.load(id, rev); } catch (err) { return toast(`It could not be opened: ${storeWhy(err)}`, 6000); }
   if (!p || !p.data) return toast('That project is no longer there.', 4000);
   closeModal();
+  store.when = p.updated || null;
   if (openProject(p.data, { pid: id, rev: p.head || p.rev, old: !!rev })) {
     if (rev && rev !== p.head) { store.savedAt = -1; storeSave(); toast(`${S().name} is back as it was at ${new Date(p.updated).toLocaleString()}. The later version is still in Earlier versions.`, 8000); }
   }
@@ -19141,6 +19142,7 @@ const booted = (async () => {
     const id = new URLSearchParams(location.search).get('project') || (await store.repo.getMeta('last'));
     const p = id ? await store.repo.load(id) : null;
     if (p && p.data && untouched()) {
+      store.when = p.updated || null;
       opened = openProject(p.data, { silent: true, pid: id, rev: p.rev });
       try { const v = JSON.parse(localStorage.getItem(VIEW_KEY(id))); if (opened && v && v.pos) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || U.speed; invalidate(); } } catch { /* none kept */ }
     } else if (!p && store.repo.kind === 'browser' && untouched() && !(await store.repo.getMeta('took101'))) {
