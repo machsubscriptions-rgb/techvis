@@ -14566,7 +14566,7 @@ const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoint
 const S = () => A.S;
 const U = A.U;
 // Where the project is kept: see "where the project is kept (store.js)" further down.
-const store = { repo: ST.browserRepo, server: null, pid: '', rev: 0, savedAt: 0, extra: false, adopt: false, state: 'idle', why: '', when: 0, job: null, again: false, timer: 0, fileAt: -1 };
+const store = { repo: ST.browserRepo, server: null, pid: '', rev: 0, savedAt: 0, last: '', extra: false, adopt: false, state: 'idle', why: '', when: 0, job: null, again: false, timer: 0, fileAt: -1 };
 const newPid = () => 'p-' + Date.now().toString(36) + '-' + uid();
 store.pid = newPid();
 let inspLive = []; // callbacks that refresh inspector readouts without rebuilding inputs
@@ -15090,7 +15090,7 @@ function grabThumb() {
   const shot = lookShot(); if (!shot || !RT.size || U.pbPreview || U.recording || U.cutOpen || frameBusy) return; // never while the view is borrowed
   applyView();
   const url = grabFrame(THUMB_W);
-  if (url) { A.T[shot.id] = url; const img = document.querySelector(`#left img[data-shot="${shot.id}"]`); if (img) img.src = url; else renderLeft(); saveLocal(); }
+  if (url && url !== A.T[shot.id]) { A.T[shot.id] = url; const img = document.querySelector(`#left img[data-shot="${shot.id}"]`); if (img) img.src = url; else renderLeft(); saveLocal(); }
 }
 let thumbTimer = 0;
 function scheduleThumb(ms = 700) { clearTimeout(thumbTimer); thumbTimer = setTimeout(grabThumb, ms); }
@@ -18766,6 +18766,10 @@ function storeSave() {
   store.job = (async () => {
     setStoreState('saving');
     let data = projectData(true), r = null;
+    // Nothing different from what this window saved last: no new version. Another window's next save would otherwise be
+    // refused as stale for a version with nothing in it (a shot's picture drawn again, the same, was enough).
+    const same = (json) => json === store.last && store.rev > 0;
+    if (same(JSON.stringify(data))) { store.savedAt = at; setStoreState('saved'); return true; }
     try {
       try { r = await store.repo.save(store.pid, store.rev, data); }
       catch (err) { if (!/quota/i.test(String(err && (err.name || err.message)))) throw err; data = projectData(false); r = await store.repo.save(store.pid, store.rev, data); } // short of room: without the pictures
@@ -18778,7 +18782,7 @@ function storeSave() {
         if (r.ok) { A.S.name = data.name; commit(); renderBarRight(); toast(`${from} was changed in another window or on another computer. What you did here is kept as ${data.name}: File, Recent projects has both.`, 12000); }
       }
       if (!r || !r.ok) throw new Error('The store did not take the project.');
-      store.rev = r.rev; store.adopt = false; store.when = r.updated || Date.now();
+      store.rev = r.rev; store.adopt = false; store.when = r.updated || Date.now(); store.last = JSON.stringify(data);
       store.savedAt = at;
       store.repo.setMeta('last', store.pid);
       tellOthers();
