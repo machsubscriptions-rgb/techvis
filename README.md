@@ -4,6 +4,8 @@ TechVis is a previs tool for film crews. You open a 3D Gaussian-splat scan of a 
 
 **Open it:** https://machsubscriptions-rgb.github.io/techvis/
 
+**Build 1.0.2** (projects kept with every version, the audit's sixteen fixes): https://machsubscriptions-rgb.github.io/techvis/1.0.2/ - Final Build 1.0.1 stays at the address above. The two keep separate storage; 1.0.2 takes a copy of a browser's 1.0.1 project the first time it opens there.
+
 It runs in Chrome or Edge on a desktop or laptop computer. Nothing is installed or uploaded: scans and projects stay on your own computer. Drop a `.ply` or `.spz` scan onto the page to begin.
 
 This repository holds the built app only. See `CREDITS.md` for the open-source code and text it uses.
