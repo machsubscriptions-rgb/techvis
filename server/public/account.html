@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account · TechVis</title>
+<!-- You, your teams, who is in them, invitations and each team's log. LOCAL DEVELOPMENT SERVER. -->
+<style>
+:root { --bg: #191E23; --header: #252D34; --nav: #20262C; --line: #445059; --button: #2E373F; --button-line: #54616A; --ink: #EEF1F3; --muted: #B9C5CB; --dim: #8D9AA3; --accent: #F9982E; --accent-line: #CA7923; --dark-ink: #222D34; --ok: #8FD6A9; --error: #F5A983; --warn: #FAB219; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; background: var(--header); border-bottom: 2px solid var(--accent); }
+header b { font-size: 16px; }
+.badge { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; }
+.sp { flex: 1; }
+a { color: var(--accent); }
+button, select, input { font: inherit; color: var(--ink); background: var(--button); border: 1px solid var(--button-line); border-radius: 5px; height: 32px; padding: 0 10px; }
+input { background: var(--nav); }
+button { cursor: pointer; } button:hover { border-color: var(--accent); }
+button.pri { background: var(--accent); border-color: var(--accent-line); color: var(--dark-ink); font-weight: 700; }
+button.link { background: none; border: 0; color: var(--accent); padding: 0 4px; height: auto; }
+main { max-width: 900px; margin: 0 auto; padding: 18px 14px 40px; display: grid; gap: 16px; }
+section { background: var(--header); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #F9B86D; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.row label { color: var(--muted); min-width: 130px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--dim); font-weight: 600; }
+.muted { color: var(--muted); } .ok { color: var(--ok); } .bad { color: var(--error); }
+.link-out { display: flex; gap: 8px; margin-top: 8px; } .link-out input { flex: 1; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <b>TechVis</b><span class="badge" title="This server runs on this computer. It is not a cloud deployment.">Local development server</span>
+  <span class="sp"></span>
+  <a href="/">Back to my projects</a>
+  <button id="signout">Sign out</button>
+</header>
+<main>
+  <section>
+    <h2>You</h2>
+    <div class="row"><label for="name">Name</label><input id="name" maxlength="80"><button id="saveName">Save</button></div>
+    <div class="row"><label>Email</label><span id="email"></span><span id="admin" class="muted" hidden>· admin of this server: <a href="/server.html">the server, its backups and accounts</a></span></div>
+    <div class="row"><label for="defTeam">New projects go to</label><select id="defTeam"></select></div>
+    <details><summary class="muted" style="cursor:pointer;margin-top:6px">Change password</summary>
+      <div class="row"><label for="pwCur">Current password</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+      <div class="row"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password" minlength="10"><button id="savePw">Change it</button></div>
+      <p class="muted" style="margin:4px 0 0">Changing it signs you out everywhere else.</p>
+    </details>
+    <p id="youMsg" class="muted" role="status"></p>
+  </section>
+  <section>
+    <h2>Teams</h2>
+    <div class="row"><select id="team" aria-label="Team"></select><span id="teamRole" class="muted"></span><span class="sp"></span><input id="newTeam" placeholder="A new team's name" maxlength="80"><button id="makeTeam">New team</button></div>
+    <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody id="members"></tbody></table>
+    <div id="inviteBox" hidden>
+      <div class="row" style="margin-top:12px"><label for="invEmail">Invite someone</label><input id="invEmail" type="email" placeholder="Their email (optional)"><select id="invRole"><option value="editor">as an editor</option><option value="viewer">as a viewer</option><option value="owner">as an owner</option></select><button class="pri" id="invite">Make an invitation link</button></div>
+      <div class="link-out" id="linkOut" hidden><input id="link" readonly aria-label="Invitation link"><button id="copy">Copy</button></div>
+      <p class="muted" style="margin:6px 0 0">This server sends no email: send the link yourself. It works once, for 14 days.</p>
+      <table id="invTable" hidden><thead><tr><th>Waiting for</th><th>Role</th><th>Until</th><th></th></tr></thead><tbody id="invites"></tbody></table>
+    </div>
+    <p id="teamMsg" class="muted" role="status"></p>
+  </section>
+  <section id="logBox" hidden>
+    <h2>What happened in this team</h2>
+    <table><thead><tr><th>When</th><th>Who</th><th>What</th><th>On</th></tr></thead><tbody id="log"></tbody></table>
+  </section>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const h = (tag, text, attrs = {}) => { const e = document.createElement(tag); if (text != null) e.textContent = text; Object.assign(e, attrs); return e; };
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.replace('/signin.html?next=/account.html'); throw new Error('Signed out.'); }
+  if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`);
+  return j;
+};
+const say = (el, t, bad) => { el.textContent = t; el.className = bad ? 'bad' : 'ok'; };
+const WHAT = { 'account.created': 'made an account', signin: 'signed in', 'signin.failed': 'a wrong password', signout: 'signed out', 'password.changed': 'changed their password', 'team.created': 'made the team', 'member.role': 'changed a role', 'member.removed': 'removed someone', 'invite.created': 'made an invitation', 'invite.accepted': 'accepted an invitation', 'project.created': 'made a project', 'project.deleted': 'deleted a project', 'project.shared': 'shared a project', 'project.unshared': 'stopped sharing a project', 'scan.uploaded': 'uploaded a scan', 'export.started': 'started a video on the server' };
+let me = null, team = null;
+async function load() {
+  me = await api('GET', 'api/me');
+  $('#name').value = me.user.name; $('#email').textContent = me.user.email; $('#admin').hidden = !me.user.admin;
+  const sel = $('#team'), cur = sel.value; sel.replaceChildren(...me.teams.map((t) => new Option(t.name, t.id)));
+  sel.value = cur && me.teams.some((t) => t.id === cur) ? cur : me.user.team;
+  $('#defTeam').replaceChildren(...me.teams.filter((t) => t.role !== 'viewer').map((t) => new Option(t.name, t.id))); $('#defTeam').value = me.user.team;
+  await showTeam();
+}
+async function showTeam() {
+  team = await api('GET', `api/teams/${encodeURIComponent($('#team').value)}`);
+  const owner = team.role === 'owner';
+  $('#teamRole').textContent = `You are ${team.role === 'owner' ? 'an owner' : team.role === 'editor' ? 'an editor' : 'a viewer'} here`;
+  $('#members').replaceChildren(...team.members.map((m) => {
+    const tr = h('tr'); tr.append(h('td', m.name), h('td', m.email));
+    const td = h('td');
+    if (owner) { const s = h('select'); s.setAttribute('aria-label', `${m.name}'s role`); for (const r of ['owner', 'editor', 'viewer']) s.add(new Option(r[0].toUpperCase() + r.slice(1), r)); s.value = m.role; s.onchange = () => api('PUT', `api/teams/${team.id}/members/${m.id}`, { role: s.value }).then(() => say($('#teamMsg'), `${m.name} is now ${s.value === 'owner' ? 'an owner' : 'a' + (s.value === 'editor' ? 'n editor' : ' viewer')}.`)).catch((e) => { say($('#teamMsg'), e.message, true); s.value = m.role; }); td.append(s); }
+    else td.textContent = m.role;
+    const act = h('td'); if (owner || m.id === me.user.id) { const b = h('button', m.id === me.user.id ? 'Leave' : 'Remove', { className: 'link' }); b.onclick = () => api('DELETE', `api/teams/${team.id}/members/${m.id}`).then(load).catch((e) => say($('#teamMsg'), e.message, true)); act.append(b); }
+    tr.append(td, act); return tr;
+  }));
+  $('#inviteBox').hidden = !owner; $('#logBox').hidden = !owner;
+  $('#invTable').hidden = !team.invites.length;
+  $('#invites').replaceChildren(...team.invites.map((i) => { const tr = h('tr'); const b = h('button', 'Cancel', { className: 'link' }); b.onclick = () => api('DELETE', `api/invites/${i.id}`).then(showTeam); const td = h('td'); td.append(b); tr.append(h('td', i.email || 'anyone with the link'), h('td', i.role), h('td', new Date(i.expires).toLocaleDateString()), td); return tr; }));
+  if (owner) {
+    const { log } = await api('GET', `api/audit?team=${encodeURIComponent(team.id)}&limit=100`);
+    const names = new Map(team.members.map((m) => [m.id, m.name]));
+    $('#log').replaceChildren(...log.map((e) => { const tr = h('tr'); tr.append(h('td', new Date(e.at).toLocaleString()), h('td', names.get(e.user) || e.user || ''), h('td', WHAT[e.action] || e.action), h('td', e.target || '')); return tr; }));
+  }
+}
+$('#team').onchange = () => showTeam().catch((e) => say($('#teamMsg'), e.message, true));
+$('#saveName').onclick = () => api('PUT', 'api/me', { name: $('#name').value }).then(() => say($('#youMsg'), 'Saved.')).catch((e) => say($('#youMsg'), e.message, true));
+$('#defTeam').onchange = () => api('PUT', 'api/me', { team: $('#defTeam').value }).then(() => say($('#youMsg'), `New projects go to ${$('#defTeam').selectedOptions[0].text}.`)).catch((e) => say($('#youMsg'), e.message, true));
+$('#savePw').onclick = () => api('PUT', 'api/me/password', { current: $('#pwCur').value, next: $('#pwNew').value }).then(() => { $('#pwCur').value = $('#pwNew').value = ''; say($('#youMsg'), 'Password changed. Other browsers are signed out.'); }).catch((e) => say($('#youMsg'), e.message, true));
+$('#makeTeam').onclick = async () => { try { const t = await api('POST', 'api/teams', { name: $('#newTeam').value }); $('#newTeam').value = ''; await load(); $('#team').value = t.id; await showTeam(); } catch (e) { say($('#teamMsg'), e.message, true); } };
+$('#invite').onclick = async () => {
+  try { const r = await api('POST', 'api/invites', { team: team.id, role: $('#invRole').value, email: $('#invEmail').value.trim() || null }); $('#link').value = r.link; $('#linkOut').hidden = false; $('#link').select(); await showTeam(); }
+  catch (e) { say($('#teamMsg'), e.message, true); }
+};
+$('#copy').onclick = () => navigator.clipboard.writeText($('#link').value).then(() => say($('#teamMsg'), 'Link copied.'), () => { $('#link').select(); say($('#teamMsg'), 'Press Ctrl+C to copy it.'); });
+$('#signout').onclick = async () => { await fetch('api/auth/signout', { method: 'POST' }); location.replace('/signin.html'); };
+load().catch((e) => say($('#teamMsg'), e.message, true));
+</script>
+</body>
+</html>

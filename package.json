@@ -1,0 +1,10 @@
+{
+  "name": "techvis",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "description": "Tech recce tool for Gaussian splat scans",
+  "scripts": { "build": "./build.sh" },
+  "vendored": { "@sparkjsdev/spark": "2.4.0", "three": "0.187.0", "mp4-muxer": "5.2.2" },
+  "devDependencies": { "esbuild": "^0.28.0" }
+}

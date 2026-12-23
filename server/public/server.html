@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server · TechVis</title>
+<!-- The server's state, its errors and backups, and its accounts: for an admin (anyone on this computer without accounts). LOCAL DEVELOPMENT SERVER. -->
+<style>
+:root { --bg: #191E23; --header: #252D34; --nav: #20262C; --line: #445059; --button: #2E373F; --button-line: #54616A; --ink: #EEF1F3; --muted: #B9C5CB; --dim: #8D9AA3; --accent: #F9982E; --accent-line: #CA7923; --dark-ink: #222D34; --ok: #8FD6A9; --error: #F5A983; --warn: #FAB219; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; background: var(--header); border-bottom: 2px solid var(--accent); }
+header b { font-size: 16px; }
+.badge { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; }
+.sp { flex: 1; }
+a { color: var(--accent); }
+button, select, input { font: inherit; color: var(--ink); background: var(--button); border: 1px solid var(--button-line); border-radius: 5px; height: 32px; padding: 0 10px; }
+input { background: var(--nav); }
+button { cursor: pointer; } button:hover { border-color: var(--accent); } button:disabled { opacity: .5; cursor: default; }
+button.pri { background: var(--accent); border-color: var(--accent-line); color: var(--dark-ink); font-weight: 700; }
+main { max-width: 980px; margin: 0 auto; padding: 18px 14px 40px; display: grid; gap: 16px; }
+section { background: var(--header); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #F9B86D; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.stat { background: var(--nav); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--dim); font-size: 12px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); } .ok { color: var(--ok); } .bad { color: var(--error); }
+pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; font-size: 12px; color: var(--muted); max-height: 9em; overflow: auto; }
+.link-out { display: flex; gap: 8px; margin-top: 8px; } .link-out input { flex: 1; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <b>TechVis</b><span class="badge" title="This server runs on this computer. It is not a cloud deployment.">Local development server</span>
+  <span class="sp"></span>
+  <a href="/">Back to my projects</a>
+  <a href="/api/metrics" title="The same numbers for a monitoring system (Prometheus text)">Metrics</a>
+</header>
+<main>
+  <p id="err" class="bad" role="alert" hidden></p>
+  <section>
+    <h2>This server</h2>
+    <p id="what" class="muted"></p>
+    <div class="stats" id="stats"></div>
+  </section>
+  <section>
+    <h2>Backups</h2>
+    <p id="bkWhere" class="muted"></p>
+    <div class="row"><button class="pri" id="bkNow">Back up now</button><label class="muted"><input type="checkbox" id="bkScans" checked style="height:auto"> with the scans and models</label><span id="bkMsg" class="muted" role="status"></span></div>
+    <table><thead><tr><th>Made</th><th>Projects</th><th>Revisions</th><th>Assets</th><th>Accounts</th><th>Note</th><th></th></tr></thead><tbody id="backups"></tbody></table>
+    <p class="muted">To restore one, stop the server and start it once on empty storage with <code>--restore=&lt;backup folder&gt;</code>; then start it as usual. A backup of a server on disk restores into PostgreSQL, and the other way.</p>
+  </section>
+  <section id="usersBox" hidden>
+    <h2>Accounts</h2>
+    <table><thead><tr><th>Name</th><th>Email</th><th>Since</th><th></th></tr></thead><tbody id="users"></tbody></table>
+    <div id="resetOut" hidden></div>
+    <p class="muted">This server sends no email. A reset link is for you to pass on: it works once, for 24 hours, and signs that person out everywhere.</p>
+  </section>
+  <section>
+    <h2>Errors</h2>
+    <p id="errCount" class="muted"></p>
+    <table><thead><tr><th>When</th><th>From</th><th>What</th></tr></thead><tbody id="errors"></tbody></table>
+  </section>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const h = (tag, attrs, ...kids) => { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'class') el.className = v; else el.setAttribute(k, v); } for (const k of kids.flat()) if (k != null && k !== false) el.append(k); return el; };
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`);
+  return j;
+};
+const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const mb = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
+const dur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`; };
+const showErr = (t) => { $('#err').textContent = t || ''; $('#err').hidden = !t; };
+async function draw() {
+  let s;
+  try { s = await api('GET', 'api/admin/status'); } catch (e) { showErr(e.message); return; }
+  showErr('');
+  const v = s.server;
+  $('#what').textContent = `TechVis ${v.version}, ${v.name}: projects ${v.storage === 'local-disk' ? 'on disk' : `in ${v.storage}`}, assets ${v.assets === 'local-disk' ? 'on disk' : `in ${v.assets}`}, ${v.accounts ? 'with accounts' : 'no sign-in (this computer only)'}. Node ${v.node}.`;
+  const stat = (n, label) => h('div', { class: 'stat' }, h('b', null, String(n)), h('span', null, label));
+  $('#stats').replaceChildren(stat(dur(v.uptime), 'running'), stat(s.counts.projects, 'projects'), stat(s.counts.assets, `assets, ${mb(s.counts.assetBytes)}`),
+    ...(s.counts.users != null ? [stat(s.counts.users, 'accounts')] : []), stat(s.renders, 'render sessions'), stat(`${s.jobs.running} / ${s.jobs.queued}`, 'jobs running / waiting'), stat(mb(v.memory), 'memory'), stat(s.errors.total, 'errors since start'));
+  const b = s.backups;
+  $('#bkWhere').textContent = `Kept in ${b.dir}, the newest ${b.keep}. ${b.every ? `One is made every ${b.every} h.` : 'None are made on a schedule (start the server with --backup-every=24 for one a day).'}`;
+  $('#bkNow').disabled = b.running;
+  $('#backups').replaceChildren(...(b.list.length ? b.list.map((x) => {
+    const out = h('span', { class: 'muted' });
+    return h('tr', null, h('td', null, when(x.created)), h('td', { class: 'num' }, String(x.counts.projects)), h('td', { class: 'num' }, String(x.counts.revisions)), h('td', { class: 'num' }, x.scans ? `${x.counts.assets}, ${mb(x.counts.assetBytes)}` : 'left out'), h('td', { class: 'num' }, String(x.counts.users)), h('td', null, x.note || ''),
+      h('td', null, h('button', { onclick: async (e) => { e.target.disabled = true; out.textContent = ' checking…'; try { const r = await api('POST', `api/admin/backups/${encodeURIComponent(x.name)}/verify`); out.textContent = r.ok ? ' every file is as it was' : ` ${r.problems.join(' ')}`; out.className = r.ok ? 'ok' : 'bad'; } catch (err) { out.textContent = ' ' + err.message; } e.target.disabled = false; } }, 'Check'), out));
+  }) : [h('tr', null, h('td', { colspan: 7, class: 'muted' }, 'No backups yet.'))]));
+  $('#errCount').textContent = s.errors.total ? `${s.errors.total} since the server started; the newest first. All of them are in the data folder, logs/errors.jsonl.` : 'None since the server started.';
+  $('#errors').replaceChildren(...s.errors.recent.map((e) => h('tr', null, h('td', null, when(e.at)), h('td', null, e.source === 'app' ? 'the app' : 'the server'), h('td', null, h('b', null, e.message || ''), e.where ? h('div', { class: 'muted' }, e.where) : null, e.stack ? h('pre', null, e.stack) : null))));
+  if (v.accounts) {
+    $('#usersBox').hidden = false;
+    const { users } = await api('GET', 'api/admin/users');
+    $('#users').replaceChildren(...users.map((u) => h('tr', null, h('td', null, u.name, u.admin ? h('span', { class: 'muted' }, ' · admin') : null), h('td', null, u.email), h('td', null, new Date(u.created).toLocaleDateString()),
+      h('td', null, h('button', { onclick: async () => {
+        try {
+          const r = await api('POST', `api/admin/users/${encodeURIComponent(u.id)}/reset`);
+          const inp = h('input', { readonly: '', value: r.link, 'aria-label': 'Reset link' });
+          $('#resetOut').replaceChildren(h('p', null, `A reset link for ${r.user.email}:`), h('div', { class: 'link-out' }, inp, h('button', { onclick: () => navigator.clipboard.writeText(r.link).catch(() => inp.select()) }, 'Copy')));
+          $('#resetOut').hidden = false; inp.select();
+        } catch (e) { showErr(e.message); }
+      } }, 'Make a reset link')))));
+  }
+}
+$('#bkNow').onclick = async () => {
+  $('#bkNow').disabled = true; $('#bkMsg').textContent = 'Backing up…'; $('#bkMsg').className = 'muted';
+  try { const r = await api('POST', 'api/admin/backups', { scans: $('#bkScans').checked }); $('#bkMsg').textContent = `Done: ${r.name}, in ${(r.manifest.ms / 1000).toFixed(1)} s.${r.removed.length ? ` The oldest (${r.removed.length}) removed.` : ''}`; $('#bkMsg').className = 'ok'; }
+  catch (e) { $('#bkMsg').textContent = e.message; $('#bkMsg').className = 'bad'; }
+  draw();
+};
+draw();
+setInterval(draw, 15000);
+</script>
+</body>
+</html>

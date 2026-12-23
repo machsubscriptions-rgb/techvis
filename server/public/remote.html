@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechVis Remote</title>
+<!-- The thin client of the remote viewport proof of concept. It draws nothing in 3D itself: the scan is drawn by the
+     TechVis app on the server (server/services/render.mjs), the picture arrives as a stream of JPEG frames, and this page
+     sends back the mouse and the keys. It works in a browser with WebGL turned off. LOCAL DEVELOPMENT SERVER. -->
+<style>
+:root { --bg: #191E23; --header: #252D34; --nav: #20262C; --line: #445059; --button: #2E373F; --button-line: #54616A; --ink: #EEF1F3; --muted: #B9C5CB; --dim: #8D9AA3; --accent: #F9982E; --accent-line: #CA7923; --dark-ink: #222D34; --ok: #8FD6A9; --error: #F5A983; --warn: #FAB219; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; background: var(--header); border-bottom: 2px solid var(--accent); }
+header b { font-size: 16px; letter-spacing: .02em; }
+.badge { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; }
+.sp { flex: 1; }
+button, select, input[type=file]::file-selector-button { font: inherit; color: var(--ink); background: var(--button); border: 1px solid var(--button-line); border-radius: 5px; height: 32px; padding: 0 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.pri { background: var(--accent); border-color: var(--accent-line); color: var(--dark-ink); font-weight: 700; }
+button:disabled { opacity: .5; cursor: default; }
+select { padding: 0 8px; max-width: 260px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0; height: calc(100% - 52px); }
+#view { position: relative; display: grid; place-items: center; overflow: hidden; background: #0E1114; outline: none; }
+#view:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+#view { touch-action: none; }
+#pic, #vid, #still { grid-area: 1 / 1; max-width: 100%; max-height: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; display: block; }
+#view.drop { box-shadow: inset 0 0 0 3px var(--accent); }
+#conn { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--header); border: 1px solid var(--warn); color: var(--warn); padding: 4px 12px; border-radius: 14px; font-size: 13px; }
+#hint { position: absolute; inset: 12px 0 auto 0; text-align: center; color: var(--muted); pointer-events: none; font-size: 13px; }
+#empty { max-width: 460px; text-align: center; color: var(--muted); padding: 24px; }
+#empty h1 { color: var(--ink); font-size: 22px; margin: 0 0 8px; }
+aside { background: var(--nav); border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+aside h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #F9B86D; }
+aside p { margin: 0; color: var(--muted); font-size: 13px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
+.kv span:nth-child(odd) { color: var(--dim); }
+.ok { color: var(--ok); } .bad { color: var(--error); }
+a { color: var(--accent); }
+progress { width: 100%; accent-color: var(--accent); }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; height: auto; } aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <b>TechVis Remote</b>
+  <span class="badge" title="This server runs on this computer. It is the shape of the cloud service, not a cloud deployment.">Local development server</span>
+  <span class="sp"></span>
+  <select id="proj" aria-label="Project"></select>
+  <button id="newProj">New project</button>
+  <label><input type="file" id="scanFile" accept=".ply,.spz,.splat,.ksplat,.sog" hidden><button id="scanBtn" type="button">Add a scan…</button></label>
+</header>
+<main>
+  <div id="view" tabindex="0" aria-label="The scan, drawn on the server. Click here to steer it with the mouse and keys.">
+    <div id="empty"><h1>The scan is drawn on the server</h1><p>Choose a project above, or start a new one and add a scan. This page needs no 3D graphics of its own: it shows the picture the server draws and sends back your mouse and keys.</p></div>
+    <img id="pic" alt="" hidden>
+    <video id="vid" muted playsinline hidden></video>
+    <img id="still" alt="" hidden>
+    <div id="conn" role="status" hidden></div>
+    <div id="hint" hidden>Click the picture, then steer as in TechVis: drag to look, W A S D to move, click to select, drag the arrows to move what is selected.</div>
+  </div>
+  <aside>
+    <section><h4>This session</h4><div class="kv" id="sess"><span>State</span><span>Not started</span></div>
+      <p style="margin-top:8px"><label>Picture <select id="quality" aria-label="Picture"><option value="auto">Auto: as the connection allows</option><option value="sharp">Sharpest</option><option value="light">Lightest (a slow connection)</option></select></label></p></section>
+    <section><h4>The project</h4><div class="kv" id="state"></div></section>
+    <section><h4>Video</h4><p>The cut is made into an MP4 on the server, from the scan there, while you carry on.</p><p style="margin-top:8px"><button id="exportBtn" class="pri" disabled>Export video on the server</button></p><div id="jobs" style="margin-top:8px"></div></section>
+    <section><h4>Another browser</h4><p>The project is kept on the server. Open it anywhere this server can be reached:</p><p style="margin-top:6px"><a id="share" href="#" target="_blank" rel="noopener">—</a></p></section>
+  </aside>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const view = $('#view'), pic = $('#pic'), vid = $('#vid');
+let sess = null, queue = [], sending = false, statePoll = null, shown = pic, pc = null, statTimer = null, lastStat = null;
+let remoteTyping = false, playing = false, reconnecting = false, stillTimer = 0, stillUrl = '', lastInput = 0;
+const still = $('#still'), conn = $('#conn');
+// What this page shows, for the tests and for anyone curious: 'webrtc' or 'jpeg', the last measured stream, the bitrate
+// asked for, and whether the sharp still is up.
+window.__remote = { mode: null, stats: null, kbps: null, abr: [], still: false, reconnects: 0, trickle: false };
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`);
+  return j;
+};
+const kv = (el, rows) => { el.replaceChildren(...rows.flatMap(([k, v, cls]) => { const a = document.createElement('span'), b = document.createElement('span'); a.textContent = k; b.textContent = v; if (cls) b.className = cls; return [a, b]; })); };
+const newId = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+async function listProjects(pick) {
+  const { projects } = await api('GET', 'api/projects');
+  const sel = $('#proj'); sel.replaceChildren(new Option('Choose a project…', ''));
+  for (const p of projects) sel.add(new Option(`${p.name || 'Untitled'} · ${p.shots} shot${p.shots === 1 ? '' : 's'}`, p.id));
+  if (pick) { if (![...sel.options].some((o) => o.value === pick)) sel.add(new Option('New project', pick)); sel.value = pick; }
+}
+async function start(project) {
+  await stop();
+  const r = view.getBoundingClientRect(), w = Math.min(1600, Math.max(640, Math.round(r.width))), h = Math.min(1000, Math.max(400, Math.round(r.height)));
+  kv($('#sess'), [['State', 'Starting the app on the server…']]);
+  try { sess = await api('POST', 'api/render', { project, w, h }); }
+  catch (err) { kv($('#sess'), [['State', err.message, 'bad']]); return false; }
+  sess.project = project;
+  $('#empty').hidden = true; $('#hint').hidden = false;
+  // Video over WebRTC first (H.264 at a few Mbit/s); if it does not come up, JPEG frames, which work wherever an <img> does.
+  const want = new URLSearchParams(location.search).get('transport');
+  const mode = want === 'jpeg' ? null : await startRtc().catch(() => null);
+  if (!mode) { pic.onerror = () => reconnect('The picture stopped.'); pic.src = `api/render/${sess.id}/stream`; pic.hidden = false; vid.hidden = true; shown = pic; window.__remote.mode = 'jpeg'; }
+  sessInfo();
+  history.replaceState(null, '', `?project=${encodeURIComponent(project)}`);
+  const link = new URL(location.href); $('#share').href = link.href; $('#share').textContent = link.href;
+  $('#exportBtn').disabled = false;
+  statePoll = setInterval(pollState, 2000); pollState();
+  view.focus();
+  return true;
+}
+// The session went away (the server restarted, it was closed for being idle, the connection dropped): a new one on the
+// same project, which the server has kept. Tried a few times, then it says so.
+async function reconnect(why) {
+  if (reconnecting || !sess) return; reconnecting = true;
+  const project = sess.project; conn.hidden = false;
+  for (let i = 1; i <= 5; i++) {
+    conn.textContent = `${why} Reconnecting${i > 1 ? ` (try ${i})` : ''}…`;
+    await stop().catch(() => {});
+    if (await start(project).catch(() => false)) { window.__remote.reconnects++; conn.textContent = 'Reconnected.'; setTimeout(() => { conn.hidden = true; }, 2000); reconnecting = false; return; }
+    await new Promise((r) => setTimeout(r, 1500 * i));
+  }
+  conn.textContent = 'The server cannot be reached. Reload the page to try again.'; reconnecting = false;
+}
+function sessInfo() {
+  if (!sess) return;
+  window.__remote.session = sess.id;
+  const st = window.__remote.stats, m = window.__remote.mode;
+  const pic1 = m === 'webrtc' ? `WebRTC ${st && st.codec ? st.codec : 'video'}${st && st.w ? `, ${st.w} × ${st.h}` : ''}${st ? `, ${st.fps} fps, ${st.mbps} Mbit/s` : ''}` : `${sess.w} × ${sess.h}, JPEG frames`;
+  const cap = m === 'webrtc' && window.__remote.kbps ? [['Up to', `${(window.__remote.kbps / 1000).toFixed(1)} Mbit/s${$('#quality').value === 'auto' ? ', as the connection allows' : ''}`]] : [];
+  kv($('#sess'), [['State', 'Streaming', 'ok'], ['Picture', pic1], ...cap, ['Drawn by', sess.gl], ['Ready in', `${(sess.ms / 1000).toFixed(1)} s${sess.warm ? ', kept ready' : ''}`], ['Session', sess.id]]);
+}
+async function startRtc() {
+  if (typeof RTCPeerConnection === 'undefined') return null;
+  pc = new RTCPeerConnection({ iceServers: sess.iceServers || [] });
+  window.__remote.iceServers = pc.getConfiguration().iceServers;
+  const tr = pc.addTransceiver('video', { direction: 'recvonly' });
+  if (tr.setCodecPreferences && window.RTCRtpReceiver && RTCRtpReceiver.getCapabilities) {
+    const all = RTCRtpReceiver.getCapabilities('video').codecs, h264 = all.filter((c) => /H264/i.test(c.mimeType));
+    if (h264.length) tr.setCodecPreferences([...h264, ...all.filter((c) => !/H264/i.test(c.mimeType))]); // H.264 first: hardware decode almost everywhere, Safari included
+  }
+  pc.ontrack = (e) => { vid.srcObject = e.streams[0] || new MediaStream([e.track]); vid.play().catch(() => {}); };
+  // Trickle ICE: the offer goes at once and the candidates follow as each end finds them (?ice=whole waits for all first).
+  const trickle = new URLSearchParams(location.search).get('ice') !== 'whole', id = sess.id, mine = [];
+  let answered = false;
+  pc.onicecandidate = (e) => { if (!e.candidate) return; if (answered) api('POST', `api/render/${id}/ice`, { candidate: e.candidate.toJSON() }).catch(() => {}); else mine.push(e.candidate.toJSON()); };
+  await pc.setLocalDescription(await pc.createOffer());
+  if (!trickle) await new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') res(); }); setTimeout(res, 3000); });
+  const t1 = performance.now();
+  const ans = await api('POST', `api/render/${id}/webrtc`, { sdp: pc.localDescription.sdp, trickle });
+  await pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
+  window.__remote.kbps = ans.kbps || sess.maxKbps; window.__remote.trickle = !!ans.trickle; window.__remote.serverIce = ans.iceServers;
+  if (ans.trickle) {
+    answered = true; for (const c of mine.splice(0)) api('POST', `api/render/${id}/ice`, { candidate: c }).catch(() => {});
+    (async () => { let after = 0; for (let i = 0; i < 60 && pc && sess && sess.id === id; i++) { const r = await api('GET', `api/render/${id}/ice?after=${after}`).catch(() => null); if (!r) break; for (const c of r.candidates) await pc.addIceCandidate(c).catch(() => {}); after = r.next; if (r.done) break; await new Promise((res) => setTimeout(res, 150)); } })();
+  }
+  const t0 = performance.now();
+  while (!(vid.videoWidth > 0)) { if (performance.now() - t0 > 8000) { pc.close(); pc = null; vid.srcObject = null; return null; } await new Promise((r) => setTimeout(r, 100)); }
+  vid.hidden = false; pic.hidden = true; shown = vid; window.__remote.mode = 'webrtc'; window.__remote.connectMs = Math.round(performance.now() - t1);
+  applyQuality();
+  lastStat = null; clearInterval(statTimer); statTimer = setInterval(rtcStats, 1000);
+  pc.onconnectionstatechange = () => { if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed') && sess) reconnect('The video connection dropped.'); };
+  return 'webrtc';
+}
+async function rtcStats() {
+  if (!pc) return;
+  const rep = await pc.getStats(); let inb = null, codecs = {};
+  rep.forEach((s) => { if (s.type === 'inbound-rtp' && s.kind === 'video') inb = s; if (s.type === 'codec') codecs[s.id] = s.mimeType; });
+  if (!inb) return;
+  const now = { t: inb.timestamp, bytes: inb.bytesReceived, frames: inb.framesDecoded, lost: inb.packetsLost || 0, got: inb.packetsReceived || 0, freezes: inb.freezeCount || 0 };
+  if (lastStat) {
+    const dt = (now.t - lastStat.t) / 1000, pk = (now.got - lastStat.got) + (now.lost - lastStat.lost);
+    window.__remote.stats = { codec: (codecs[inb.codecId] || '').replace('video/', ''), w: inb.frameWidth, h: inb.frameHeight, fps: Math.round((now.frames - lastStat.frames) / dt), mbps: +(((now.bytes - lastStat.bytes) * 8) / dt / 1e6).toFixed(2), bytes: now.bytes, frames: now.frames,
+      loss: pk > 0 ? (now.lost - lastStat.lost) / pk : 0, freezes: now.freezes - lastStat.freezes, moving: performance.now() - lastInput < 1500 };
+    abrTick(window.__remote.stats);
+    sessInfo();
+  }
+  lastStat = now;
+}
+// ---------- adaptive bitrate: the most the video may use follows what arrives ----------
+// Every second: packets lost, or freezes, or a moving picture under 15 frames a second, three seconds out of the last
+// four: down by 30%; six good seconds in a row: up by 15%. Between the server's least and most. Sharpest and Lightest
+// hold it at the most or the least.
+let abrGood = 0, abrBad = [];
+function abrDecide(kbps, st, lim) {
+  const bad = st.loss > 0.02 || st.freezes > 0 || (st.moving && st.fps < 15);
+  abrBad.push(bad); if (abrBad.length > 4) abrBad.shift();
+  abrGood = bad ? 0 : abrGood + 1;
+  if (abrBad.filter(Boolean).length >= 3) { abrBad = []; abrGood = 0; return Math.max(lim.min, Math.round(kbps * 0.7)); }
+  if (abrGood >= 6) { abrGood = 0; return Math.min(lim.max, Math.round(kbps * 1.15)); }
+  return kbps;
+}
+window.__remote.abrDecide = (kbps, samples, lim) => { abrGood = 0; abrBad = []; let k = kbps; for (const s of samples) k = abrDecide(k, s, lim); abrGood = 0; abrBad = []; return k; };
+async function askBitrate(kbps) {
+  if (!sess || !pc) return;
+  const r = await api('POST', `api/render/${sess.id}/bitrate`, { kbps }).catch(() => null);
+  if (r && r.kbps) { window.__remote.kbps = r.kbps; window.__remote.abr.push({ at: Date.now(), kbps: r.kbps }); sessInfo(); }
+}
+function abrTick(st) {
+  if (!sess || $('#quality').value !== 'auto' || !window.__remote.kbps) return;
+  const k = abrDecide(window.__remote.kbps, st, { min: sess.minKbps || 500, max: sess.maxKbps || 6000 });
+  if (Math.abs(k - window.__remote.kbps) / window.__remote.kbps > 0.05) askBitrate(k);
+}
+function applyQuality() { const q = $('#quality').value; if (!sess) return; if (q === 'sharp') askBitrate(sess.maxKbps || 6000); else if (q === 'light') askBitrate(sess.minKbps || 500); }
+$('#quality').onchange = () => { abrGood = 0; abrBad = []; if ($('#quality').value === 'auto') askBitrate(sess ? sess.maxKbps : 6000); else applyQuality(); };
+
+// ---------- the sharp still: once the view has settled, a full-quality picture over the video, until the next touch ----------
+function hideStill() { clearTimeout(stillTimer); if (!still.hidden) { still.hidden = true; window.__remote.still = false; } }
+function stillSoon() {
+  clearTimeout(stillTimer);
+  stillTimer = setTimeout(async () => {
+    if (!sess || playing || performance.now() - lastInput < 650 || $('#quality').value === 'light') return;
+    const id = sess.id, r = await fetch(`api/render/${id}/frame?q=92`, { cache: 'no-store' }).catch(() => null);
+    if (!r || !r.ok || !sess || sess.id !== id || performance.now() - lastInput < 650) return;
+    const url = URL.createObjectURL(await r.blob());
+    if (stillUrl) URL.revokeObjectURL(stillUrl); stillUrl = url;
+    still.onload = () => { if (performance.now() - lastInput >= 650 && !playing) { still.hidden = false; window.__remote.still = true; } };
+    still.src = url;
+  }, 700);
+}
+
+async function stop() {
+  clearInterval(statePoll); statePoll = null; clearInterval(statTimer); statTimer = null;
+  if (pc) { pc.onconnectionstatechange = null; pc.close(); pc = null; } vid.srcObject = null; hideStill(); pic.onerror = null;
+  if (!sess) return; const id = sess.id; sess = null; pic.removeAttribute('src');
+  await fetch(`api/render/${id}`, { method: 'DELETE', keepalive: true }).catch(() => {});
+}
+async function pollState() {
+  if (!sess) return;
+  try {
+    const r = await fetch(`api/render/${sess.id}/command`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"cmd":"state"}', cache: 'no-store' });
+    if (r.status === 404) return reconnect('The session on the server has ended.');
+    const { result: s } = await r.json();
+    if (playing !== !!s.playing) { playing = !!s.playing; if (playing) hideStill(); else stillSoon(); }
+    const saved = s.saved === 'failed' ? ['Not saved', 'bad'] : s.rev ? [`Saved on the server, version ${s.rev}`, 'ok'] : ['Not saved yet'];
+    kv($('#state'), [['Name', s.name], ['Kept', ...saved], ['Scans', s.scans.map((x) => `${x.file}${x.loaded ? '' : ' (not loaded)'}`).join(', ') || 'none yet'], ['Shots', String(s.shots)], ['People, kit', String(s.props)]]);
+    if (s.pid && sess.project !== s.pid) { sess.project = s.pid; history.replaceState(null, '', `?project=${encodeURIComponent(s.pid)}`); }
+    const o = $('#proj').selectedOptions[0]; if (o && o.value) { o.value = s.pid || o.value; o.textContent = `${s.name} · ${s.shots} shot${s.shots === 1 ? '' : 's'}`; }
+    $('#share').href = $('#share').textContent = location.href;
+  } catch { if (navigator.onLine === false) reconnect('The connection is down.'); }
+}
+
+// ---------- input: mouse and keys go to the app on the server, in order ----------
+const at = (e) => { const r = shown.getBoundingClientRect(); return { x: Math.round(((e.clientX - r.left) / r.width) * sess.w), y: Math.round(((e.clientY - r.top) / r.height) * sess.h) }; };
+const BTN = ['left', 'middle', 'right'];
+function push(ev) { if (!sess) return; lastInput = performance.now(); hideStill(); stillSoon(); const last = queue[queue.length - 1]; if (ev.t === 'move' && last && last.t === 'move') queue[queue.length - 1] = ev; else queue.push(ev); flushSoon(); }
+function flushSoon() { if (!sending) requestAnimationFrame(flushInput); }
+async function flushInput() {
+  if (sending || !queue.length || !sess) return;
+  sending = true; const events = queue; queue = [];
+  try {
+    const r = await fetch(`api/render/${sess.id}/input`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) });
+    if (r.status === 404) { sending = false; return reconnect('The session on the server has ended.'); }
+    const j = await r.json().catch(() => ({})); remoteTyping = !!j.typing; window.__remote.typing = remoteTyping;
+  } catch { /* dropped */ }
+  sending = false; if (queue.length) flushSoon();
+}
+const touches = new Map(); let pinch = 0;
+const spread = () => { const p = [...touches.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
+view.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { pinch = spread(); const first = [...touches.keys()][0]; push({ t: 'up', b: 'left', ...at({ clientX: touches.get(first).x, clientY: touches.get(first).y }) }); } }, true);
+view.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'touch' || !touches.has(e.pointerId)) return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) { const d = spread(), mid = [...touches.values()].reduce((a, p) => ({ clientX: a.clientX + p.x / 2, clientY: a.clientY + p.y / 2 }), { clientX: 0, clientY: 0 }); if (Math.abs(d - pinch) > 4) { push({ t: 'wheel', dx: 0, dy: (pinch - d) * 3, ...at(mid) }); pinch = d; } e.stopImmediatePropagation(); }
+}, true);
+for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') return; const two = touches.size === 2; touches.delete(e.pointerId); if (two) e.stopImmediatePropagation(); }, true);
+view.addEventListener('pointerdown', (e) => { if (!sess) return; if (e.pointerType === 'touch' && touches.size > 1) return; view.focus(); $('#hint').hidden = true; view.setPointerCapture(e.pointerId); push({ t: 'down', b: BTN[e.button] || 'left', ...at(e) }); e.preventDefault(); });
+view.addEventListener('pointermove', (e) => { if (sess) push({ t: 'move', ...at(e) }); });
+view.addEventListener('pointerup', (e) => { if (sess) push({ t: 'up', b: BTN[e.button] || 'left', ...at(e) }); });
+view.addEventListener('wheel', (e) => { if (!sess) return; e.preventDefault(); push({ t: 'wheel', dx: e.deltaX, dy: e.deltaY, ...at(e) }); }, { passive: false });
+view.addEventListener('contextmenu', (e) => e.preventDefault());
+const keyName = (e) => (e.key === ' ' ? 'Space' : e.key === 'Dead' ? null : e.key);
+view.addEventListener('keydown', (e) => {
+  if (!sess || e.repeat) return; const k = keyName(e); if (!k) return;
+  if ((e.ctrlKey || e.metaKey) && /^v$/i.test(k) && remoteTyping) return; // a text box has the keys there: the paste below types this computer's clipboard into it
+  e.preventDefault(); push({ t: 'kd', k });
+});
+// Pasting: this computer's clipboard typed into the text box that has the keys on the server.
+view.addEventListener('paste', (e) => { if (!sess || !remoteTyping) return; const s = e.clipboardData && e.clipboardData.getData('text/plain'); if (s) { e.preventDefault(); push({ t: 'text', s: s.slice(0, 2000) }); } });
+view.addEventListener('keyup', (e) => { if (!sess) return; const k = keyName(e); if (!k) return; e.preventDefault(); push({ t: 'ku', k }); });
+view.addEventListener('blur', () => { for (const k of ['Shift', 'Control', 'Alt', 'w', 'a', 's', 'd', 'q', 'e']) push({ t: 'ku', k }); });
+
+// ---------- projects and scans ----------
+$('#proj').onchange = (e) => { if (e.target.value) start(e.target.value); };
+$('#newProj').onclick = async () => { const id = newId(); await listProjects(id); start(id); };
+$('#scanBtn').onclick = () => $('#scanFile').click();
+$('#scanFile').onchange = (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) sendScan(file); };
+// A scan dropped on the picture goes the same way.
+view.addEventListener('dragover', (e) => { if ([...(e.dataTransfer.items || [])].some((i) => i.kind === 'file')) { e.preventDefault(); view.classList.add('drop'); } });
+view.addEventListener('dragleave', () => view.classList.remove('drop'));
+view.addEventListener('drop', (e) => { e.preventDefault(); view.classList.remove('drop'); const file = e.dataTransfer.files[0]; if (!file) return; if (!/\.(ply|spz|splat|ksplat|sog)$/i.test(file.name)) { const b = document.createElement('div'); b.className = 'bad'; b.textContent = `${file.name} is not a scan this can load (.ply, .spz, .splat, .ksplat, .sog).`; $('#jobs').prepend(b); return; } sendScan(file); });
+window.__remote.sendScan = (f) => sendScan(f);
+async function sendScan(file) {
+  if (!sess) { const id = newId(); await listProjects(id); await start(id); }
+  const box = document.createElement('div'), bar = document.createElement('progress'); box.append(`Sending ${file.name}…`, bar); $('#jobs').prepend(box);
+  try {
+    const up = await api('POST', 'api/uploads', { name: file.name, size: file.size }), PIECE = 8 << 20;
+    let offset = 0, tries = 0;
+    while (offset < file.size) {
+      try { const r = await fetch(`api/uploads/${up.id}?offset=${offset}`, { method: 'PUT', body: file.slice(offset, offset + PIECE) }); const j = await r.json(); if (!r.ok && r.status !== 409) throw new Error(j.error); offset = j.offset; tries = 0; bar.value = offset / file.size; }
+      catch (err) { if (++tries > 5) throw err; await new Promise((r) => setTimeout(r, 800 * tries)); offset = (await api('GET', `api/uploads/${up.id}`)).offset; }
+    }
+    const done = await api('POST', `api/uploads/${up.id}/complete`);
+    box.firstChild.textContent = `Loading ${file.name} on the server…`; bar.removeAttribute('value');
+    const { result } = await api('POST', `api/render/${sess.id}/command`, { cmd: 'loadAsset', sha: done.asset.sha256, name: file.name });
+    box.replaceChildren(result.ok ? `${file.name} is loaded on the server.` : `${file.name} could not be loaded: ${result.error}`);
+    pollState();
+  } catch (err) { box.replaceChildren(`${file.name} could not be sent: ${err.message}`); box.className = 'bad'; }
+}
+$('#exportBtn').onclick = async () => {
+  if (!sess) return;
+  const box = document.createElement('div'); $('#jobs').prepend(box);
+  try {
+    let j = await api('POST', 'api/jobs', { type: 'export-video', project: sess.project });
+    const bar = document.createElement('progress'); bar.max = 100; box.replaceChildren('Making the video on the server…', bar);
+    while (j.state === 'queued' || j.state === 'running') { await new Promise((r) => setTimeout(r, 1500)); j = await api('GET', `api/jobs/${j.id}`); bar.value = j.progress || 0; }
+    if (j.state === 'done') { const a = document.createElement('a'); a.href = `api/jobs/${j.id}/result`; a.textContent = `Download ${j.result.name} (${(j.result.size / 1e6).toFixed(1)} MB)`; box.replaceChildren(a); }
+    else { box.className = 'bad'; box.replaceChildren(`The video was not made: ${j.error}`); }
+  } catch (err) { box.className = 'bad'; box.replaceChildren(err.message); }
+};
+addEventListener('pagehide', () => { if (sess) fetch(`api/render/${sess.id}`, { method: 'DELETE', keepalive: true }); });
+
+const want = new URLSearchParams(location.search).get('project');
+listProjects(want).then(() => { if (want) start(want); }).catch((err) => { $('#empty').innerHTML = ''; $('#empty').append(`The TechVis server could not be reached: ${err.message}`); });
+</script>
+</body>
+</html>
