@@ -7,7 +7,7 @@ This folder runs all of TechVis on your computer, including its server: projects
 ## Quick start
 
 1. **Install Node.js 20 or newer.** It's free: get the LTS version from https://nodejs.org. You also need **Google Chrome** or **Microsoft Edge**.
-2. **Get this folder:** on GitHub, click **Code** and then **Download ZIP**, and unzip it. Or use `git clone`.
+2. **Get this folder:** download https://github.com/machsubscriptions-rgb/techvis/archive/refs/heads/local-1.0.2.zip and unzip it. Or run `git clone -b local-1.0.2 https://github.com/machsubscriptions-rgb/techvis.git`.
 3. **Start it:**
    - **Windows:** double-click **`Start TechVis.cmd`**. If Windows warns about a downloaded file, choose **More info** and then **Run anyway**.
    - **Mac or Linux:** open Terminal in this folder and run `sh start-techvis.sh`.
