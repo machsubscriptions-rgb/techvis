@@ -7,8 +7,30 @@
 // revision, so an older tab or device can never quietly replace newer work (TV-02): the caller keeps it as a copy.
 // Each project keeps its last KEEP revisions, so an earlier version can be opened again.
 
+// Nothing is imported here: the server reads this file in Node, where there is no 3D library.
+// An older build's database in this browser, copied once into this build's own (both may share an origin, and the older
+// build keeps working on its own). It is only read; one that does not exist is not made (the open is called off).
+export async function copyOldDb(oldName, into, stores) {
+  const old = await new Promise((res) => {
+    let r; try { r = indexedDB.open(oldName); } catch { return res(null); }
+    r.onupgradeneeded = () => r.transaction.abort(); // it was never there
+    r.onsuccess = () => res(r.result); r.onerror = (e) => { e.preventDefault(); res(null); }; r.onblocked = () => res(null);
+  });
+  if (!old) return false;
+  try {
+    for (const n of stores) {
+      if (!old.objectStoreNames.contains(n)) continue;
+      const [ks, vs] = await new Promise((res, rej) => { const t = old.transaction(n), s = t.objectStore(n), a = s.getAllKeys(), b = s.getAll(); t.oncomplete = () => res([a.result, b.result]); t.onerror = () => rej(t.error); });
+      await new Promise((res, rej) => { const t = into.transaction(n, 'readwrite'), s = t.objectStore(n); ks.forEach((k, i) => s.put(vs[i], k)); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
+    }
+    return true;
+  } catch (err) { console.warn('The older build\'s data could not be copied:', err); return false; } finally { old.close(); }
+}
+
 export const KEEP = 20;
-const DB = 'techvis-projects'; // not 1.0.1's 'techvis.project' localStorage key: both builds can share an origin
+// Each build keeps its projects under its own name, since builds can share an origin. The first time 1.0.3 runs in a
+// browser that had 1.0.2, every project (with its versions) is copied over; 1.0.2's own stay as they are.
+const DB = 'techvis103-projects', DB_102 = 'techvis-projects', STORES = ['heads', 'revs', 'meta'];
 const pad = (n) => String(n).padStart(8, '0');
 
 // ---------- browser (IndexedDB) ----------
@@ -16,9 +38,13 @@ let dbp = null;
 function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
     if (typeof indexedDB === 'undefined') return rej(new Error('This browser keeps no storage for pages.'));
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => { const d = r.result; for (const n of ['heads', 'revs', 'meta']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
-    r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); };
+    const r = indexedDB.open(DB, 1); let fresh = false;
+    r.onupgradeneeded = () => { fresh = true; const d = r.result; for (const n of STORES) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
+    r.onsuccess = async () => {
+      const d = r.result; d.onversionchange = () => { d.close(); dbp = null; };
+      if (fresh && await copyOldDb(DB_102, d, STORES)) { try { const t = d.transaction(['heads', 'meta'], 'readwrite'), n = await req(t.objectStore('heads').count()); if (n) t.objectStore('meta').put(n, 'from102'); await done(t); } catch { /* only for the message */ } }
+      res(d);
+    };
     r.onerror = () => { dbp = null; rej(r.error || new Error('Storage could not be opened.')); };
     r.onblocked = () => { dbp = null; rej(new Error('Storage is blocked by another window.')); };
   });

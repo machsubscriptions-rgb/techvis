@@ -1,5 +1,6 @@
 // Shared state, undo history, small DOM and formatting helpers.
 import * as THREE from 'three';
+import { copyOldDb } from './store.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
@@ -50,6 +51,7 @@ const ICONS = {
   person: 'M12 4a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 4zM5.5 20c.4-4 3-6.3 6.5-6.3s6.1 2.3 6.5 6.3',
   shelf: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
   book: 'M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2zM12 6.5v14',
+  learn: 'M2 9l10-5 10 5-10 5zM6 11.2V16c1.6 1.4 3.6 2 6 2s4.4-.6 6-2v-4.8M22 9v6',
   export: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   newdoc: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6',
@@ -117,7 +119,7 @@ const undoStack = [];
 const redoStack = [];
 let lastSnap = JSON.stringify(A.S);
 let saveTimer = 0;
-export const hooks = { restored: () => {}, saved: () => {}, history: () => {} };
+export const hooks = { restored: () => {}, saved: () => {}, history: () => {}, settle: () => {} }; // settle: a move still under way is ended and recorded
 export const canUndo = () => undoStack.length > 0;
 export const canRedo = () => redoStack.length > 0;
 
@@ -135,6 +137,7 @@ export function commit() {
 }
 export function resetHistory() { undoStack.length = 0; redoStack.length = 0; lastSnap = JSON.stringify(A.S); hooks.history(); }
 export function undo() {
+  hooks.settle();
   if (!undoStack.length) return false;
   redoStack.push(lastSnap);
   lastSnap = undoStack.pop(); edits.n++;
@@ -143,6 +146,7 @@ export function undo() {
   return true;
 }
 export function redo() {
+  hooks.settle();
   if (!redoStack.length) return false;
   undoStack.push(lastSnap);
   lastSnap = redoStack.pop(); edits.n++;
@@ -159,13 +163,18 @@ export function download(name, data, type = 'application/octet-stream') {
 }
 
 // Tiny IndexedDB store for file handles so big scans can be reopened with one click.
-function idb() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('techvis102', 2);
-    r.onupgradeneeded = () => { for (const n of ['handles', 'assets']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
+let handlesCopy = null; // the copy of 1.0.2's, once, before anything is read
+async function idb() {
+  let fresh = false;
+  const d = await new Promise((res, rej) => {
+    const r = indexedDB.open('techvis103', 1);
+    r.onupgradeneeded = () => { fresh = true; for (const n of ['handles', 'assets']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
+  if (fresh) handlesCopy = copyOldDb('techvis102', d, ['handles', 'assets']);
+  if (handlesCopy) await handlesCopy;
+  return d;
 }
 export async function dbPut(store, key, value) {
   try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(value, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch { /* storage unavailable */ }

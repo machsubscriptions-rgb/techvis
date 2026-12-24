@@ -7623,11 +7623,307 @@ void main() {
         }
       `)}}).outputs.covsplat}var S4={box:new dg(new M(-1,-1,-1),new M(1,1,1)),density:100,fallDirection:new M(-1,-3,1).normalize(),fallVelocity:.02,wanderScale:.04,wanderVariance:2,color1:new MA(1,1,1),color2:new MA(.5,.5,1),minScale:.001,maxScale:.005,anisoScale:new M(1,1,1)},d4={box:new dg(new M(-2,-1,-2),new M(2,5,2)),density:10,fallDirection:new M(0,-1,0),fallVelocity:2,wanderScale:.1,wanderVariance:1,color1:new MA(1,1,1),color2:new MA(.25,.25,.5),minScale:.005,maxScale:.01,anisoScale:new M(.1,1,.1)};var _w={w:"wrist",t0:"thumb-metacarpal",t1:"thumb-phalanx-proximal",t2:"thumb-phalanx-distal",t3:"thumb-tip",i0:"index-finger-metacarpal",i1:"index-finger-phalanx-proximal",i2:"index-finger-phalanx-intermediate",i3:"index-finger-phalanx-distal",i4:"index-finger-tip",m0:"middle-finger-metacarpal",m1:"middle-finger-phalanx-proximal",m2:"middle-finger-phalanx-intermediate",m3:"middle-finger-phalanx-distal",m4:"middle-finger-tip",r0:"ring-finger-metacarpal",r1:"ring-finger-phalanx-proximal",r2:"ring-finger-phalanx-intermediate",r3:"ring-finger-phalanx-distal",r4:"ring-finger-tip",p0:"pinky-finger-metacarpal",p1:"pinky-finger-phalanx-proximal",p2:"pinky-finger-phalanx-intermediate",p3:"pinky-finger-phalanx-distal",p4:"pinky-finger-tip"},Ti=Object.keys(_w),Zb=Ti.reduce((g,A)=>g+1,0),Xb={w:0,t0:1,t1:2,t2:3,t3:4,i0:5,i1:6,i2:7,i3:8,i4:9,m0:10,m1:11,m2:12,m3:13,m4:14,r0:15,r1:16,r2:17,r3:18,r4:19,p0:20,p1:21,p2:22,p3:23,p4:24},Md={w:.02,t0:.015,t1:.012,t2:.0105,t3:.0085,i0:.022,i1:.012,i2:.0085,i3:.0075,i4:.0065,m0:.021,m1:.012,m2:.008,m3:.0075,m4:.0065,r0:.019,r1:.011,r2:.0075,r3:.007,r4:.006,p0:.012,p1:.01,p2:.007,p3:.0065,p4:.0055},_b=[["w","t0","t1","t2","t3"],["w","i0","i1","i2","i3","i4"],["w","m0","m1","m2","m3","m4"],["w","r0","r1","r2","r3","r4"],["w","p0","p1","p2","p3","p4"]],zb=[[8,10,8,6],[8,19,14,8,6],[8,19,14,8,6],[8,19,14,8,6],[8,19,14,8,6]],jb=["t3","i4","m4","r4","p4"],$b=["i4","m4","r4","p4"],bi=(function(g){return g.left="left",g.right="right",g})({}),Aq=Object.keys(bi);var Iq=1/5;var gq=(g,A)=>g.leftIsHand?new M:new M(g.left?.axes[2]??0,(g.left?.buttons[0].value??0)-(g.left?.buttons[1].value??0),g.left?.axes[3]??0),Qq=(g,A)=>g.rightIsHand?new M:new M(g.right?.axes[2]??0,0,0),Cq=(g,A)=>g.rightIsHand?!1:g.right?.buttons[0]?.pressed??!1,Bq=(g,A)=>g.rightIsHand?!1:g.right?.buttons[1]?.pressed??!1,Eq=/Quest|OculusBrowser|VisionOS|XRBrowser|Pico|Lynx|MagicLeap/i;function iq(){let g=navigator.userAgent??"";if(Eq.test(g))return!1;if(/Android/i.test(g)||/Mobile/i.test(g))return!0;let A=navigator.userAgentData;return A&&typeof A.mobile=="boolean"?A.mobile:!1}var G4=class QF{constructor(A){this.lastControllersUpdate=0,this.hands=[],this.renderer=A.renderer,this.xr=navigator.xr,this.mode="initializing",this.onEnterXr=A.onEnterXr,this.onExitXr=A.onExitXr,this.enableHands=A.enableHands??!1,this.controllers=A.controllers,Promise.resolve().then(()=>{if(!this.xr){this.mode="not_supported";return}if(!A.allowMobileXr&&iq()){this.mode="not_supported";return}this.enableHands&&(this.hands=[new Nd(bi.left),new Nd(bi.right)]);let I,Q;if(A.element?I=A.element:A.elementId?I=document.getElementById(A.elementId)??void 0:(I=QF.createButton(),Q=A.button==null||typeof A.button=="boolean"?{}:A.button),!I)throw new Error("No element or button provided");I.style.display="none",I.classList.add("hidden"),this.button=Q,this.element=I;let C=A.onMouseLeaveOpacity?.toString();return C!==void 0&&(I.addEventListener("mouseleave",()=>{I.style.opacity=C}),I.addEventListener("mouseenter",()=>{I.style.opacity=""})),this.initializeXr(A)}).then(()=>A.onReady?.(this.mode!=="not_supported")).catch(I=>{alert(`Error initializing SparkXr: ${I}`)})}async initializeXr(A){if(!this.xr||!this.element)return;let I=this.element,Q={vr:["immersive-vr"],ar:["immersive-ar"],arvr:["immersive-ar","immersive-vr"],vrar:["immersive-vr","immersive-ar"]}[A.mode??"vrar"];if(!Q)throw new Error(`Invalid mode: ${A.mode}`);let C=null;for(let e of Q)if(await this.xr.isSessionSupported(e)){C=e;break}if(!C){this.mode="not_supported";return}this.mode=C;let B=A.referenceSpaceType??"local";this.renderer.xr.enabled=!0,this.renderer.xr.setReferenceSpaceType(B),A.fixedFoveation!==void 0&&this.renderer.xr.setFoveation(A.fixedFoveation);let E=A.frameBufferScaleFactor??.5;this.renderer.xr.setFramebufferScaleFactor(E);let i=A.sessionInit?.optionalFeatures??[];A.enableHands&&i.push("hand-tracking");let t=A.sessionInit?.requiredFeatures??[];t.push(B),this.sessionInit={...A.sessionInit,optionalFeatures:i,requiredFeatures:t},I.addEventListener("click",()=>{this.toggleXr()}),this.updateElement()}async toggleXr(){if(!(!this.xr||!this.sessionInit))if(this.session)this.session.end();else try{let A=this.mode,I=await this.xr.requestSession(A,this.sessionInit);this.session=I;let Q=()=>{I?.removeEventListener("end",Q),I?.removeEventListener("visibilitychange",B),this.session=void 0,this.updateElement(),this.onExitXr?.()},C=I.visibilityState,B=()=>{I?.visibilityState==="visible-blurred"&&C==="visible"&&I?.end(),C=I?.visibilityState};return this.session?.addEventListener("end",Q),this.session?.addEventListener("visibilitychange",B),await this.renderer.xr.setSession(this.session),this.onEnterXr?.()}catch(A){console.error("Error requesting XR session",A);return}}updateElement(){let A=this.mode,I=this.element;if(I){I.style.display="",I.classList.remove("hidden");let Q=typeof this.button=="boolean"?{}:this.button;if(Q){if(this.session){let C=(A==="immersive-vr"?Q.exitVrHtml:Q.exitArHtml)??Q.exitXrHtml,B=(A==="immersive-vr"?Q.exitVrText:Q.exitArText)??Q.exitXrText;C?I.innerHTML=C:B?I.textContent=B:I.textContent=A==="immersive-vr"?"EXIT VR":"EXIT AR"}else{let C=(A==="immersive-vr"?Q.enterVrHtml:Q.enterArHtml)??Q.enterXrHtml,B=(A==="immersive-vr"?Q.enterVrText:Q.enterArText)??Q.enterXrText;C?I.innerHTML=C:B?I.textContent=B:I.textContent=A==="immersive-vr"?"ENTER VR":"ENTER AR"}I.style.display=""}}}static createButton(){let A=document.createElement("button");return Object.assign(A.style,{position:"absolute",bottom:"20px",left:"50%",transform:"translateX(-50%)",padding:"40px 40px",border:"2px solid #fff",borderRadius:"16px",background:"rgba(0,0,0,0.1)",color:"#fff",font:"bold 28px sans-serif",textAlign:"center",userSelect:"none",zIndex:"999"}),document.body.appendChild(A),A}xrSupported(){return!!this.xr}static{this.JointEnum=_w}static{this.JOINT_IDS=Ti}static{this.NUM_JOINTS=Zb}static{this.JOINT_INDEX=Xb}static{this.JOINT_RADIUS=Md}static{this.JOINT_SEGMENTS=_b}static{this.JOINT_SEGMENT_STEPS=zb}static{this.JOINT_TIPS=jb}static{this.FINGER_TIPS=$b}static{this.Hand=bi}static{this.HANDS=Aq}left(){return this.hands[0]}right(){return this.hands[1]}updateControllers(A){let I=A.parent,Q=performance.now(),C=(Q-(this.lastControllersUpdate||Q))/1e3;this.lastControllersUpdate=Q;let B={};for(let e of this.renderer.xr.getSession()?.inputSources??[]){let s=e.gamepad;s&&(e.handedness==="left"||e.handedness==="right")&&(B[e.handedness]=s,e.handedness==="left"?B.leftIsHand=!!e.hand:e.handedness==="right"&&(B.rightIsHand=!!e.hand))}let E=(this.controllers?.getRotate??Qq)(B,this);if(E.multiply(new M(this.controllers?.rotateSpeed??4,this.controllers?.rotateSpeed??4,this.controllers?.rollSpeed??2)),E.manhattanLength()>0){E.multiplyScalar(C);let e=new ug(-E.y,-E.x,E.z,"YXZ"),s=new xA().setFromEuler(e),o=A.getWorldPosition(new M);I.parent?.worldToLocal(o),I.position.sub(o),I.position.applyQuaternion(s),I.position.add(o),I.quaternion.premultiply(s)}let i=(this.controllers?.getMove??gq)(B,this),t=this.controllers?.moveSpeed??1;(this.controllers?.getFast??Cq)(B,this)&&(t*=5),(this.controllers?.getSlow??Bq)(B,this)&&(t*=Iq),this.controllers?.moveHeading?i.applyQuaternion(A.quaternion):this.controllers?.moveDirection&&(kr.setFromQuaternion(A.quaternion,"YXZ"),kr.x=0,kr.z=0,Fd.setFromEuler(kr),i.applyQuaternion(Fd)),i.applyQuaternion(I.quaternion),i.multiplyScalar(C*t),I.position.add(i)}updateHands({xrFrame:A}){let I=this.renderer.xr.getSession();if(!I)return;let Q=this.renderer.xr.getReferenceSpace();if(Q&&A.getJointPose){for(let C of this.hands)C&&(C.lastJoints=C.joints,C.joints=void 0);for(let C of I.inputSources){if(!C.hand)continue;let B=C.handedness,E=this.hands[B===bi.left?0:1];if(E)for(let i of Ti){let t=C.hand.get(_w[i]);if(t){let e=A.getJointPose(t,Q);if(e){let{position:s,orientation:o}=e.transform;E.joints||(E.joints={}),E.joints[i]={position:new M(s.x,s.y,s.z),quaternion:new xA(o.x,o.y,o.z,o.w),radius:Md[i]}}}}}}}makeJointSplats(A){let I=new tq(A);return I.onFrame=()=>{let Q=this.hands[A===bi.left?0:1]?.joints;I.updateJoints(Q)},I}snapshotHands(A){return{time:A,hands:[this.hands[0]?.snapshotJoints(),this.hands[1]?.snapshotJoints()]}}},Jw=g=>Math.round(g*1e4)/1e4,kr=new ug(0,0,0,"YXZ"),Fd=new xA,k4=new xA;var Nd=class CF{constructor(A){this.hand=A}static newFromSnapshot(A,I){let Q=new CF(A);Q.joints={};for(let C of Ti){let B=I[C];B&&(Q.joints[C]={position:new M(B.pos[0],B.pos[1],B.pos[2]),quaternion:new xA(B.quat[0],B.quat[1],B.quat[2],B.quat[3]),radius:B.radius})}return Q}valid(){return!!this.joints}snapshotJoints(){if(!this.joints)return;let A={};for(let I of Ti){let Q=this.joints[I];Q&&(A[I]={pos:Q.position.toArray().map(Jw),quat:Q.quaternion.toArray().map(Jw),radius:Jw(Q.radius)})}return A}toFlatArray(){if(!this.joints)return;let A=new Float32Array(176);A[0]=this.hand===bi.left?0:1;let I=1;for(let Q of Ti){let C=this.joints[Q];C&&(A[I]=C.position.x,A[I+1]=C.position.y,A[I+2]=C.position.z,A[I+3]=C.quaternion.x,A[I+4]=C.quaternion.y,A[I+5]=C.quaternion.z,A[I+6]=C.quaternion.w),I+=7}return A}};var tq=class extends yB{constructor(g){super({}),this.scratchCenter=new M,this.scratchQuat=new xA(0,0,0,1),this.scratchScales=new M().setScalar(.01),this.scratchColor=new MA(1,1,1),this.hand=g}updateJoints(g){if(this.visible=!1,!g||!this.packedSplats)return;this.visible=!0;let A=0;for(let I of Ti){let Q=g[I];Q&&(this.scratchCenter.copy(Q.position),this.scratchQuat.copy(Q.quaternion),this.scratchScales.set(Q.radius,.75*Q.radius,1.5*Q.radius),this.packedSplats.setSplat(A,this.scratchCenter,this.scratchScales,this.scratchQuat,.75,this.scratchColor),A+=1)}this.packedSplats.numSplats=A,this.packedSplats.needsUpdate=!0,this.numSplats=A,this.updateVersion()}};var R4={KeyW:new M(0,0,-1),KeyS:new M(0,0,1),KeyA:new M(-1,0,0),KeyD:new M(1,0,0),KeyE:new M(0,1,0),KeyQ:new M(0,-1,0)},M4={ArrowUp:new M(0,0,-1),ArrowDown:new M(0,0,1),ArrowLeft:new M(-1,0,0),ArrowRight:new M(1,0,0),PageUp:new M(0,1,0),PageDown:new M(0,-1,0)};new M(0,0,1),new M(0,0,-1);var F4={Home:new M(0,-1,0),End:new M(0,1,0),Insert:new M(-1,0,0),Delete:new M(1,0,0)},N4=new M(0,1,0);var ji=new hE,pg=new M,YE=new M,hg=new xA,yF={X:new M(1,0,0),Y:new M(0,1,0),Z:new M(0,0,1)},k0={type:"change"},lF={type:"mouseDown",mode:null},SF={type:"mouseUp",mode:null},dF={type:"objectChange"},$r=class extends Ss{constructor(A,I=null){super(void 0,I);let Q=new M0(this);this._root=Q;let C=new F0;this._gizmo=C,Q.add(C);let B=new N0;this._plane=B,Q.add(B);let E=this;function i(l,S){let d=S;Object.defineProperty(E,l,{get:function(){return d!==void 0?d:S},set:function(G){d!==G&&(d=G,B[l]=G,C[l]=G,E.dispatchEvent({type:l+"-changed",value:G}),E.dispatchEvent(k0))}}),E[l]=S,B[l]=S,C[l]=S}i("camera",A),i("object",void 0),i("enabled",!0),i("axis",null),i("mode","translate"),i("translationSnap",null),i("rotationSnap",null),i("scaleSnap",null),i("space","world"),i("size",1),this.viewport=null,i("dragging",!1),i("showX",!0),i("showY",!0),i("showZ",!0),i("showXY",!0),i("showYZ",!0),i("showXZ",!0),i("showXYZE",!0),i("showE",!0),i("minX",-1/0),i("maxX",1/0),i("minY",-1/0),i("maxY",1/0),i("minZ",-1/0),i("maxZ",1/0);let t=new M,e=new M,s=new xA,o=new xA,a=new M,n=new xA,D=new M,h=new M,r=new M,c=0,w=new M;i("worldPosition",t),i("worldPositionStart",e),i("worldQuaternion",s),i("worldQuaternionStart",o),i("cameraPosition",a),i("cameraQuaternion",n),i("pointStart",D),i("pointEnd",h),i("rotationAxis",r),i("rotationAngle",c),i("eye",w),this._offset=new M,this._startNorm=new M,this._endNorm=new M,this._cameraScale=new M,this._parentPosition=new M,this._parentQuaternion=new xA,this._parentQuaternionInv=new xA,this._parentScale=new M,this._worldScaleStart=new M,this._worldQuaternionInv=new xA,this._worldScale=new M,this._positionStart=new M,this._quaternionStart=new xA,this._scaleStart=new M,this._getPointer=cq.bind(this),this._onPointerDown=wq.bind(this),this._onPointerHover=hq.bind(this),this._onPointerMove=yq.bind(this),this._onPointerUp=lq.bind(this),I!==null&&this.connect(I)}connect(A){super.connect(A),this.domElement.addEventListener("pointerdown",this._onPointerDown),this.domElement.addEventListener("pointermove",this._onPointerHover),this.domElement.addEventListener("pointerup",this._onPointerUp),this.domElement.style.touchAction="none"}disconnect(){this.domElement.removeEventListener("pointerdown",this._onPointerDown),this.domElement.removeEventListener("pointermove",this._onPointerHover),this.domElement.removeEventListener("pointermove",this._onPointerMove),this.domElement.removeEventListener("pointerup",this._onPointerUp),this.domElement.style.touchAction=""}getHelper(){return this._root}pointerHover(A){if(this.object===void 0||this.dragging===!0)return;A!==null&&ji.setFromCamera(A,this.camera);let I=R0(this._gizmo.picker[this.mode],ji);I?this.axis=I.object.name:this.axis=null}pointerDown(A){if(!(this.object===void 0||this.dragging===!0||A!=null&&A.button!==0)&&this.axis!==null){A!==null&&ji.setFromCamera(A,this.camera);let I=R0(this._plane,ji,!0);I&&(this.object.updateMatrixWorld(),this.object.parent.updateMatrixWorld(),this._positionStart.copy(this.object.position),this._quaternionStart.copy(this.object.quaternion),this._scaleStart.copy(this.object.scale),this.object.matrixWorld.decompose(this.worldPositionStart,this.worldQuaternionStart,this._worldScaleStart),this.pointStart.copy(I.point).sub(this.worldPositionStart)),this.dragging=!0,lF.mode=this.mode,this.dispatchEvent(lF)}}pointerMove(A){let I=this.axis,Q=this.mode,C=this.object,B=this.space;if(Q==="scale"?B="local":(I==="E"||I==="XYZE"||I==="XYZ")&&(B="world"),C===void 0||I===null||this.dragging===!1||A!==null&&A.button!==-1)return;A!==null&&ji.setFromCamera(A,this.camera);let E=R0(this._plane,ji,!0);if(E){if(this.pointEnd.copy(E.point).sub(this.worldPositionStart),Q==="translate")this._offset.copy(this.pointEnd).sub(this.pointStart),B==="local"&&I!=="XYZ"&&this._offset.applyQuaternion(this._worldQuaternionInv),I.indexOf("X")===-1&&(this._offset.x=0),I.indexOf("Y")===-1&&(this._offset.y=0),I.indexOf("Z")===-1&&(this._offset.z=0),B==="local"&&I!=="XYZ"?this._offset.applyQuaternion(this._quaternionStart).divide(this._parentScale):this._offset.applyQuaternion(this._parentQuaternionInv).divide(this._parentScale),C.position.copy(this._offset).add(this._positionStart),this.translationSnap&&(B==="local"&&(C.position.applyQuaternion(hg.copy(this._quaternionStart).invert()),I.search("X")!==-1&&(C.position.x=Math.round(C.position.x/this.translationSnap)*this.translationSnap),I.search("Y")!==-1&&(C.position.y=Math.round(C.position.y/this.translationSnap)*this.translationSnap),I.search("Z")!==-1&&(C.position.z=Math.round(C.position.z/this.translationSnap)*this.translationSnap),C.position.applyQuaternion(this._quaternionStart)),B==="world"&&(C.getWorldPosition(pg),I.search("X")!==-1&&(pg.x=Math.round(pg.x/this.translationSnap)*this.translationSnap),I.search("Y")!==-1&&(pg.y=Math.round(pg.y/this.translationSnap)*this.translationSnap),I.search("Z")!==-1&&(pg.z=Math.round(pg.z/this.translationSnap)*this.translationSnap),C.position.copy(C.parent.worldToLocal(pg)))),C.position.x=Math.max(this.minX,Math.min(this.maxX,C.position.x)),C.position.y=Math.max(this.minY,Math.min(this.maxY,C.position.y)),C.position.z=Math.max(this.minZ,Math.min(this.maxZ,C.position.z));else if(Q==="scale"){if(I.search("XYZ")!==-1){let i=this.pointEnd.length()/this.pointStart.length();this.pointEnd.dot(this.pointStart)<0&&(i*=-1),YE.set(i,i,i)}else pg.copy(this.pointStart),YE.copy(this.pointEnd),pg.applyQuaternion(this._worldQuaternionInv),YE.applyQuaternion(this._worldQuaternionInv),YE.divide(pg),I.search("X")===-1&&(YE.x=1),I.search("Y")===-1&&(YE.y=1),I.search("Z")===-1&&(YE.z=1);C.scale.copy(this._scaleStart).multiply(YE),this.scaleSnap&&(I.search("X")!==-1&&(C.scale.x=Math.round(C.scale.x/this.scaleSnap)*this.scaleSnap||this.scaleSnap),I.search("Y")!==-1&&(C.scale.y=Math.round(C.scale.y/this.scaleSnap)*this.scaleSnap||this.scaleSnap),I.search("Z")!==-1&&(C.scale.z=Math.round(C.scale.z/this.scaleSnap)*this.scaleSnap||this.scaleSnap))}else if(Q==="rotate"){this._offset.copy(this.pointEnd).sub(this.pointStart);let i=20/this.worldPosition.distanceTo(pg.setFromMatrixPosition(this.camera.matrixWorld)),t=!1;I==="XYZE"?(this.rotationAxis.copy(this._offset).cross(this.eye).normalize(),this.rotationAngle=this._offset.dot(pg.copy(this.rotationAxis).cross(this.eye))*i):(I==="X"||I==="Y"||I==="Z")&&(this.rotationAxis.copy(yF[I]),pg.copy(yF[I]),B==="local"&&pg.applyQuaternion(this.worldQuaternion),pg.cross(this.eye),pg.length()===0?t=!0:this.rotationAngle=this._offset.dot(pg.normalize())*i),(I==="E"||t)&&(this.rotationAxis.copy(this.eye),this.rotationAngle=this.pointEnd.angleTo(this.pointStart),this._startNorm.copy(this.pointStart).normalize(),this._endNorm.copy(this.pointEnd).normalize(),this.rotationAngle*=this._endNorm.cross(this._startNorm).dot(this.eye)<0?1:-1),this.rotationSnap&&(this.rotationAngle=Math.round(this.rotationAngle/this.rotationSnap)*this.rotationSnap),B==="local"&&I!=="E"&&I!=="XYZE"?(C.quaternion.copy(this._quaternionStart),C.quaternion.multiply(hg.setFromAxisAngle(this.rotationAxis,this.rotationAngle)).normalize()):(this.rotationAxis.applyQuaternion(this._parentQuaternionInv),C.quaternion.copy(hg.setFromAxisAngle(this.rotationAxis,this.rotationAngle)),C.quaternion.multiply(this._quaternionStart).normalize())}this.dispatchEvent(k0),this.dispatchEvent(dF)}}pointerUp(A){A!==null&&A.button!==0||(this.dragging&&this.axis!==null&&(SF.mode=this.mode,this.dispatchEvent(SF)),this.dragging=!1,this.axis=null)}dispose(){this.disconnect(),this._root.dispose()}attach(A){return this.object=A,this._root.visible=!0,this}detach(){return this.object=void 0,this.axis=null,this._root.visible=!1,this}reset(){this.enabled&&this.dragging&&(this.object.position.copy(this._positionStart),this.object.quaternion.copy(this._quaternionStart),this.object.scale.copy(this._scaleStart),this.dispatchEvent(k0),this.dispatchEvent(dF),this.pointStart.copy(this.pointEnd))}getRaycaster(){return ji}getMode(){return this.mode}setMode(A){this.mode=A}setTranslationSnap(A){this.translationSnap=A}setRotationSnap(A){this.rotationSnap=A}setScaleSnap(A){this.scaleSnap=A}setSize(A){this.size=A}setSpace(A){this.space=A}setColors(A,I,Q,C){let B=this._gizmo.materialLib;B.xAxis.color.set(A),B.yAxis.color.set(I),B.zAxis.color.set(Q),B.active.color.set(C),B.xAxisTransparent.color.set(A),B.yAxisTransparent.color.set(I),B.zAxisTransparent.color.set(Q),B.activeTransparent.color.set(C),B.xAxis._color&&B.xAxis._color.set(A),B.yAxis._color&&B.yAxis._color.set(I),B.zAxis._color&&B.zAxis._color.set(Q),B.active._color&&B.active._color.set(C),B.xAxisTransparent._color&&B.xAxisTransparent._color.set(A),B.yAxisTransparent._color&&B.yAxisTransparent._color.set(I),B.zAxisTransparent._color&&B.zAxisTransparent._color.set(Q),B.activeTransparent._color&&B.activeTransparent._color.set(C)}};function cq(g){if(this.domElement.ownerDocument.pointerLockElement)return{x:0,y:0,button:g.button};{let A=this.domElement.getBoundingClientRect(),I=this.viewport,Q,C,B,E;return I!==null?(Q=I.x,C=A.height-I.y-I.w,B=I.z,E=I.w):(Q=0,C=0,B=A.width,E=A.height),{x:(g.clientX-A.left-Q)/B*2-1,y:-(g.clientY-A.top-C)/E*2+1,button:g.button}}}function hq(g){if(this.enabled)switch(g.pointerType){case"mouse":case"pen":this.pointerHover(this._getPointer(g));break}}function wq(g){this.enabled&&(document.pointerLockElement||this.domElement.setPointerCapture(g.pointerId),this.domElement.addEventListener("pointermove",this._onPointerMove),this.pointerHover(this._getPointer(g)),this.pointerDown(this._getPointer(g)))}function yq(g){this.enabled&&this.pointerMove(this._getPointer(g))}function lq(g){this.enabled&&(this.domElement.releasePointerCapture(g.pointerId),this.domElement.removeEventListener("pointermove",this._onPointerMove),this.pointerUp(this._getPointer(g)))}function R0(g,A,I){let Q=A.intersectObject(g,!0);for(let C=0;C<Q.length;C++)if(Q[C].object.visible||I)return Q[C];return!1}var Xr=new ug,Cg=new M(0,1,0),GF=new M(0,0,0),kF=new HA,_r=new xA,jr=new xA,GB=new M,AD=new HA,Uo=new M(1,0,0),$i=new M(0,1,0),Lo=new M(0,0,1),zr=new M,po=new M,Jo=new M,M0=class extends YI{constructor(A){super(),this.isTransformControlsRoot=!0,this.controls=A,this.visible=!1}updateMatrixWorld(A){let I=this.controls;I.object!==void 0&&(I.object.updateMatrixWorld(),I.object.parent===null?console.error("TransformControls: The attached 3D object must be a part of the scene graph."):I.object.parent.matrixWorld.decompose(I._parentPosition,I._parentQuaternion,I._parentScale),I.object.matrixWorld.decompose(I.worldPosition,I.worldQuaternion,I._worldScale),I._parentQuaternionInv.copy(I._parentQuaternion).invert(),I._worldQuaternionInv.copy(I.worldQuaternion).invert()),I.camera.updateMatrixWorld(),I.camera.matrixWorld.decompose(I.cameraPosition,I.cameraQuaternion,I._cameraScale),I.camera.isOrthographicCamera?I.camera.getWorldDirection(I.eye).negate():I.eye.copy(I.cameraPosition).sub(I.worldPosition).normalize(),this.parent&&(AD.copy(this.parent.matrixWorld).invert(),AD.decompose(this.position,this.quaternion,this.scale)),super.updateMatrixWorld(A)}dispose(){this.traverse(function(A){A.geometry&&A.geometry.dispose(),A.material&&A.material.dispose()})}},F0=class extends YI{constructor(){super(),this.isTransformControlsGizmo=!0,this.type="TransformControlsGizmo";let A=new ZQ({depthTest:!1,depthWrite:!1,fog:!1,toneMapped:!1,transparent:!0}),I=new sC({depthTest:!1,depthWrite:!1,fog:!1,toneMapped:!1,transparent:!0}),Q=A.clone();Q.opacity=.15;let C=I.clone();C.opacity=.5;let B=A.clone();B.color.setHex(16711680);let E=A.clone();E.color.setHex(65280);let i=A.clone();i.color.setHex(255);let t=A.clone();t.color.setHex(16711680),t.opacity=.5;let e=A.clone();e.color.setHex(65280),e.opacity=.5;let s=A.clone();s.color.setHex(255),s.opacity=.5;let o=A.clone();o.opacity=.25;let a=A.clone();a.color.setHex(16776960),a.opacity=.25;let n=A.clone();n.color.setHex(16776960);let D=A.clone();D.color.setHex(7895160),this.materialLib={xAxis:B,yAxis:E,zAxis:i,active:n,xAxisTransparent:t,yAxisTransparent:e,zAxisTransparent:s,activeTransparent:a};let h=new Gg(0,.04,.1,12);h.translate(0,.05,0);let r=new Eg(.08,.08,.08);r.translate(0,.04,0);let c=new PI;c.setAttribute("position",new kI([0,0,0,1,0,0],3));let w=new Gg(.0075,.0075,.5,3);w.translate(0,.25,0);function l(P,b){let q=new UC(P,.0075,3,64,b*Math.PI*2);return q.rotateY(Math.PI/2),q.rotateX(Math.PI/2),q}function S(){let P=new PI;return P.setAttribute("position",new kI([0,0,0,1,1,1],3)),P}let d={X:[[new iA(h,B),[.5,0,0],[0,0,-Math.PI/2]],[new iA(h,B),[-.5,0,0],[0,0,Math.PI/2]],[new iA(w,B),[0,0,0],[0,0,-Math.PI/2]]],Y:[[new iA(h,E),[0,.5,0]],[new iA(h,E),[0,-.5,0],[Math.PI,0,0]],[new iA(w,E)]],Z:[[new iA(h,i),[0,0,.5],[Math.PI/2,0,0]],[new iA(h,i),[0,0,-.5],[-Math.PI/2,0,0]],[new iA(w,i),null,[Math.PI/2,0,0]]],XYZ:[[new iA(new nE(.1,0),o),[0,0,0]]],XY:[[new iA(new Eg(.15,.15,.01),s),[.15,.15,0]]],YZ:[[new iA(new Eg(.15,.15,.01),t),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.15,.15,.01),e),[.15,0,.15],[-Math.PI/2,0,0]]]},G={X:[[new iA(new Gg(.2,0,.6,4),Q),[.3,0,0],[0,0,-Math.PI/2]],[new iA(new Gg(.2,0,.6,4),Q),[-.3,0,0],[0,0,Math.PI/2]]],Y:[[new iA(new Gg(.2,0,.6,4),Q),[0,.3,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,-.3,0],[0,0,Math.PI]]],Z:[[new iA(new Gg(.2,0,.6,4),Q),[0,0,.3],[Math.PI/2,0,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,0,-.3],[-Math.PI/2,0,0]]],XYZ:[[new iA(new nE(.2,0),Q)]],XY:[[new iA(new Eg(.2,.2,.01),Q),[.15,.15,0]]],YZ:[[new iA(new Eg(.2,.2,.01),Q),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.2,.2,.01),Q),[.15,0,.15],[-Math.PI/2,0,0]]]},y={START:[[new iA(new nE(.01,2),C),null,null,null,"helper"]],END:[[new iA(new nE(.01,2),C),null,null,null,"helper"]],DELTA:[[new AQ(S(),C),null,null,null,"helper"]],X:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]],Y:[[new AQ(c,C),[0,-1e3,0],[0,0,Math.PI/2],[1e6,1,1],"helper"]],Z:[[new AQ(c,C),[0,0,-1e3],[0,-Math.PI/2,0],[1e6,1,1],"helper"]]},k={XYZE:[[new iA(l(.5,1),D),null,[0,Math.PI/2,0]]],X:[[new iA(l(.5,.5),B)]],Y:[[new iA(l(.5,.5),E),null,[0,0,-Math.PI/2]]],Z:[[new iA(l(.5,.5),i),null,[0,Math.PI/2,0]]],E:[[new iA(l(.75,1),a),null,[0,Math.PI/2,0]]]},p={AXIS:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]]},f={XYZE:[[new iA(new mB(.25,10,8),Q)]],X:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[0,-Math.PI/2,-Math.PI/2]]],Y:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[Math.PI/2,0,0]]],Z:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[0,0,-Math.PI/2]]],E:[[new iA(new UC(.75,.1,2,24),Q)]]},L={X:[[new iA(r,B),[.5,0,0],[0,0,-Math.PI/2]],[new iA(w,B),[0,0,0],[0,0,-Math.PI/2]],[new iA(r,B),[-.5,0,0],[0,0,Math.PI/2]]],Y:[[new iA(r,E),[0,.5,0]],[new iA(w,E)],[new iA(r,E),[0,-.5,0],[0,0,Math.PI]]],Z:[[new iA(r,i),[0,0,.5],[Math.PI/2,0,0]],[new iA(w,i),[0,0,0],[Math.PI/2,0,0]],[new iA(r,i),[0,0,-.5],[-Math.PI/2,0,0]]],XY:[[new iA(new Eg(.15,.15,.01),s),[.15,.15,0]]],YZ:[[new iA(new Eg(.15,.15,.01),t),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.15,.15,.01),e),[.15,0,.15],[-Math.PI/2,0,0]]],XYZ:[[new iA(new Eg(.1,.1,.1),o)]]},Y={X:[[new iA(new Gg(.2,0,.6,4),Q),[.3,0,0],[0,0,-Math.PI/2]],[new iA(new Gg(.2,0,.6,4),Q),[-.3,0,0],[0,0,Math.PI/2]]],Y:[[new iA(new Gg(.2,0,.6,4),Q),[0,.3,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,-.3,0],[0,0,Math.PI]]],Z:[[new iA(new Gg(.2,0,.6,4),Q),[0,0,.3],[Math.PI/2,0,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,0,-.3],[-Math.PI/2,0,0]]],XY:[[new iA(new Eg(.2,.2,.01),Q),[.15,.15,0]]],YZ:[[new iA(new Eg(.2,.2,.01),Q),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.2,.2,.01),Q),[.15,0,.15],[-Math.PI/2,0,0]]],XYZ:[[new iA(new Eg(.2,.2,.2),Q),[0,0,0]]]},T={X:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]],Y:[[new AQ(c,C),[0,-1e3,0],[0,0,Math.PI/2],[1e6,1,1],"helper"]],Z:[[new AQ(c,C),[0,0,-1e3],[0,-Math.PI/2,0],[1e6,1,1],"helper"]]};function U(P){let b=new YI;for(let q in P)for(let QA=P[q].length;QA--;){let v=P[q][QA][0].clone(),j=P[q][QA][1],gA=P[q][QA][2],lA=P[q][QA][3],JA=P[q][QA][4];v.name=q,v.tag=JA,j&&v.position.set(j[0],j[1],j[2]),gA&&v.rotation.set(gA[0],gA[1],gA[2]),lA&&v.scale.set(lA[0],lA[1],lA[2]),v.updateMatrix();let X=v.geometry.clone();X.applyMatrix4(v.matrix),v.geometry=X,v.renderOrder=1/0,v.position.set(0,0,0),v.rotation.set(0,0,0),v.scale.set(1,1,1),b.add(v)}return b}this.gizmo={},this.picker={},this.helper={},this.add(this.gizmo.translate=U(d)),this.add(this.gizmo.rotate=U(k)),this.add(this.gizmo.scale=U(L)),this.add(this.picker.translate=U(G)),this.add(this.picker.rotate=U(f)),this.add(this.picker.scale=U(Y)),this.add(this.helper.translate=U(y)),this.add(this.helper.rotate=U(p)),this.add(this.helper.scale=U(T)),this.picker.translate.visible=!1,this.picker.rotate.visible=!1,this.picker.scale.visible=!1}updateMatrixWorld(A){let Q=(this.mode==="scale"?"local":this.space)==="local"?this.worldQuaternion:jr;this.gizmo.translate.visible=this.mode==="translate",this.gizmo.rotate.visible=this.mode==="rotate",this.gizmo.scale.visible=this.mode==="scale",this.helper.translate.visible=this.mode==="translate",this.helper.rotate.visible=this.mode==="rotate",this.helper.scale.visible=this.mode==="scale";let C=[];C=C.concat(this.picker[this.mode].children),C=C.concat(this.gizmo[this.mode].children),C=C.concat(this.helper[this.mode].children);for(let B=0;B<C.length;B++){let E=C[B];E.visible=!0,E.rotation.set(0,0,0),E.position.copy(this.worldPosition);let i;if(this.camera.isOrthographicCamera?i=(this.camera.top-this.camera.bottom)/this.camera.zoom:i=this.worldPosition.distanceTo(this.cameraPosition)*Math.min(1.9*Math.tan(Math.PI*this.camera.fov/360)/this.camera.zoom,7),E.scale.set(1,1,1).multiplyScalar(i*this.size/4),E.tag==="helper"){E.visible=!1,E.name==="AXIS"?(E.visible=!!this.axis,this.axis==="X"&&(hg.setFromEuler(Xr.set(0,0,0)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="Y"&&(hg.setFromEuler(Xr.set(0,0,Math.PI/2)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="Z"&&(hg.setFromEuler(Xr.set(0,Math.PI/2,0)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="XYZE"&&(hg.setFromEuler(Xr.set(0,Math.PI/2,0)),Cg.copy(this.rotationAxis),E.quaternion.setFromRotationMatrix(kF.lookAt(GF,Cg,$i)),E.quaternion.multiply(hg),E.visible=this.dragging),this.axis==="E"&&(E.visible=!1)):E.name==="START"?(E.position.copy(this.worldPositionStart),E.visible=this.dragging):E.name==="END"?(E.position.copy(this.worldPosition),E.visible=this.dragging):E.name==="DELTA"?(E.position.copy(this.worldPositionStart),E.quaternion.copy(this.worldQuaternionStart),pg.set(1e-10,1e-10,1e-10).add(this.worldPositionStart).sub(this.worldPosition).multiplyScalar(-1),pg.applyQuaternion(this.worldQuaternionStart.clone().invert()),E.scale.copy(pg),E.visible=this.dragging):(E.quaternion.copy(Q),this.dragging?E.position.copy(this.worldPositionStart):E.position.copy(this.worldPosition),this.axis&&(E.visible=this.axis.search(E.name)!==-1));continue}E.quaternion.copy(Q),this.mode==="translate"||this.mode==="scale"?(E.name==="X"&&Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="Y"&&Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="Z"&&Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="XY"&&Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="YZ"&&Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="XZ"&&Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1)):this.mode==="rotate"&&(_r.copy(Q),Cg.copy(this.eye).applyQuaternion(hg.copy(Q).invert()),E.name.search("E")!==-1&&E.quaternion.setFromRotationMatrix(kF.lookAt(this.eye,GF,$i)),E.name==="X"&&(hg.setFromAxisAngle(Uo,Math.atan2(-Cg.y,Cg.z)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg)),E.name==="Y"&&(hg.setFromAxisAngle($i,Math.atan2(Cg.x,Cg.z)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg)),E.name==="Z"&&(hg.setFromAxisAngle(Lo,Math.atan2(Cg.y,Cg.x)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg))),E.visible=E.visible&&(E.name.indexOf("X")===-1||this.showX),E.visible=E.visible&&(E.name.indexOf("Y")===-1||this.showY),E.visible=E.visible&&(E.name.indexOf("Z")===-1||this.showZ),E.visible=E.visible&&(E.name.indexOf("E")===-1||this.showX&&this.showY&&this.showZ),E.visible=E.visible&&(E.name.indexOf("XY")===-1||this.showXY),E.visible=E.visible&&(E.name.indexOf("YZ")===-1||this.showYZ),E.visible=E.visible&&(E.name.indexOf("XZ")===-1||this.showXZ),E.visible=E.visible&&(E.name!=="E"||this.showE),E.visible=E.visible&&(E.name!=="XYZE"||this.showXYZE),E.material._color=E.material._color||E.material.color.clone(),E.material._opacity=E.material._opacity||E.material.opacity,E.material.color.copy(E.material._color),E.material.opacity=E.material._opacity,this.enabled&&this.axis&&(E.name===this.axis?(E.material.color.copy(this.materialLib.active.color),E.material.opacity=1):this.axis.split("").some(function(t){return E.name===t})&&(E.material.color.copy(this.materialLib.active.color),E.material.opacity=1))}super.updateMatrixWorld(A)}},N0=class extends iA{constructor(){super(new jC(1e5,1e5,2,2),new ZQ({visible:!1,wireframe:!0,side:xg,transparent:!0,opacity:.1,toneMapped:!1})),this.isTransformControlsPlane=!0,this.type="TransformControlsPlane"}updateMatrixWorld(A){let I=this.space;switch(this.position.copy(this.worldPosition),this.mode==="scale"&&(I="local"),zr.copy(Uo).applyQuaternion(I==="local"?this.worldQuaternion:jr),po.copy($i).applyQuaternion(I==="local"?this.worldQuaternion:jr),Jo.copy(Lo).applyQuaternion(I==="local"?this.worldQuaternion:jr),Cg.copy(po),this.mode){case"translate":case"scale":switch(this.axis){case"X":Cg.copy(this.eye).cross(zr),GB.copy(zr).cross(Cg);break;case"Y":Cg.copy(this.eye).cross(po),GB.copy(po).cross(Cg);break;case"Z":Cg.copy(this.eye).cross(Jo),GB.copy(Jo).cross(Cg);break;case"XY":GB.copy(Jo);break;case"YZ":GB.copy(zr);break;case"XZ":Cg.copy(Jo),GB.copy(po);break;case"XYZ":case"E":GB.set(0,0,0);break}break;default:GB.set(0,0,0)}GB.length()===0?this.quaternion.copy(this.cameraQuaternion):(AD.lookAt(pg.set(0,0,0),GB,Cg),this.quaternion.setFromRotationMatrix(AD)),super.updateMatrixWorld(A)}};var __TVV={three:{Vector3:M,Group:mA,Mesh:iA,Quaternion:xA,Color:MA,Euler:ug,LineSegments:JC,Box3:dg,SphereGeometry:mB,Matrix4:HA,CylinderGeometry:Gg,CapsuleGeometry:Ei,BufferGeometry:PI,Vector4:QI,PlaneGeometry:jC,Object3D:YI,LineBasicMaterial:sC,BoxGeometry:Eg,WebGLRenderer:Wn,Vector2:_A,TorusGeometry:UC,Spherical:ys,Scene:ze,Raycaster:hE,PerspectiveCamera:Jg,MeshStandardMaterial:aC,Line:AQ,HemisphereLight:ns,EdgesGeometry:es,DirectionalLight:ei,DataTexture:nQ,ConeGeometry:ts,MathUtils:LQ,DoubleSide:xg,RGBAFormat:kg,NearestFilter:XI,FloatType:rQ},tc:{TransformControls:$r},gltf:{GLTFLoader:Ys},spark:{dyno:OC,SparkRenderer:gF,SplatMesh:yB},mux:{Muxer:Bd,ArrayBufferTarget:tw}};
 (() => {
+// ---- src/store.js ----
+const __tvm_store = (() => {
+
+// Where projects are kept: the ProjectRepository. Two kinds with one interface:
+// - server: the TechVis server (server/), when this page is served by it. This is the cloud path: projects live on the
+//   server, any browser that signs in sees the same ones, nothing is kept on the device.
+// - browser: this browser's IndexedDB, for the static edition (a page served with no TechVis server behind it). The UI
+//   says so plainly: "Saved in this browser only".
+// Every save names the revision it was made from (baseRev). The store refuses a save whose base is not its newest
+// revision, so an older tab or device can never quietly replace newer work (TV-02): the caller keeps it as a copy.
+// Each project keeps its last KEEP revisions, so an earlier version can be opened again.
+
+// Nothing is imported here: the server reads this file in Node, where there is no 3D library.
+// An older build's database in this browser, copied once into this build's own (both may share an origin, and the older
+// build keeps working on its own). It is only read; one that does not exist is not made (the open is called off).
+async function copyOldDb(oldName, into, stores) {
+  const old = await new Promise((res) => {
+    let r; try { r = indexedDB.open(oldName); } catch { return res(null); }
+    r.onupgradeneeded = () => r.transaction.abort(); // it was never there
+    r.onsuccess = () => res(r.result); r.onerror = (e) => { e.preventDefault(); res(null); }; r.onblocked = () => res(null);
+  });
+  if (!old) return false;
+  try {
+    for (const n of stores) {
+      if (!old.objectStoreNames.contains(n)) continue;
+      const [ks, vs] = await new Promise((res, rej) => { const t = old.transaction(n), s = t.objectStore(n), a = s.getAllKeys(), b = s.getAll(); t.oncomplete = () => res([a.result, b.result]); t.onerror = () => rej(t.error); });
+      await new Promise((res, rej) => { const t = into.transaction(n, 'readwrite'), s = t.objectStore(n); ks.forEach((k, i) => s.put(vs[i], k)); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
+    }
+    return true;
+  } catch (err) { console.warn('The older build\'s data could not be copied:', err); return false; } finally { old.close(); }
+}
+
+const KEEP = 20;
+// Each build keeps its projects under its own name, since builds can share an origin. The first time 1.0.3 runs in a
+// browser that had 1.0.2, every project (with its versions) is copied over; 1.0.2's own stay as they are.
+const DB = 'techvis103-projects', DB_102 = 'techvis-projects', STORES = ['heads', 'revs', 'meta'];
+const pad = (n) => String(n).padStart(8, '0');
+
+// ---------- browser (IndexedDB) ----------
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    if (typeof indexedDB === 'undefined') return rej(new Error('This browser keeps no storage for pages.'));
+    const r = indexedDB.open(DB, 1); let fresh = false;
+    r.onupgradeneeded = () => { fresh = true; const d = r.result; for (const n of STORES) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
+    r.onsuccess = async () => {
+      const d = r.result; d.onversionchange = () => { d.close(); dbp = null; };
+      if (fresh && await copyOldDb(DB_102, d, STORES)) { try { const t = d.transaction(['heads', 'meta'], 'readwrite'), n = await req(t.objectStore('heads').count()); if (n) t.objectStore('meta').put(n, 'from102'); await done(t); } catch { /* only for the message */ } }
+      res(d);
+    };
+    r.onerror = () => { dbp = null; rej(r.error || new Error('Storage could not be opened.')); };
+    r.onblocked = () => { dbp = null; rej(new Error('Storage is blocked by another window.')); };
+  });
+  return dbp;
+}
+const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error || new Error('Storage failed.')); tx.onabort = () => rej(tx.error || new Error('Storage failed.')); });
+const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+const browserRepo = {
+  kind: 'browser',
+  where: 'this browser',
+  async list() {
+    const d = await db(), tx = d.transaction('heads'), all = await req(tx.objectStore('heads').getAll());
+    return all.sort((a, b) => b.updated - a.updated);
+  },
+  async load(id, rev) {
+    const d = await db(), tx = d.transaction(['heads', 'revs']);
+    const head = await req(tx.objectStore('heads').get(id)); if (!head) return null;
+    const r = await req(tx.objectStore('revs').get(`${id}#${pad(rev || head.rev)}`)); if (!r) return null;
+    return { id, rev: rev || head.rev, head: head.rev, updated: r.updated, data: JSON.parse(r.json) };
+  },
+  // One transaction: the newest revision is read and the new one written together, so two tabs saving at once cannot
+  // both win. A base that is not the newest is a conflict, and nothing is written.
+  async save(id, baseRev, data) {
+    const d = await db(), tx = d.transaction(['heads', 'revs'], 'readwrite'), heads = tx.objectStore('heads'), revs = tx.objectStore('revs');
+    const json = JSON.stringify(data), now = Date.now();
+    let out = null;
+    const head = await req(heads.get(id));
+    if (head && head.rev !== baseRev) { out = { ok: false, conflict: true, rev: head.rev }; tx.abort(); await done(tx).catch(() => {}); return out; }
+    if (!head && baseRev > 0) { out = { ok: false, conflict: true, rev: 0 }; tx.abort(); await done(tx).catch(() => {}); return out; } // removed meanwhile
+    const rev = (head ? head.rev : 0) + 1;
+    revs.put({ json, updated: now, name: data.name }, `${id}#${pad(rev)}`);
+    heads.put({ id, rev, updated: now, name: data.name, scans: (data.scans || []).map((s) => s.file), shots: (data.shots || []).length, bytes: json.length }, id);
+    if (rev > KEEP) revs.delete(IDBKeyRange.upperBound(`${id}#${pad(rev - KEEP)}`)); // the oldest go
+    out = { ok: true, rev, updated: now };
+    await done(tx);
+    return out;
+  },
+  async history(id) {
+    const d = await db(), tx = d.transaction('revs'), out = [];
+    await new Promise((res, rej) => {
+      const c = tx.objectStore('revs').openCursor(IDBKeyRange.bound(`${id}#`, `${id}#\uffff`), 'prev');
+      c.onsuccess = () => { const cur = c.result; if (!cur) return res(); out.push({ rev: +cur.key.split('#')[1], updated: cur.value.updated, name: cur.value.name }); cur.continue(); };
+      c.onerror = () => rej(c.error);
+    });
+    return out;
+  },
+  async remove(id) {
+    const d = await db(), tx = d.transaction(['heads', 'revs'], 'readwrite');
+    tx.objectStore('heads').delete(id); tx.objectStore('revs').delete(IDBKeyRange.bound(`${id}#`, `${id}#\uffff`));
+    await done(tx);
+  },
+  async getMeta(k) { try { const d = await db(); return await req(d.transaction('meta').objectStore('meta').get(k)); } catch { return null; } },
+  async setMeta(k, v) { try { const d = await db(), tx = d.transaction('meta', 'readwrite'); tx.objectStore('meta').put(v, k); await done(tx); } catch { /* a preference only */ } },
+};
+
+// ---------- server (HTTP, the cloud path) ----------
+async function call(method, path, body) {
+  let r;
+  try { r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', credentials: 'same-origin' }); }
+  catch { const e = new Error('No connection to the TechVis server.'); e.offline = true; throw e; }
+  if (r.status === 409) return { conflict: true, ...(await r.json().catch(() => ({}))) };
+  // With accounts: signed out (the session ended, or the password was changed elsewhere), or not allowed (a viewer)
+  if (r.status === 401) { const e = new Error('You are signed out of the TechVis server.'); e.signedOut = true; throw e; }
+  if (r.status === 403) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'The server does not let you do that.'); e.forbidden = true; throw e; }
+  if (r.status === 404) return null;
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `The server said ${r.status}.`); }
+  return r.json();
+}
+const serverRepo = {
+  kind: 'server',
+  where: 'the TechVis server',
+  list: () => call('GET', 'api/projects').then((j) => (j ? j.projects : [])),
+  load: (id, rev) => call('GET', `api/projects/${encodeURIComponent(id)}${rev ? `?rev=${rev}` : ''}`),
+  async save(id, baseRev, data) {
+    const j = await call('PUT', `api/projects/${encodeURIComponent(id)}`, { baseRev, data });
+    if (!j) return { ok: false, gone: true }; // with accounts: that id is someone else's project
+    if (j && j.conflict) return { ok: false, conflict: true, rev: j.rev };
+    return { ok: true, rev: j.rev, updated: j.updated };
+  },
+  history: (id) => call('GET', `api/projects/${encodeURIComponent(id)}/history`).then((j) => (j ? j.history : [])),
+  remove: (id) => call('DELETE', `api/projects/${encodeURIComponent(id)}`),
+  getMeta: (k) => call('GET', `api/meta/${encodeURIComponent(k)}`).then((j) => (j ? j.value : null)).catch(() => null),
+  setMeta: (k, v) => call('PUT', `api/meta/${encodeURIComponent(k)}`, { value: v }).catch(() => {}),
+};
+
+// A review link (?review=<token>): the one project it opens, its newest version, view only. Nothing is saved.
+function reviewRepo(token) {
+  const base = `api/review/${encodeURIComponent(token)}`;
+  return {
+    kind: 'review', where: 'a review link', token,
+    list: async () => [],
+    async load() {
+      const r = await fetch(base, { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || `The server said ${r.status}.`), { forbidden: true });
+      return j;
+    },
+    save: async () => ({ ok: false, readOnly: true }),
+    history: async () => [], remove: async () => {}, getMeta: async () => null, setMeta: async () => {},
+  };
+}
+
+// The server answers api/health with { app: 'techvis-server' }. Anything else (a static host, no network): the browser.
+async function pickRepo() {
+  // The server marks the page it serves (server/server.mjs puts window.TECHVIS_SERVER in), so a static host is never asked.
+  if (typeof window !== 'undefined' && window.TECHVIS_SERVER && /^https?:$/.test(location.protocol)) {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch('api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
+      if (r.ok) {
+        const j = await r.json(), review = new URLSearchParams(location.search).get('review');
+        if (j && j.app === 'techvis-server') return review ? { repo: reviewRepo(review), server: j, review } : { repo: serverRepo, server: j };
+      }
+    } catch { /* no server */ }
+  }
+  return { repo: browserRepo, server: null };
+}
+
+// ---------- validation and migration (TV-04) ----------
+// A project from a file, the server or an older build is checked and filled out in a separate object before it can
+// take the place of the one open. Returns { ok, project, problems } where problems name what was wrong in plain words.
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isVec = (a, n = 3) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(isNum);
+function checkProject(data) {
+  const problems = [];
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, problems: ['It is not a TechVis project.'] };
+  if (data.app !== 'techvis') return { ok: false, problems: ['It is not a TechVis project.'] };
+  const lists = ['scans', 'shots', 'props', 'notes', 'measures'];
+  for (const k of lists) if (data[k] != null && !Array.isArray(data[k])) problems.push(`Its ${k} are not a list.`);
+  if (problems.length) return { ok: false, problems };
+  const p = JSON.parse(JSON.stringify(data));
+  for (const k of lists) p[k] = p[k] || [];
+  if (typeof p.name !== 'string' || !p.name.trim()) p.name = 'Untitled recce';
+  p.scans = p.scans.filter((sc, i) => {
+    const bad = (why) => { problems.push(`Scan ${i + 1}${sc && sc.file ? ` (${sc.file})` : ''}: ${why}`); return false; };
+    if (!sc || typeof sc !== 'object') return bad('not a scan entry.');
+    if (typeof sc.file !== 'string' || !sc.file) return bad('it has no file name.');
+    if (typeof sc.id !== 'string' || !sc.id) sc.id = 'scan-' + Math.random().toString(36).slice(2, 9);
+    if (!isVec(sc.pos)) sc.pos = [0, 0, 0];
+    if (!isNum(sc.rotY)) sc.rotY = 0;
+    if (!isNum(sc.scale) || sc.scale <= 0) sc.scale = 1;
+    if (typeof sc.visible !== 'boolean') sc.visible = true;
+    if (typeof sc.up !== 'string') sc.up = 'zup';
+    if (!sc.name) sc.name = sc.file.replace(/\.[^.]+$/, '');
+    if (!sc.load || typeof sc.load !== 'object') sc.load = { stride: 1, sh: 'off', fast: false };
+    if (typeof sc.load.sh === 'boolean') sc.load.sh = sc.load.sh ? 'full' : 'off';
+    if (!isNum(sc.load.stride) || sc.load.stride < 1) sc.load.stride = 1;
+    if (!isNum(sc.count)) sc.count = 0;
+    return true;
+  });
+  p.shots = p.shots.filter((sh, i) => {
+    if (!sh || typeof sh !== 'object' || typeof sh.id !== 'string') { problems.push(`Shot ${i + 1}: not a shot.`); return false; }
+    if (!sh.rig && !(Array.isArray(sh.keys) && sh.keys.length)) { problems.push(`${sh.name || `Shot ${i + 1}`}: it has no camera.`); return false; }
+    return true;
+  });
+  p.props = p.props.filter((pr, i) => {
+    if (!pr || typeof pr !== 'object' || typeof pr.id !== 'string' || typeof pr.kind !== 'string') { problems.push(`Item ${i + 1}: not a person or a piece of kit.`); return false; }
+    if (!isVec(pr.pos)) { problems.push(`${pr.name || pr.kind}: it has no position.`); return false; }
+    if (!pr.p || typeof pr.p !== 'object') pr.p = {};
+    if (!isNum(pr.rotY)) pr.rotY = 0;
+    return true;
+  });
+  p.notes = p.notes.filter((n) => n && typeof n === 'object' && isVec(n.pos) || (problems.push('A note had no place in the scan.'), false));
+  p.measures = p.measures.filter((m) => m && typeof m === 'object' && isVec(m.a) && isVec(m.b) || (problems.push('A measurement had no ends.'), false));
+  if (p.look != null && (typeof p.look !== 'object' || Array.isArray(p.look))) { problems.push('Its colour settings were unreadable and are reset.'); p.look = {}; }
+  return { ok: true, project: p, problems };
+}
+
+// ---------- asset identity (TV-01) ----------
+// A scan is known by what is in it, never by its file name: its size and a fingerprint of three 1 MB pieces (start,
+// middle, end). Reading 3 MB takes milliseconds even for a 20 GB file. It tells two different locations both called
+// scan.ply apart, and finds a scan that was renamed. (The server also keeps a SHA-256 of the whole file.)
+const PIECE = 1 << 20;
+function mix(h, k) { k = Math.imul(k, 0xcc9e2d51); k = (k << 15) | (k >>> 17); k = Math.imul(k, 0x1b873593); h ^= k; h = (h << 13) | (h >>> 19); return (Math.imul(h, 5) + 0xe6546b64) | 0; }
+function hashBytes(u8, h1, h2) {
+  const n = u8.length & ~3, dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  for (let i = 0; i < n; i += 4) { const k = dv.getUint32(i, true); h1 = mix(h1, k); h2 = mix(h2, k ^ 0x5bd1e995); }
+  for (let i = n; i < u8.length; i++) { h1 = mix(h1, u8[i]); h2 = mix(h2, u8[i] + 7); }
+  return [h1, h2];
+}
+async function fingerprint(file) {
+  const size = file.size, at = [0, Math.max(0, Math.floor(size / 2) - PIECE / 2), Math.max(0, size - PIECE)];
+  let h1 = size | 0, h2 = Math.floor(size / 4294967296) | 0;
+  for (const a of at) { const u8 = new Uint8Array(await file.slice(a, Math.min(size, a + PIECE)).arrayBuffer()); [h1, h2] = hashBytes(u8, h1, h2); }
+  const hex = (x) => (x >>> 0).toString(16).padStart(8, '0');
+  return `fp1-${size}-${hex(h1)}${hex(h2)}`;
+}
+// Is this file the scan this entry was made from? fp: by fingerprint. An entry from before fingerprints: by size, and
+// by splat count where the caller knows it. 'unknown' only when the entry holds nothing to compare.
+function sameScan(sc, file, fp) {
+  if (sc.fp) return sc.fp === fp ? 'yes' : 'no';
+  if (sc.bytes != null) return sc.bytes === file.size ? 'likely' : 'no';
+  return 'unknown';
+}
+
+// ---------- the SHA-256 of a whole file, read in pieces (the server names scans by it) ----------
+// A fingerprint (above) is quick but only samples the file: a scan edited in place can keep it. Before a scan is taken
+// as one the server already has, the whole file is hashed. Pieces of 8 MB, so a gigabyte scan never sits in memory twice.
+const K256 = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+async function sha256File(file, onProgress) {
+  const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]), W = new Uint32Array(64);
+  const block = (dv, o) => {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = W[i - 15], y = W[i - 2];
+      W[i] = W[i - 16] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + W[i - 7] + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10));
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K256[i] + W[i]) | 0;
+      const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  };
+  const size = file.size, CH = 8 << 20;
+  let carry = new Uint8Array(0);
+  for (let at = 0; at < size; at += CH) {
+    const piece = new Uint8Array(await file.slice(at, Math.min(size, at + CH)).arrayBuffer());
+    let buf = piece;
+    if (carry.length) { buf = new Uint8Array(carry.length + piece.length); buf.set(carry); buf.set(piece, carry.length); }
+    const n = buf.length - (buf.length % 64), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    for (let o = 0; o < n; o += 64) block(dv, o);
+    carry = buf.slice(n);
+    if (onProgress) onProgress(Math.min(size, at + CH) / size);
+  }
+  const tail = new Uint8Array(((carry.length + 9 + 63) >> 6) << 6), bits = size * 8, dt = new DataView(tail.buffer);
+  tail.set(carry); tail[carry.length] = 0x80;
+  dt.setUint32(tail.length - 8, Math.floor(bits / 4294967296)); dt.setUint32(tail.length - 4, bits >>> 0);
+  for (let o = 0; o < tail.length; o += 64) block(dt, o);
+  return Array.from(H, (x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+return { copyOldDb, KEEP, browserRepo, serverRepo, reviewRepo, pickRepo, checkProject, fingerprint, sameScan, sha256File };
+})();
 // ---- src/core.js ----
 const __tvm_core = (() => {
 const THREE = __TVV.three;
+const { copyOldDb } = __tvm_store;
 // Shared state, undo history, small DOM and formatting helpers.
 // import * as THREE from 'three';
+// import { copyOldDb } from './store.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -7678,6 +7974,7 @@ const ICONS = {
   person: 'M12 4a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 4zM5.5 20c.4-4 3-6.3 6.5-6.3s6.1 2.3 6.5 6.3',
   shelf: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
   book: 'M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2zM12 6.5v14',
+  learn: 'M2 9l10-5 10 5-10 5zM6 11.2V16c1.6 1.4 3.6 2 6 2s4.4-.6 6-2v-4.8M22 9v6',
   export: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   newdoc: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6',
@@ -7745,7 +8042,7 @@ const undoStack = [];
 const redoStack = [];
 let lastSnap = JSON.stringify(A.S);
 let saveTimer = 0;
-const hooks = { restored: () => {}, saved: () => {}, history: () => {} };
+const hooks = { restored: () => {}, saved: () => {}, history: () => {}, settle: () => {} }; // settle: a move still under way is ended and recorded
 const canUndo = () => undoStack.length > 0;
 const canRedo = () => redoStack.length > 0;
 
@@ -7763,6 +8060,7 @@ function commit() {
 }
 function resetHistory() { undoStack.length = 0; redoStack.length = 0; lastSnap = JSON.stringify(A.S); hooks.history(); }
 function undo() {
+  hooks.settle();
   if (!undoStack.length) return false;
   redoStack.push(lastSnap);
   lastSnap = undoStack.pop(); edits.n++;
@@ -7771,6 +8069,7 @@ function undo() {
   return true;
 }
 function redo() {
+  hooks.settle();
   if (!redoStack.length) return false;
   undoStack.push(lastSnap);
   lastSnap = redoStack.pop(); edits.n++;
@@ -7787,13 +8086,18 @@ function download(name, data, type = 'application/octet-stream') {
 }
 
 // Tiny IndexedDB store for file handles so big scans can be reopened with one click.
-function idb() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('techvis102', 2);
-    r.onupgradeneeded = () => { for (const n of ['handles', 'assets']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
+let handlesCopy = null; // the copy of 1.0.2's, once, before anything is read
+async function idb() {
+  let fresh = false;
+  const d = await new Promise((res, rej) => {
+    const r = indexedDB.open('techvis103', 1);
+    r.onupgradeneeded = () => { fresh = true; for (const n of ['handles', 'assets']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
+  if (fresh) handlesCopy = copyOldDb('techvis102', d, ['handles', 'assets']);
+  if (handlesCopy) await handlesCopy;
+  return d;
 }
 async function dbPut(store, key, value) {
   try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(value, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch { /* storage unavailable */ }
@@ -10188,13 +10492,147 @@ function createFinalPass(renderer) {
 
 return { gradeUniforms, createFinalPass };
 })();
+// ---- src/pacer.js ----
+const __tvm_pacer = (() => {
+
+// Smooth movement on any computer: two small parts with no screen or graphics code in them (test/pacer.mjs runs them alone).
+// - Glide: what the mouse, the wheel, a finger or a key asks for is let out over the next few frames instead of all at once.
+// - Pacer: how much picture is drawn while the view moves, held to what this computer can draw inside one screen refresh.
+
+// ---------- glide ----------
+// Two gentle steps, one after the other, solved exactly: the same movement at 30, 60 or 144 frames a second, no jump at
+// the start (one step alone would jump), and all of what was asked for arrives, never more. tau: seconds a step takes.
+function createGlide(tau) {
+  let a = 0, b = 0;
+  return {
+    add(v) { a += v; },
+    clear() { a = b = 0; },
+    get left() { return a + b; },
+    // What to move by this frame. eps: when so little is left that nobody could see it, it is all handed over.
+    step(dt, eps = 1e-5) {
+      if (a === 0 && b === 0) return 0;
+      const sum = a + b;
+      if (Math.abs(a) + Math.abs(b) <= eps) { a = b = 0; return sum; }
+      const x = dt / tau, e = Math.exp(-x), na = a * e; b = (b + a * x) * e; a = na;
+      return sum - a - b;
+    },
+  };
+}
+// A speed that eases towards the one asked for: { v, d } after dt, d the distance covered on the way (exact, so holding a
+// key for a second goes equally far at any frame rate).
+function easeSpeed(v, want, dt, k) {
+  const e = Math.exp(-dt * k);
+  return { v: want + (v - want) * e, d: want * dt + ((v - want) * (1 - e)) / k };
+}
+
+// ---------- pacer ----------
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const mid = (list, p = 0.5) => { if (!list.length) return 0; const s = [...list].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+const push = (list, v, n) => { list.push(v); if (list.length > n) list.shift(); };
+// Picture sizes it moves between, as a share of the full size: a few plain steps, so the size changes seldom.
+const SIZES = [1, 0.85, 0.7, 0.6, 0.5, 0.42, 0.35, 0.3, 0.25];
+
+// p, the power, runs from 0 (the least worth looking at) to 1 (all this quality level allows). Three things are watched:
+// frames that came late, the graphics time of each frame where the browser tells it, and how long the page was held up
+// handing data to the graphics card. Late frames bring p down at once, in proportion to what the other two say. Those two
+// alone do so only when they nearly fill the frame: a graphics chip with little to do runs slower to save power, so a time
+// that merely looks long proves nothing. p climbs after a calm while, in small steps, and a step up that turned out too
+// much is not tried again for longer and longer, so the picture does not pump. A computer that cannot keep up with its
+// screen even at p = 0 draws every second refresh (or third), evenly: a steady 30 looks far smoother than a mix of 60 and
+// 20. It tries every refresh again now and then.
+function createPacer(start = 0.6) {
+  const GPU = 0.6, HELD = 0.4; // the share of a frame each may take, so another program on the same graphics card fits in too
+  let p = clamp(start, 0, 1), every = 1, refresh = 16.7;
+  const gaps = [], gpu = [], held = [], late = [];
+  let wait = 0, calm = 0, over = 0, cap = 1, capFor = 0, capNext = 8000, rose = 1e9, long = 0, lateCuts = 0, lateWas = 1, timed = false, easy = 0, easyNext = 4000, tried = 1e9;
+  const minEvery = () => Math.max(1, Math.round(6.9 / refresh)); // a 240 Hz screen is drawn at 120
+  const frameMs = () => refresh * Math.max(every, minEvery());
+  const fresh = () => { gpu.length = held.length = late.length = 0; };
+  function load() {
+    const T = frameMs(), g = gpu.length ? mid(gpu) / (GPU * T) : 0, h = held.length ? mid(held, 0.8) / (HELD * T) : 0;
+    const n = late.length, slow = late.filter((x) => x > 1.45).length, share = n ? slow / n : 0, l = n >= 8 && slow > 1 && share > 0.08 ? Math.max(1.12, mid(late)) : 0;
+    return { g, h, l, share, own: Math.max(g, h), full: Math.max(g * GPU, h * HELD) };
+  }
+  // One refresh in fewer is given up again: the same work has less time, so p gives way only as far as the graphics time asks.
+  function quicker(L) {
+    const to = Math.max(1, every - 1), g = (L.g * Math.max(every, 1)) / to;
+    p = timed && L.g ? clamp(p - Math.max(0, Math.log2(g / 0.7)) * 0.2, 0, p) : Math.min(p, 0.1);
+    every = to; easy = tried = 0; fresh(); wait = 200;
+  }
+  function down(by, mine) {
+    if (mine && rose < 3000) { cap = Math.max(0.02, p - 0.04); capFor = capNext; capNext = Math.min(120000, capNext * 2); } // the last step up was one too many
+    p = clamp(p - by, 0, 1); wait = 200; calm = 0; fresh();
+  }
+  return {
+    get p() { return p; }, set p(v) { p = clamp(v, 0, 1); fresh(); wait = 200; calm = over = 0; },
+    get every() { return Math.max(every, minEvery()); }, set every(v) { every = clamp(Math.round(v) || 1, 1, 4); },
+    get refresh() { return refresh; },
+    get frameMs() { return frameMs(); },
+    get timed() { return timed; },
+    load,
+    // The time between two screen refreshes, moving or not: this is how the screen's own rate is learnt.
+    beat(dt) { if (dt > 2 && dt < 60) { push(gaps, dt, 120); if (gaps.length >= 20) refresh = clamp(mid(gaps, 0.2), 4, 34); } },
+    gpuTook(ms) { timed = true; push(gpu, ms, 7); },
+    // Time the page was held up in one go. Averaged over the last second or so.
+    heldUp(ms) { push(held, ms, 16); },
+    // One frame drawn while the view moves, dt after the one before. True if p, or every, changed.
+    frame(dt) {
+      // A long gap: the window was away or covered (browsers then draw once a second), unless the graphics time says the
+      // picture itself took that long. Where there is no graphics time, unless it keeps happening.
+      if (dt > 400) { if (!(gpu.length && mid(gpu) > dt * 0.4) && (timed || ++long < 3)) { fresh(); wait = 500; return false; } } else long = 0;
+      push(late, dt / frameMs(), 40);
+      wait -= dt; rose += dt; if (capFor > 0) { capFor -= dt; if (capFor <= 0) cap = 1; }
+      if (wait > 0) return false;
+      const L = load(), was = p, wasEvery = every;
+      tried += dt;
+      if ((L.g * GPU > 0.92 && gpu.length >= 3) || (L.l && L.g > 0.5)) { over += dt; if (p > 0) down(clamp(Math.log2(Math.max(L.g, L.l, 1.12)) * 0.16, 0.03, 0.4), true); }
+      else if (L.l && (!timed || !lateCuts || (late.length >= (L.h > 2 ? 14 : 24) && (lateCuts < 3 || L.share < lateWas * 0.5)))) { // late, though its graphics work looks small (another program, or the page held up by a sort): ease off, but not for ever if that does not help
+        const helps = L.share < lateWas * 0.5; // the first cut goes by how long the page was held up, and so does each one after a cut that helped
+        over += dt; lateCuts = helps ? 1 : lateCuts + 1; lateWas = L.share;
+        if (p > 0) down(clamp(Math.log2(helps ? Math.max(L.l, L.h) : L.l) * 0.16, 0.05, 0.3), !timed);
+      } else {
+        over = 0; if (!L.l && late.length >= 30) { lateCuts = 0; lateWas = 1; } // a real stretch on time, not just the pause after a cut
+        if (L.g < 0.7 && L.h < 1.5 && !L.l && p < cap) { // being held up a little is no reason to stay light: much of it is the same for few splats as for many
+          calm += dt; if (calm > 500) { p = Math.min(cap, p + (!timed ? 0.04 : L.g < 0.35 ? 0.12 : 0.05)); calm = 0; rose = 0; wait = 200; fresh(); } } else calm = 0;
+      }
+      // Nothing left to take away and still late: every second refresh, or third.
+      if (p === 0 && over > 700 && L.l && frameMs() < 45 && every < 4) {
+        if (tried < 3000) easyNext = Math.min(120000, easyNext * 2); // trying each refresh again was too soon
+        every = Math.max(every, minEvery()) + 1; over = easy = 0; cap = 1; fresh(); wait = 200;
+      } else if (every > minEvery()) {
+        easy = L.l || L.full > 0.92 ? 0 : easy + dt;
+        if (easy > easyNext) quicker(L);
+      }
+      return p !== was || every !== wasEvery;
+    },
+    // A stop, or setting off again after a rest of that many ms. Rest counts towards trying every refresh again:
+    // someone who moves in short bursts must not be left at half the rate.
+    forget(rested = 0) {
+      fresh(); wait = 200; calm = over = 0; tried += rested;
+      if (rested && every > minEvery()) { easy += rested; if (easy > easyNext) { p = Math.min(p, 0.1); every = minEvery(); easy = tried = 0; } }
+    },
+  };
+}
+// The size of the picture for a power p: full down to p = 0.55, then smaller. least: the smallest share still worth
+// looking at. It stays at its present size until the next one is clearly nearer.
+function sizeFor(p, least, now) {
+  const want = p >= 0.55 ? 1 : least + (1 - least) * (p / 0.55);
+  const ok = SIZES.filter((s) => s >= least - 0.02), near = ok.reduce((x, s) => (Math.abs(s - want) < Math.abs(x - want) ? s : x), 1);
+  if (now && ok.includes(now) && now !== near) { const i = ok.indexOf(now), j = ok.indexOf(near); if (Math.abs(i - j) === 1 && Math.abs(want - near) > Math.abs(now - near) * 0.35) return now; }
+  return near;
+}
+// The number of splats for a power p, between least and most: even steps in ratio, so each is as easy to miss as the last.
+const splatsFor = (p, least, most) => (most <= least ? most : least * Math.pow(most / least, p));
+
+return { createGlide, easeSpeed, createPacer, sizeFor, splatsFor };
+})();
 // ---- src/scancache.js ----
 const __tvm_scancache = (() => {
 
 // A scan that has been opened once is kept on this computer in its ready-to-draw form (the thinned
 // splats and their detail levels), so opening it again skips reading the file and building detail.
 // Stored in the browser's own database for this page. Nothing leaves the machine.
-const DB = 'techvis102-scans', VER = 1, CHUNK = 32 * 1024 * 1024, KEEP = 3;
+const DB = 'techvis103-scans', VER = 1, CHUNK = 32 * 1024 * 1024, KEEP = 3;
 const BUILD = 1; // bump when the stored layout changes
 function db() {
   return new Promise((res, rej) => {
@@ -10308,6 +10746,7 @@ const { A, $, uid, clamp, commit, handlePut } = __tvm_core;
 const { inspectPly, guessUp, knownUp, rankUp, UPS, makePlyStream } = __tvm_ply;
 const { createFx } = __tvm_fx;
 const { createFinalPass } = __tvm_grade;
+const { createGlide, easeSpeed, createPacer, sizeFor, splatsFor } = __tvm_pacer;
 const SC = __tvm_scancache;
 // Renderer, splat scans, navigation, picking.
 // import * as THREE from 'three';
@@ -10316,6 +10755,7 @@ const SC = __tvm_scancache;
 // import { inspectPly, guessUp, knownUp, rankUp, UPS, makePlyStream } from './ply.js';
 // import { createFx } from './fx.js';
 // import { createFinalPass } from './grade.js';
+// import { createGlide, easeSpeed, createPacer, sizeFor, splatsFor } from './pacer.js';
 
 const canvas = $('#gl');
 const stage = $('#stage');
@@ -10327,9 +10767,9 @@ cam.rotation.order = 'YXZ';
 cam.position.set(0, 1.65, 4);
 scene.add(cam);
 
-let dirty = true;
+let dirty = true, parked = false;
 const invalidate = () => { dirty = true; };
-const spark = new SparkRenderer({ renderer, accumExtSplats: true, onDirty: invalidate });
+const spark = new SparkRenderer({ renderer, accumExtSplats: true, onDirty: () => { if (!parked) dirty = true; } }); // parked: see restStep
 // Splat edges drawn the way scans are trained: standard 3DGS adds a small fixed blur to every splat without fading it,
 // so drawing them the same way keeps thin things (rails, cables, leaves) solid instead of see-through.
 spark.preBlurAmount = 0.3; spark.blurAmount = 0;
@@ -10943,6 +11383,11 @@ const keys = new Set();
 const vel = new THREE.Vector3();
 let drag = null;
 let pivot = null;
+// The pointer, the wheel and the fingers never move the camera themselves: they add to these, and each frame lets a
+// part of it out (updateNav), so the movement is as even as the screen however unevenly the events come in.
+const glide = { yaw: createGlide(0.018), pitch: createGlide(0.018), x: createGlide(0.02), y: createGlide(0.02), roll: createGlide(0.02), theta: createGlide(0.022), phi: createGlide(0.022), dolly: createGlide(0.055), zoom: createGlide(0.055) };
+const glides = Object.values(glide);
+const dropGlide = () => { for (const g of glides) g.clear(); };
 
 const navHooks = { moved: () => {}, moveEnd: () => {}, click: () => {}, dblclick: () => {}, blocked: () => false, zoomLens: () => {}, focusPull: () => {} };
 let moveEndTimer = 0;
@@ -10950,9 +11395,13 @@ function notifyMoved() {
   markMotion();
   navHooks.moved();
   clearTimeout(moveEndTimer);
-  moveEndTimer = setTimeout(() => navHooks.moveEnd(), 350);
+  moveEndTimer = setTimeout(moveOver, 350);
   invalidate();
 }
+// A move is over once nothing is left to glide: a slow frame in the middle must not make two moves of it, and two Undos.
+function moveOver() { if (glides.some((g) => g.left)) moveEndTimer = setTimeout(moveOver, 120); else { moveEndTimer = 0; navHooks.moveEnd(); } }
+// Ends a move that is still under way, where it is now: before an Undo, so that it is this move that is undone.
+function endMove() { if (!moveEndTimer) return; dropGlide(); clearTimeout(moveEndTimer); moveEndTimer = 0; navHooks.moveEnd(); }
 // Keys drive the camera only when they are not going into a text box, and never from behind a dialog or the shot list.
 // A slider takes its own arrow keys. While a job borrows the view (#app.busy: the floor plan, the shot list) no key moves it.
 const typing = (e) => { const t = e.target; return t && ((t.tagName === 'INPUT' && (t.type === 'range' ? /^(Arrow|Page|Home|End)/.test(e.code) : !/^(checkbox|radio|color|button|file)$/.test(t.type))) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
@@ -10964,17 +11413,39 @@ window.addEventListener('keyup', (e) => { keys.delete(e.code); });
 window.addEventListener('blur', () => keys.clear());
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+const fingers = new Map(); // touch only: where each finger is
+let pinch = null; // two fingers: { x, y, d } their middle and how far apart they are
+const twoFingers = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; };
 canvas.addEventListener('pointerdown', (e) => {
   // Leave a box being typed in first, so what it applies (and the gizmo redrawn for it) is in place before the press
   // is read: the gizmo then drags from where the item now is.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  if (e.pointerType === 'touch') {
+    if (e.isPrimary) { fingers.clear(); pinch = null; }
+    if (fingers.size || !navHooks.blocked(e)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { canvas.setPointerCapture(e.pointerId); pinch = twoFingers(); drag = null; return; }
+    if (fingers.size > 2) return;
+  }
   if (navHooks.blocked(e)) return;
   canvas.setPointerCapture(e.pointerId);
   const kind = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : e.altKey ? 'orbit' : 'look';
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, kind, moved: false, button: e.button };
-  if (kind === 'orbit') { const hit = pickAt(e.clientX, e.clientY); pivot = hit ? hit.point : cam.position.clone().add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(5)); }
+  if (kind === 'orbit') { glide.theta.clear(); glide.phi.clear(); const hit = pickAt(e.clientX, e.clientY); pivot = hit ? hit.point : cam.position.clone().add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(5)); }
 });
+// In the Plan: how far a pixel is, on the floor the plan is of, so the floor stays under the pointer upstairs too.
+const planPx = () => (cam.position.y - planBase()) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 2 / view.h;
+function slide(dx, dy) { const s = A.U.plan ? planPx() : A.U.speed * 0.004; glide.x.add(-dx * s); glide.y.add(dy * s); }
 canvas.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { // two fingers: together they slide the view, apart they push in and out
+      const was = pinch; pinch = twoFingers();
+      if (navLocked()) return;
+      slide(pinch.x - was.x, pinch.y - was.y);
+      if (A.U.plan) glide.zoom.add(Math.log(was.d / pinch.d)); else glide.dolly.add(Math.log(pinch.d / was.d) * A.U.speed * 1.5);
+      invalidate(); return;
+    }
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.x = e.clientX; drag.y = e.clientY;
@@ -10983,39 +11454,32 @@ canvas.addEventListener('pointermove', (e) => {
   if (navLocked()) return;
   const k = (cam.fov / 60) * 0.0032;
   if (A.U.plan) {
-    const s = (cam.position.y - planBase()) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 2 / view.h; // the floor the plan is of, so the floor stays under the pointer upstairs too
-    if (drag.kind === 'pan' || drag.kind === 'look') { cam.translateX(-dx * s); cam.translateY(dy * s); }
-    else cam.rotation.z -= dx * 0.005;
-  } else if (drag.kind === 'look') {
-    cam.rotation.y -= dx * k; cam.rotation.x = clamp(cam.rotation.x - dy * k, -1.55, 1.55);
-  } else if (drag.kind === 'pan') {
-    const s = A.U.speed * 0.004;
-    cam.translateX(-dx * s); cam.position.y += dy * s;
-  } else if (drag.kind === 'orbit' && pivot) {
-    const off = cam.position.clone().sub(pivot);
-    const sph = new THREE.Spherical().setFromVector3(off);
-    sph.theta -= dx * 0.006; sph.phi = clamp(sph.phi - dy * 0.006, 0.05, Math.PI - 0.05);
-    cam.position.copy(pivot).add(off.setFromSpherical(sph));
-    const roll = cam.rotation.z;
-    cam.lookAt(pivot); cam.rotation.z = roll;
-  }
-  notifyMoved();
+    if (drag.kind === 'pan' || drag.kind === 'look') slide(dx, dy); else glide.roll.add(-dx * 0.005);
+  } else if (drag.kind === 'look') { glide.yaw.add(-dx * k); glide.pitch.add(-dy * k); }
+  else if (drag.kind === 'pan') slide(dx, dy);
+  else if (drag.kind === 'orbit' && pivot) { glide.theta.add(-dx * 0.006); glide.phi.add(-dy * 0.006); }
+  invalidate();
 });
+const liftFinger = (e) => { if (!fingers.delete(e.pointerId) || !pinch) return false; if (fingers.size < 2) pinch = null; else pinch = twoFingers(); return true; };
 canvas.addEventListener('pointerup', (e) => {
+  if (liftFinger(e)) return; // the end of a two-finger move is not a tap
   if (!drag) return;
   const d = drag; drag = null;
   if (!d.moved && d.button === 0) navHooks.click(e);
 });
+canvas.addEventListener('pointercancel', (e) => { liftFinger(e); drag = null; }); // the system took the press away
 canvas.addEventListener('dblclick', (e) => navHooks.dblclick(e));
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (navLocked()) return;
-  if (e.altKey && A.U.look) { navHooks.focusPull(-e.deltaY); return; }
-  if ((e.ctrlKey || e.metaKey) && A.U.look) { navHooks.zoomLens(-e.deltaY); return; }
-  const amt = -e.deltaY * 0.0022 * A.U.speed * (e.shiftKey ? 4 : 1);
-  if (A.U.plan) cam.position.y = Math.max(planBase() + 1, cam.position.y * (1 - clamp(amt * 0.08, -0.3, 0.3)));
-  else cam.translateZ(-amt);
-  notifyMoved();
+  let turn = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? view.h : 1); // some browsers count in lines or pages, not pixels
+  if (e.altKey && A.U.look) { navHooks.focusPull(-turn); return; }
+  if ((e.ctrlKey || e.metaKey) && A.U.look) { navHooks.zoomLens(-turn); return; }
+  if (e.ctrlKey && !e.deltaMode && Math.abs(turn) < 40 && !keys.has('ControlLeft') && !keys.has('ControlRight')) turn *= 6; // a pinch on a trackpad comes as tiny turns
+  const amt = -turn * 0.0022 * A.U.speed * (e.shiftKey ? 4 : 1);
+  if (A.U.plan) glide.zoom.add(Math.log(1 - clamp(amt * 0.08, -0.3, 0.3)));
+  else glide.dolly.add(amt);
+  invalidate();
 }, { passive: false });
 
 function planFloor() { let g = 0, n = 0; for (const s of A.S.scans) { const st = statCache.get(s.id); if (st) { g += st.ground; n++; } } return n ? g / n : 0; }
@@ -11032,9 +11496,35 @@ function navLocked() {
   return !!A.U.look && (A.U.playing || A.U.lock);
 }
 
-const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3();
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), upv = new THREE.Vector3(), sph = new THREE.Spherical();
+const navAt = { p: new THREE.Vector3(), q: new THREE.Quaternion(), look: null }; // where the last frame's movement left the view
+const turnV = { yaw: 0, pit: 0, lift: 0 };
+// What the pointer, the wheel and the fingers still have to give, let out for this frame. True if the view moved.
+function letGlide(dt) {
+  if (!glides.some((g) => g.left)) return false;
+  const G = glide, x = G.x.step(dt, 1e-4), y = G.y.step(dt, 1e-4), yaw = G.yaw.step(dt), pitch = G.pitch.step(dt), roll = G.roll.step(dt), th = G.theta.step(dt), ph = G.phi.step(dt), dolly = G.dolly.step(dt, 1e-4), zoom = G.zoom.step(dt, 1e-4);
+  if (A.U.plan) {
+    if (x) cam.translateX(x); if (y) cam.translateY(y);
+    cam.rotation.z += roll;
+    if (zoom) cam.position.y = Math.max(planBase() + 1, cam.position.y * Math.exp(zoom));
+    return true;
+  }
+  if (yaw || pitch) { cam.rotation.y += yaw; cam.rotation.x = clamp(cam.rotation.x + pitch, -1.55, 1.55); }
+  if (x) cam.translateX(x); cam.position.y += y;
+  if ((th || ph) && pivot) {
+    const off = tmp.copy(cam.position).sub(pivot); sph.setFromVector3(off);
+    sph.theta += th; sph.phi = clamp(sph.phi + ph, 0.05, Math.PI - 0.05);
+    cam.position.copy(pivot).add(off.setFromSpherical(sph));
+    const turn = cam.rotation.z; cam.lookAt(pivot); cam.rotation.z = turn;
+  }
+  if (dolly) cam.translateZ(-dolly);
+  return true;
+}
 function updateNav(dt) {
-  if (navLocked()) { vel.set(0, 0, 0); return; }
+  if (navLocked()) { vel.set(0, 0, 0); turnV.yaw = turnV.pit = turnV.lift = 0; dropGlide(); return; }
+  // Taken somewhere else since the last frame (Go to, a camera entered or left, an Undo, the Plan): what was still gliding belongs to the old view.
+  if (A.U.look !== navAt.look || (!A.U.look && (navAt.p.distanceToSquared(cam.position) > 1e-12 || Math.abs(navAt.q.dot(cam.quaternion)) < 1 - 1e-9))) dropGlide();
+  let moved = letGlide(dt);
   const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
   const r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const u = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
@@ -11048,25 +11538,25 @@ function updateNav(dt) {
   if (A.U.plan) {
     cam.getWorldDirection(fwd);
     right.set(1, 0, 0).applyQuaternion(cam.quaternion);
-    const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    upv.set(0, 1, 0).applyQuaternion(cam.quaternion);
     const scale = Math.max(1, (cam.position.y - planBase()) * 0.25);
     target.addScaledVector(upv, f * sp * scale * 0.4).addScaledVector(right, r * sp * scale * 0.4);
     target.y = 0;
-    cam.position.y = Math.max(planBase() + 1, cam.position.y * (1 - u * dt * 0.9));
   } else {
     cam.getWorldDirection(fwd);
     right.set(1, 0, 0).applyQuaternion(cam.quaternion); right.y = 0; right.normalize();
     target.addScaledVector(fwd, f * sp).addScaledVector(right, r * sp);
     target.y += u * sp;
   }
-  vel.lerp(target, 1 - Math.exp(-dt * 12));
-  let moved = false;
-  if (vel.lengthSq() > 1e-5) { cam.position.addScaledVector(vel, dt); moved = true; } else vel.set(0, 0, 0);
-  if (yaw || pit) {
-    if (A.U.plan) cam.rotation.z += yaw * dt * 1.2;
-    else { cam.rotation.y += yaw * dt * 1.4; cam.rotation.x = clamp(cam.rotation.x + pit * dt * 1.0, -1.55, 1.55); }
-    moved = true;
-  }
+  // Speeds ease in and out, worked out exactly over the frame: the same walk at any frame rate, and no jolt when a key goes down or up.
+  const E = 12, step = (ax) => { const r = easeSpeed(vel[ax], target[ax], dt, E); vel[ax] = r.v; cam.position[ax] += r.d; };
+  if (vel.lengthSq() > 1e-5 || target.lengthSq() > 0) { step('x'); step('y'); step('z'); moved = true; } else vel.set(0, 0, 0);
+  const ease = (k, want) => { if (!want && Math.abs(turnV[k]) < 1e-4) { turnV[k] = 0; return 0; } const r = easeSpeed(turnV[k], want, dt, E); turnV[k] = r.v; moved = true; return r.d; };
+  const dYaw = ease('yaw', yaw * (A.U.plan ? 1.2 : 1.4)), dPit = ease('pit', A.U.plan ? 0 : pit), lift = ease('lift', A.U.plan ? u * 0.9 : 0);
+  if (lift) cam.position.y = Math.max(planBase() + 1, cam.position.y * Math.exp(-lift));
+  if (A.U.plan) cam.rotation.z += dYaw;
+  else if (dYaw || dPit) { cam.rotation.y += dYaw; cam.rotation.x = clamp(cam.rotation.x + dPit, -1.55, 1.55); }
+  navAt.p.copy(cam.position); navAt.q.copy(cam.quaternion); navAt.look = A.U.look;
   if (moved) notifyMoved();
 }
 
@@ -11132,56 +11622,125 @@ let roofWas = null;
 
 // ---------- frame loop ----------
 const frameHooks = { pre: () => {}, post: () => {}, picture: () => null }; // picture: what the final pass does to this frame (main.js)
-// Quality follows what you are doing: lighter while the camera moves, everything the scan has
-// once it stops. `auto` trims the moving resolution further if the frame rate drops.
+// Quality follows what you are doing: while the camera moves the picture is held to what this computer can draw inside one
+// screen refresh (pacer.js), and once it stops everything the scan has comes in, in steps. These are the most each level
+// goes to; how much of it is used is measured, never assumed. Detail is in Spark's units, 1 being about 2.5 million splats.
 const QUALITY = {
-  fast: { moveRes: 0.5, stillRes: 0.75, moveDetail: 0.7, stillDetail: 1.5 },
-  balanced: { moveRes: 0.7, stillRes: 1, moveDetail: 1.1, stillDetail: 2.6 },
-  best: { moveRes: 1, stillRes: 1, moveDetail: 2.4, stillDetail: 4.5 },
+  fast: { moveRes: 0.85, stillRes: 1, moveDetail: 1, stillDetail: 1.8, p: 0.3 },
+  balanced: { moveRes: 1, stillRes: 1, moveDetail: 1.6, stillDetail: 2.6, p: 0.6 },
+  best: { moveRes: 1, stillRes: 1, moveDetail: 2.4, stillDetail: 4.5, p: 0.85 },
 };
-let lastMotion = 0, still = false, autoScale = 1, autoDetail = 1, stillMul = 1, stillProbe = 0, curRatio = 0, curDetail = 0;
+const EDGE = Math.sqrt(8), EDGE_LEAST = 2.1; // in standard deviations; Spark's own is the first
+const LEAST = 0.06, LEAST_SOFT = 0.01, REST_MOST = 250, REST_HELD = 100, REST_PICK = 350; // detail: the least while moving (about 150,000 splats; 25,000 where the processor does the drawing). And the most ms a sharp picture at rest may take, may hold the page up, and may take to pick its splats: a new move waits for whatever is under way
+let lastMotion = 0, still = false, sizeNow = 0, rest = 1, restDone = false, restSharp = false, restNext = 0, restMs = 0, restProbe = 0, restHeld = 0, measured = 0, curRatio = 0, curDetail = 0;
 const markMotion = () => { lastMotion = performance.now(); };
-// Picture quality Auto (the default): it starts from what this computer's graphics look able to do, and steps down a
-// level when the picture keeps drawing slowly while you move. It never climbs back to a level that was too slow.
-const LEVELS = ['fast', 'balanced', 'best'];
-let autoQ = null, autoTop = null, gpuName = null; const autoBad = new Set();
+// Picture quality Auto (the default) takes its ceiling from what this computer's graphics look able to do.
+const SOFT = /swiftshader|llvmpipe|software|basic render/i;
+let autoQ = null, gpuName = null;
 function guessLevel() {
   if (gpuName == null) { gpuName = ''; try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch { /* the browser does not say */ } }
   const g = gpuName, cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
-  if (/swiftshader|llvmpipe|software|basic render/i.test(g)) return 'fast';
+  if (SOFT.test(g)) return 'fast';
   if (/rtx\s*(20[78]0|30[789]0|40[789]0|50[789]0|a[456]000)|rx\s*(6[789]\d0|7[789]\d0|90[67]0)|apple m\d+ (max|ultra)/i.test(g)) return 'best';
   if (/nvidia|geforce|quadro|rtx|radeon (rx|pro)|apple m\d/i.test(g)) return 'balanced';
   if (/intel|uhd|iris|radeon|adreno|mali|powervr/i.test(g)) return 'fast'; // graphics built into the processor
   return cores >= 8 && mem >= 8 ? 'balanced' : 'fast';
 }
+// The browser draws with the processor, not the graphics card: there is none, or the browser is set not to use it.
+const softwareDrawn = () => { guessLevel(); return SOFT.test(gpuName); };
 function qualityNow() {
   if (A.U.quality !== 'auto') return QUALITY[A.U.quality] ? A.U.quality : 'balanced';
-  if (!autoQ) autoQ = autoTop = guessLevel();
+  if (!autoQ) autoQ = guessLevel();
   return autoQ;
 }
+// ---------- keeping pace ----------
+const pacer = createPacer();
+const PACE_KEY = 'techvis103.pace'; // where this computer settled last time, per level, so the first move is smooth already
+const paceId = () => { guessLevel(); return `${gpuName}|${qualityNow()}`; };
+function startPace() {
+  const q = QUALITY[qualityNow()]; let kept = null;
+  try { kept = (JSON.parse(localStorage.getItem(PACE_KEY)) || {})[paceId()]; } catch { /* none kept */ }
+  pacer.p = kept && kept.p >= 0 ? kept.p : softwareDrawn() ? 0 : q.p; pacer.every = 1; sizeNow = 0;
+}
+function keepPace() {
+  try { const all = JSON.parse(localStorage.getItem(PACE_KEY)) || {}; all[paceId()] = { p: +pacer.p.toFixed(3) }; localStorage.setItem(PACE_KEY, JSON.stringify(all)); } catch { /* private window */ }
+}
+// What a frame costs the graphics card, where the browser tells (Chrome and Edge do): asked for each frame, answered a
+// few frames later, without ever waiting for it. Where it does not, the pacer goes by frames that come late.
+const clock = (() => {
+  const gl = renderer.getContext(); let ext = null; try { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { /* none */ }
+  const out = [], spare = []; let open = null;
+  return {
+    ok: !!ext,
+    start() { if (!ext || out.length > 6 || gl.isContextLost()) return; open = spare.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); },
+    stop() { if (!open) return; gl.endQuery(ext.TIME_ELAPSED_EXT); out.push({ q: open, still, light, detail: still && settledAt(curDetail) ? curDetail : -1 }); open = null; },
+    read() {
+      if (!out.length) return; const bad = gl.getParameter(ext.GPU_DISJOINT_EXT); // the graphics card changed speed or was reset: not a time to go by
+      while (out.length && gl.getQueryParameter(out[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+        const o = out.shift(), ms = gl.getQueryParameter(o.q, gl.QUERY_RESULT) / 1e6; spare.push(o.q);
+        if (bad || !(ms > 0)) continue;
+        if (o.still) { if (o.detail === curDetail) restMs = ms; } // of the detail there is now, not of what was on screen while it came in
+         else if (!still && o.light) pacer.gpuTook(ms);
+      }
+    },
+  };
+})();
+// Each sort of the splats hands millions of numbers from the graphics card to the page and back, and the page stands still
+// meanwhile. Those two calls are timed, and the sorts are spaced (minSortIntervalMs) so they take a small share of the time.
+let sortCost = 0;
+{ const gl = renderer.getContext();
+  for (const name of ['getBufferSubData', 'texSubImage2D']) {
+    const was = gl[name]; if (typeof was !== 'function') continue;
+    gl[name] = function (...a) { const t = performance.now(), r = was.apply(gl, a), ms = performance.now() - t; if (ms > 0.25) { sortCost += (ms - sortCost) * 0.1; if (!still) { if (light) pacer.heldUp(ms); } else restHeld = Math.max(restHeld, ms); } return r; };
+  } }
+const _cp = new THREE.Vector3(), _cd = new THREE.Vector3(), _cq = new THREE.Quaternion();
+// Left alone, Spark works every splat of a scan out again, sorts, and picks its detail anew on every frame the camera moves
+// or turns at all: the scan's colour can depend on where it is seen from, so any change of the view marks all of it changed.
+// None of that is needed to draw a frame. The colour and the sort depend only on where the camera is (not on which way it
+// looks), and a few times a second is enough for both, so the scan is told of a new place only when a sort is due. In
+// between, a frame just draws. The scan's detail does follow where you look, at an even pace of its own.
+// now: the frame's time; 0: at once, wait for nothing.
+const seenFrom = new THREE.Matrix4(); // the view the scan's colour is worked out for
+function calm(mesh) { // each scan is handed that view in place of the camera's
+  if (mesh.calmed) return; mesh.calmed = true;
+  const update = mesh.update; mesh.update = function (o) { return update.call(this, { ...o, viewToWorld: seenFrom }); };
+}
+let lodAt = 0, lodDue = true;
+{ const drive = spark.driveLod; spark.driveLod = function (o) { if (!lodDue && !this.lodDirty && !this.lodInitQueue.length) return; lodDue = false; lodAt = last; return drive.call(this, o); }; }
+const sortedHere = () => spark.current.viewOrigin.distanceToSquared(_cp) < 1.2e-6; // current: the splats as last worked out, and sorted from there
+function easeSpark(now) {
+  if (!spark.sortedCenter || !spark.current) return;
+  cam.updateMatrixWorld(); cam.getWorldPosition(_cp); cam.getWorldQuaternion(_cq); cam.getWorldDirection(_cd);
+  const free = !now || still || A.U.recRatio || A.U.recording, gap = free ? 0 : clamp((sortCost * 2) / 0.14, 30, 350);
+  spark.minSortIntervalMs = gap * 0.5; // a sort for newly arrived detail may come a little sooner
+  for (const rt of RT.values()) if (rt.mesh) calm(rt.mesh);
+  const leaving = !still && !light && curDetail < 0.5 && now - turnedAt < 250; // just set off: the detailed picture from the rest is on its way out, and sorting it again would only hold the light one up
+  if (!sortedHere() && !leaving && (free || (!spark.sorting && performance.now() - spark.lastSortTime >= gap))) { spark.sortedCenter.set(1e9, 1e9, 1e9); seenFrom.copy(cam.matrixWorld); }
+  else { spark.sortedCenter.copy(_cp); spark.sortedDir.copy(_cd); }
+  if (free || now - lodAt > Math.max(120, (spark.lastTraverseTime || 0) * 1.5)) lodDue = true;
+}
 // Choosing a quality by hand starts the frame-rate watch again.
-function setQuality(v) { A.U.quality = v; slowFor = okFor = fastFor = 0; view.slow = false; applyQuality(true); }
-// "Running slowly": the picture stays under about 18 frames a second for 3 seconds while it is changing. Auto first
-// steps down; the warning shows once there is nothing left to step down to. Fixed by about 6 seconds of smooth drawing.
-let slowFor = 0, okFor = 0, fastFor = 0;
+function setQuality(v) { A.U.quality = v; slowFor = okFor = 0; view.slow = false; startPace(); applyQuality(true); }
+// "Running slowly": the picture stays under about 18 frames a second for 3 seconds while it is changing, with nothing left
+// to ease off. Fixed by about 6 seconds of smooth drawing.
+let slowFor = 0, okFor = 0;
 function pace() {
   if ((still && !A.U.playing) || A.U.recording || A.U.recRatio || A.U.pbPreview || viewBusy() || document.hidden) return; // judged only while the picture is changing
-  const fps = view.fps, auto = A.U.quality === 'auto', lv = LEVELS.indexOf(qualityNow());
-  if (fps < 18) { slowFor += 0.5; okFor = fastFor = 0; } else if (fps >= 26) { okFor += 0.5; slowFor = Math.max(0, slowFor - 0.5); fastFor = fps > 50 ? fastFor + 0.5 : 0; }
-  if (slowFor >= 3) {
-    slowFor = 0;
-    if (auto && lv > 0) { autoBad.add(autoQ); autoQ = LEVELS[lv - 1]; autoScale = autoDetail = 1; applyQuality(true); }
-    else view.slow = true;
-  }
+  if (view.fps < 18) { okFor = 0; if (pacer.p < 0.05) slowFor += 0.5; } else if (view.fps >= 26) { okFor += 0.5; slowFor = Math.max(0, slowFor - 0.5); }
+  if (slowFor >= 3) { slowFor = 0; view.slow = true; }
   if (okFor >= 6) view.slow = false;
-  if (auto && fastFor >= 10 && lv < LEVELS.indexOf(autoTop) && !autoBad.has(LEVELS[lv + 1])) { fastFor = 0; autoQ = LEVELS[lv + 1]; applyQuality(true); }
 }
 let crop = null; // { px }: only the frame is drawn, px on its longer side (cropGate)
+// The smallest picture still worth looking at while moving, as a share of the full one: about 220,000 pixels.
+function leastSize() { const full = Math.min(window.devicePixelRatio || 1, 2) * QUALITY[qualityNow()].moveRes; return clamp(Math.sqrt(0.22e6 / Math.max(1, view.w * view.h * full * full)), 0.25, 0.6); }
 function applyQuality(force) {
   const q = QUALITY[qualityNow()] || QUALITY.balanced;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const ratio = A.U.recRatio ? A.U.recRatio : dpr * (still ? q.stillRes * Math.max(0.7, stillMul) : q.moveRes * autoScale);
-  const detail = (A.U.recRatio ? q.stillDetail : still ? q.stillDetail * stillMul : q.moveDetail * autoDetail) * (A.U.detailMul || 1);
+  const full = dpr * q.moveRes;
+  if (!still) sizeNow = sizeFor(pacer.p, leastSize(), sizeNow);
+  const moving = splatsFor(pacer.p, softwareDrawn() ? LEAST_SOFT : LEAST, q.moveDetail);
+  const ratio = A.U.recRatio ? A.U.recRatio : still ? dpr * q.stillRes : full * (sizeNow || 1);
+  const detail = (A.U.recRatio ? q.stillDetail : still ? Math.min(moving * rest, q.stillDetail) : moving) * (A.U.detailMul || 1);
   if (crop && view.gate) { // the canvas takes the frame's shape and the camera draws only the frame: see cropGate
     const g = view.gate, gl = renderer.getContext(), vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
     const lim = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), vp[0], vp[1], renderer.capabilities.maxTextureSize);
@@ -11190,7 +11749,9 @@ function applyQuality(force) {
     if (force || canvas.width !== W || canvas.height !== H || renderer.getPixelRatio() !== 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); invalidate(); }
     cam.setViewOffset(view.w, view.h, g.x, g.y, g.w, g.h); view.crop = { x: g.x, y: g.y, w: g.w, h: g.h }; curRatio = 0;
   } else if (force || Math.abs(ratio - curRatio) > 0.02) { curRatio = ratio; renderer.setPixelRatio(ratio); renderer.setSize(view.w, view.h, false); invalidate(); }
-  if (Math.abs(detail - curDetail) > 0.01) { curDetail = detail; spark.lodSplatScale = detail; invalidate(); }
+  // How far out each splat's soft edge is drawn. The faint rim is most of the work on a light graphics chip, and the least missed in motion.
+  spark.maxStdDev = still || A.U.recRatio || crop ? EDGE : EDGE_LEAST + (EDGE - EDGE_LEAST) * Math.min(1, pacer.p / 0.5);
+  if (Math.abs(detail - curDetail) > curDetail * 0.03) { curDetail = detail; spark.lodSplatScale = detail; invalidate(); }
 }
 function resize() {
   const r = stage.getBoundingClientRect();
@@ -11202,54 +11763,94 @@ function applyFilter() { const fine = A.U.filter === 'fine'; spark.preBlurAmount
 new ResizeObserver(resize).observe(stage);
 const applyResolution = resize;
 
-let last = performance.now(), lastRender = 0, fpsAcc = 0, fpsN = 0;
+// At rest the scan sharpens a step at a time for as long as a frame stays quick, so that setting off again is not held up
+// by a heavy one. Where that stops short of all the detail (a light computer), the sharp picture is drawn once and left on
+// the screen, and the light scan is put back behind it without drawing it (parked): the next move starts at full speed.
+const settledAt = (detail) => !spark.sorting && !spark.sortDirty && !spark.lodDirty && spark.display === spark.current && !!spark.lastLod && Math.abs(spark.lodSplatScale - detail) < 1e-6 && spark.currentLod === spark.lastLod;
+// How many times as much detail still fits. Without a graphics card every picture is slow, and the light one is too coarse
+// to work from, so there one slow sharp picture is worth it.
+const restRoom = () => { const k = softwareDrawn() ? 3 : 1; return Math.min((REST_MOST * k) / restMs, (REST_HELD * k * k) / Math.max(1, restHeld), (REST_PICK * k) / Math.max(1, spark.lastTraverseTime || 0)); };
+function restStep(now) {
+  if (!RT.size || loadState.active) return;
+  if (parked) { if (!settledAt(curDetail)) { easeSpark(0); spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {}); } return; }
+  if (restDone || now < restNext) return;
+  if (!restMs) { if (settledAt(curDetail) && now - lastRender > 120) dirty = true; return; } // drawn again to be timed
+  const mul = A.U.detailMul || 1, top = QUALITY[qualityNow()].stillDetail * mul;
+  const q = QUALITY[qualityNow()], share = Math.min(1, (Math.min(window.devicePixelRatio || 1, 2) * q.moveRes * (sizeNow || 1)) / Math.max(0.01, curRatio)), moveMs = restMs * (0.25 + 0.75 * share * share); // what the same frame costs at the size used while moving: a part of it goes by the splats, however small the picture
+  if (clock.ok && measured !== RT.size) { // a scan not moved round in yet: what a frame costs at rest tells what to start from, before the first move
+    const over = moveMs / (0.6 * pacer.frameMs);
+    if (over > 1 && pacer.p > 0) { pacer.p -= clamp(Math.log2(over) * 0.16, 0.05, 0.4); sizeNow = sizeFor(pacer.p, leastSize(), sizeNow); restMs = 0; restNext = now + 200; applyQuality(false); return; }
+    measured = RT.size;
+  }
+  if (restSharp) { // the sharp picture: once it is on the screen, park
+    if (dirty || !settledAt(curDetail) || lastRender < restSharp.at) { if (settledAt(curDetail) && lastRender < restSharp.at) dirty = true; return; }
+    if (now - lastMotion < 2500) return; // the heaviest step waits until you have really stopped
+    const more = Math.min(restRoom(), 4, top / curDetail); // splats that overlap cost less than twice as much for twice as many: see what it really took, and go on
+    if (more > 1.4) { rest *= more; restMs = restHeld = 0; restSharp.at = now + 60; applyQuality(false); return; }
+    parked = true; rest = restSharp.from; restDone = true; restSharp = false; applyQuality(false); dirty = false; return;
+  }
+  if (curDetail >= top - 0.01) { restDone = true; return; }
+  if (moveMs * 1.8 < 0.8 * pacer.frameMs) { rest *= 2; restMs = 0; restNext = now + 160; applyQuality(false); return; }
+  if (now - lastMotion < 700) return; // only a real stop
+  const more = clamp(restRoom(), 1, Math.min(4, top / curDetail));
+  if (more < 1.3) { restDone = true; return; }
+  restSharp = { from: rest, at: now + 60 }; rest *= more; restMs = restHeld = 0; applyQuality(false);
+}
+let turnedAt = 0, light = false; // when it last stopped or set off; and, once moving, whether the light picture has replaced the one from the rest: only then do frames count for the pacer
+let last = performance.now(), lastRender = 0, lastDrawn = 0, drawGap = 0, fpsAcc = 0, fpsN = 0, fpsAt = 0;
 // A held picture: while a frame is drawn on its own (a saved frame, the video, the paused Cut monitor building its motion
 // blur) the loop leaves the view alone and asks hold(now) instead; false ends the hold and the loop carries on as usual.
 let hold = null;
 function holdView(fn) { hold = fn || null; if (!hold) invalidate(); }
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const beat = now - last, dt = Math.min(0.1, beat / 1000); last = now;
+  pacer.beat(beat); clock.read();
   if (hold) { const fn = hold; let keep = false; try { keep = fn(now); } catch (err) { console.warn(err); } if (keep) return; if (hold === fn) hold = null; dirty = true; if (hold) return; }
   updateNav(dt);
   frameHooks.pre(dt);
-  const nowStill = !A.U.playing && now - lastMotion > 260;
-  // The sharp frame drawn when the camera stops must not freeze the app: if the last one took long, the next is lighter.
-  if (stillProbe && now > stillProbe) { const gap = now - stillProbe; stillProbe = 0; if (qualityNow() !== 'best') { if (gap > 220) stillMul = Math.max(0.35, stillMul * 0.75); else if (gap < 70 && stillMul < 1) stillMul = Math.min(1, stillMul * 1.1); } }
-  if (nowStill !== still) { still = nowStill; applyQuality(false); if (still) stillProbe = -1; }
+  const nowStill = !A.U.playing && now - lastMotion > Math.max(260, Math.min(1500, drawGap * 2.5)); // where a frame takes long, one slow frame is not a stop
+  if (restProbe && now > restProbe) { if (!clock.ok) restMs = now - restProbe; restProbe = 0; }
+  if (nowStill !== still) {
+    still = nowStill; rest = 1; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 120; lastDrawn = 0; parked = false; pacer.forget(still || !turnedAt ? 0 : now - turnedAt); turnedAt = now; light = false; lodDue = true;
+    if (still) keepPace();
+    applyQuality(false); dirty = true;
+  } else if (still && !A.U.recRatio && !crop) restStep(now);
   { const rc = roofCut(); if (rc !== roofWas) { roofWas = rc; viewerHooks.roof(); } } // the view rose above the roof, or came back down
-  if (!still && qualityNow() !== 'best' && fpsN === 0 && view.fps) { // once per fps sample while moving
-    if (view.fps < 26) { if (autoScale > 0.5) autoScale *= 0.85; else if (autoDetail > 0.35) autoDetail *= 0.85; applyQuality(false); }
-    else if (view.fps > 50) { if (autoDetail < 1) autoDetail = Math.min(1, autoDetail * 1.1); else if (autoScale < 1) autoScale = Math.min(1, autoScale * 1.08); applyQuality(false); }
-  }
-  if (dirty || now - lastRender > 400) {
+  if (!still && !light) light = now - turnedAt > 1000 || !spark.lastLod || spark.activeSplats <= spark.defaultSplatTarget() * curDetail * 1.25; // by what is on the screen
+  // A computer drawing every second refresh does so evenly; what it skips is drawn with the next one.
+  if (!still && !A.U.recording && pacer.every > 1 && now - lastRender < pacer.frameMs - pacer.refresh * 0.5) return;
+  if (dirty || (now - lastRender > 400 && !parked)) {
+    if (parked) { parked = false; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 500; } // something changed at rest: drawn light at once, then sharp again
     dirty = false; lastRender = now;
     cam.aspect = view.w / view.h;
     cam.updateProjectionMatrix();
-    renderer.render(scene, cam); finalPass.apply(frameHooks.picture());
-    if (stillProbe === -1) stillProbe = now;
+    easeSpark(now);
+    clock.start(); try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { clock.stop(); }
+    if (still) restProbe = settledAt(curDetail) ? now : 0;
+    else if (RT.size && !loadState.active && !A.U.recording && !A.U.recRatio && !A.U.pbPreview && !viewBusy() && !document.hidden) { if (lastDrawn) { drawGap = now - lastDrawn; if (light && pacer.frame(drawGap)) applyQuality(false); } lastDrawn = now; }
     frameHooks.post();
-    fpsAcc += dt; fpsN++;
+    fpsAcc += (still || !fpsAt ? beat : Math.min(1000, now - fpsAt)) / 1000; fpsAt = still ? 0 : now; fpsN++;
     if (fpsAcc > 0.5) { view.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; pace(); }
   }
 }
-function start() { resize(); requestAnimationFrame(loop); }
+function start() { startPace(); resize(); requestAnimationFrame(loop); }
 
 // Render now and return the canvas, for frame grabs taken in the same tick.
 function renderNow() { renderRaw(); finalPass.apply(frameHooks.picture()); return canvas; }
 // The scene as drawn, before the final pass: one moment of a motion blur.
-function renderRaw() { cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); renderer.render(scene, cam); return canvas; }
+function renderRaw() { cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); easeSpark(0); renderer.render(scene, cam); return canvas; }
 
 // ---------- frames drawn on their own ----------
 // Spark sorts the splats for the view on a worker, a frame or more behind the camera, so a frame drawn the moment the
 // camera has moved can have its splats in the order meant for the last view. A frame drawn on its own (a saved frame, a
 // frame of the video, each moment of a motion blur) waits until the sort is for where the camera is now: sortReady asks
 // for that sort (as drawing a frame would) and says whether it has landed, with Spark's own test for "the camera moved".
-const _sp = new THREE.Vector3(), _sd = new THREE.Vector3();
 function sortReady() {
   if (!RT.size || !spark.sortedCenter) return true; // no scan: nothing to sort
-  cam.updateMatrixWorld(); cam.getWorldPosition(_sp); cam.getWorldDirection(_sd);
-  if (!spark.sorting && !spark.sortDirty && spark.sortedCenter.distanceTo(_sp) <= 0.0011 && spark.sortedDir.dot(_sd) >= 0.9989) return true;
+  cam.updateMatrixWorld(); cam.getWorldPosition(_cp);
+  if (!spark.sorting && !spark.sortDirty && sortedHere()) return true; // by distance alone: which way the camera looks does not matter
+  easeSpark(0); spark.minSortIntervalMs = 0;
   spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {});
   return false;
 }
@@ -11304,7 +11905,7 @@ const blur = {
   free: () => finalPass.blurFree(),
 };
 
-return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, solidRay, seenShare, solidInfo, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, qualityNow, setQuality, applyFilter, applyResolution, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur };
+return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, solidRay, seenShare, solidInfo, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, endMove, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, softwareDrawn, qualityNow, pacer, setQuality, applyFilter, applyResolution, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur };
 })();
 // ---- src/walks.js ----
 const __tvm_walks = (() => {
@@ -14278,274 +14879,6 @@ function isShotText(text, names) {
 
 return { parseShot, parseShots, isShotText };
 })();
-// ---- src/store.js ----
-const __tvm_store = (() => {
-
-// Where projects are kept: the ProjectRepository. Two kinds with one interface:
-// - server: the TechVis server (server/), when this page is served by it. This is the cloud path: projects live on the
-//   server, any browser that signs in sees the same ones, nothing is kept on the device.
-// - browser: this browser's IndexedDB, for the static edition (a page served with no TechVis server behind it). The UI
-//   says so plainly: "Saved in this browser only".
-// Every save names the revision it was made from (baseRev). The store refuses a save whose base is not its newest
-// revision, so an older tab or device can never quietly replace newer work (TV-02): the caller keeps it as a copy.
-// Each project keeps its last KEEP revisions, so an earlier version can be opened again.
-
-const KEEP = 20;
-const DB = 'techvis-projects'; // not 1.0.1's 'techvis.project' localStorage key: both builds can share an origin
-const pad = (n) => String(n).padStart(8, '0');
-
-// ---------- browser (IndexedDB) ----------
-let dbp = null;
-function db() {
-  if (!dbp) dbp = new Promise((res, rej) => {
-    if (typeof indexedDB === 'undefined') return rej(new Error('This browser keeps no storage for pages.'));
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => { const d = r.result; for (const n of ['heads', 'revs', 'meta']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
-    r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); };
-    r.onerror = () => { dbp = null; rej(r.error || new Error('Storage could not be opened.')); };
-    r.onblocked = () => { dbp = null; rej(new Error('Storage is blocked by another window.')); };
-  });
-  return dbp;
-}
-const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error || new Error('Storage failed.')); tx.onabort = () => rej(tx.error || new Error('Storage failed.')); });
-const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-
-const browserRepo = {
-  kind: 'browser',
-  where: 'this browser',
-  async list() {
-    const d = await db(), tx = d.transaction('heads'), all = await req(tx.objectStore('heads').getAll());
-    return all.sort((a, b) => b.updated - a.updated);
-  },
-  async load(id, rev) {
-    const d = await db(), tx = d.transaction(['heads', 'revs']);
-    const head = await req(tx.objectStore('heads').get(id)); if (!head) return null;
-    const r = await req(tx.objectStore('revs').get(`${id}#${pad(rev || head.rev)}`)); if (!r) return null;
-    return { id, rev: rev || head.rev, head: head.rev, updated: r.updated, data: JSON.parse(r.json) };
-  },
-  // One transaction: the newest revision is read and the new one written together, so two tabs saving at once cannot
-  // both win. A base that is not the newest is a conflict, and nothing is written.
-  async save(id, baseRev, data) {
-    const d = await db(), tx = d.transaction(['heads', 'revs'], 'readwrite'), heads = tx.objectStore('heads'), revs = tx.objectStore('revs');
-    const json = JSON.stringify(data), now = Date.now();
-    let out = null;
-    const head = await req(heads.get(id));
-    if (head && head.rev !== baseRev) { out = { ok: false, conflict: true, rev: head.rev }; tx.abort(); await done(tx).catch(() => {}); return out; }
-    if (!head && baseRev > 0) { out = { ok: false, conflict: true, rev: 0 }; tx.abort(); await done(tx).catch(() => {}); return out; } // removed meanwhile
-    const rev = (head ? head.rev : 0) + 1;
-    revs.put({ json, updated: now, name: data.name }, `${id}#${pad(rev)}`);
-    heads.put({ id, rev, updated: now, name: data.name, scans: (data.scans || []).map((s) => s.file), shots: (data.shots || []).length, bytes: json.length }, id);
-    if (rev > KEEP) revs.delete(IDBKeyRange.upperBound(`${id}#${pad(rev - KEEP)}`)); // the oldest go
-    out = { ok: true, rev, updated: now };
-    await done(tx);
-    return out;
-  },
-  async history(id) {
-    const d = await db(), tx = d.transaction('revs'), out = [];
-    await new Promise((res, rej) => {
-      const c = tx.objectStore('revs').openCursor(IDBKeyRange.bound(`${id}#`, `${id}#\uffff`), 'prev');
-      c.onsuccess = () => { const cur = c.result; if (!cur) return res(); out.push({ rev: +cur.key.split('#')[1], updated: cur.value.updated, name: cur.value.name }); cur.continue(); };
-      c.onerror = () => rej(c.error);
-    });
-    return out;
-  },
-  async remove(id) {
-    const d = await db(), tx = d.transaction(['heads', 'revs'], 'readwrite');
-    tx.objectStore('heads').delete(id); tx.objectStore('revs').delete(IDBKeyRange.bound(`${id}#`, `${id}#\uffff`));
-    await done(tx);
-  },
-  async getMeta(k) { try { const d = await db(); return await req(d.transaction('meta').objectStore('meta').get(k)); } catch { return null; } },
-  async setMeta(k, v) { try { const d = await db(), tx = d.transaction('meta', 'readwrite'); tx.objectStore('meta').put(v, k); await done(tx); } catch { /* a preference only */ } },
-};
-
-// ---------- server (HTTP, the cloud path) ----------
-async function call(method, path, body) {
-  let r;
-  try { r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', credentials: 'same-origin' }); }
-  catch { const e = new Error('No connection to the TechVis server.'); e.offline = true; throw e; }
-  if (r.status === 409) return { conflict: true, ...(await r.json().catch(() => ({}))) };
-  // With accounts: signed out (the session ended, or the password was changed elsewhere), or not allowed (a viewer)
-  if (r.status === 401) { const e = new Error('You are signed out of the TechVis server.'); e.signedOut = true; throw e; }
-  if (r.status === 403) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'The server does not let you do that.'); e.forbidden = true; throw e; }
-  if (r.status === 404) return null;
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `The server said ${r.status}.`); }
-  return r.json();
-}
-const serverRepo = {
-  kind: 'server',
-  where: 'the TechVis server',
-  list: () => call('GET', 'api/projects').then((j) => (j ? j.projects : [])),
-  load: (id, rev) => call('GET', `api/projects/${encodeURIComponent(id)}${rev ? `?rev=${rev}` : ''}`),
-  async save(id, baseRev, data) {
-    const j = await call('PUT', `api/projects/${encodeURIComponent(id)}`, { baseRev, data });
-    if (!j) return { ok: false, gone: true }; // with accounts: that id is someone else's project
-    if (j && j.conflict) return { ok: false, conflict: true, rev: j.rev };
-    return { ok: true, rev: j.rev, updated: j.updated };
-  },
-  history: (id) => call('GET', `api/projects/${encodeURIComponent(id)}/history`).then((j) => (j ? j.history : [])),
-  remove: (id) => call('DELETE', `api/projects/${encodeURIComponent(id)}`),
-  getMeta: (k) => call('GET', `api/meta/${encodeURIComponent(k)}`).then((j) => (j ? j.value : null)).catch(() => null),
-  setMeta: (k, v) => call('PUT', `api/meta/${encodeURIComponent(k)}`, { value: v }).catch(() => {}),
-};
-
-// A review link (?review=<token>): the one project it opens, its newest version, view only. Nothing is saved.
-function reviewRepo(token) {
-  const base = `api/review/${encodeURIComponent(token)}`;
-  return {
-    kind: 'review', where: 'a review link', token,
-    list: async () => [],
-    async load() {
-      const r = await fetch(base, { cache: 'no-store' });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(new Error(j.error || `The server said ${r.status}.`), { forbidden: true });
-      return j;
-    },
-    save: async () => ({ ok: false, readOnly: true }),
-    history: async () => [], remove: async () => {}, getMeta: async () => null, setMeta: async () => {},
-  };
-}
-
-// The server answers api/health with { app: 'techvis-server' }. Anything else (a static host, no network): the browser.
-async function pickRepo() {
-  // The server marks the page it serves (server/server.mjs puts window.TECHVIS_SERVER in), so a static host is never asked.
-  if (typeof window !== 'undefined' && window.TECHVIS_SERVER && /^https?:$/.test(location.protocol)) {
-    try {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
-      const r = await fetch('api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
-      if (r.ok) {
-        const j = await r.json(), review = new URLSearchParams(location.search).get('review');
-        if (j && j.app === 'techvis-server') return review ? { repo: reviewRepo(review), server: j, review } : { repo: serverRepo, server: j };
-      }
-    } catch { /* no server */ }
-  }
-  return { repo: browserRepo, server: null };
-}
-
-// ---------- validation and migration (TV-04) ----------
-// A project from a file, the server or an older build is checked and filled out in a separate object before it can
-// take the place of the one open. Returns { ok, project, problems } where problems name what was wrong in plain words.
-const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
-const isVec = (a, n = 3) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(isNum);
-function checkProject(data) {
-  const problems = [];
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, problems: ['It is not a TechVis project.'] };
-  if (data.app !== 'techvis') return { ok: false, problems: ['It is not a TechVis project.'] };
-  const lists = ['scans', 'shots', 'props', 'notes', 'measures'];
-  for (const k of lists) if (data[k] != null && !Array.isArray(data[k])) problems.push(`Its ${k} are not a list.`);
-  if (problems.length) return { ok: false, problems };
-  const p = JSON.parse(JSON.stringify(data));
-  for (const k of lists) p[k] = p[k] || [];
-  if (typeof p.name !== 'string' || !p.name.trim()) p.name = 'Untitled recce';
-  p.scans = p.scans.filter((sc, i) => {
-    const bad = (why) => { problems.push(`Scan ${i + 1}${sc && sc.file ? ` (${sc.file})` : ''}: ${why}`); return false; };
-    if (!sc || typeof sc !== 'object') return bad('not a scan entry.');
-    if (typeof sc.file !== 'string' || !sc.file) return bad('it has no file name.');
-    if (typeof sc.id !== 'string' || !sc.id) sc.id = 'scan-' + Math.random().toString(36).slice(2, 9);
-    if (!isVec(sc.pos)) sc.pos = [0, 0, 0];
-    if (!isNum(sc.rotY)) sc.rotY = 0;
-    if (!isNum(sc.scale) || sc.scale <= 0) sc.scale = 1;
-    if (typeof sc.visible !== 'boolean') sc.visible = true;
-    if (typeof sc.up !== 'string') sc.up = 'zup';
-    if (!sc.name) sc.name = sc.file.replace(/\.[^.]+$/, '');
-    if (!sc.load || typeof sc.load !== 'object') sc.load = { stride: 1, sh: 'off', fast: false };
-    if (typeof sc.load.sh === 'boolean') sc.load.sh = sc.load.sh ? 'full' : 'off';
-    if (!isNum(sc.load.stride) || sc.load.stride < 1) sc.load.stride = 1;
-    if (!isNum(sc.count)) sc.count = 0;
-    return true;
-  });
-  p.shots = p.shots.filter((sh, i) => {
-    if (!sh || typeof sh !== 'object' || typeof sh.id !== 'string') { problems.push(`Shot ${i + 1}: not a shot.`); return false; }
-    if (!sh.rig && !(Array.isArray(sh.keys) && sh.keys.length)) { problems.push(`${sh.name || `Shot ${i + 1}`}: it has no camera.`); return false; }
-    return true;
-  });
-  p.props = p.props.filter((pr, i) => {
-    if (!pr || typeof pr !== 'object' || typeof pr.id !== 'string' || typeof pr.kind !== 'string') { problems.push(`Item ${i + 1}: not a person or a piece of kit.`); return false; }
-    if (!isVec(pr.pos)) { problems.push(`${pr.name || pr.kind}: it has no position.`); return false; }
-    if (!pr.p || typeof pr.p !== 'object') pr.p = {};
-    if (!isNum(pr.rotY)) pr.rotY = 0;
-    return true;
-  });
-  p.notes = p.notes.filter((n) => n && typeof n === 'object' && isVec(n.pos) || (problems.push('A note had no place in the scan.'), false));
-  p.measures = p.measures.filter((m) => m && typeof m === 'object' && isVec(m.a) && isVec(m.b) || (problems.push('A measurement had no ends.'), false));
-  if (p.look != null && (typeof p.look !== 'object' || Array.isArray(p.look))) { problems.push('Its colour settings were unreadable and are reset.'); p.look = {}; }
-  return { ok: true, project: p, problems };
-}
-
-// ---------- asset identity (TV-01) ----------
-// A scan is known by what is in it, never by its file name: its size and a fingerprint of three 1 MB pieces (start,
-// middle, end). Reading 3 MB takes milliseconds even for a 20 GB file. It tells two different locations both called
-// scan.ply apart, and finds a scan that was renamed. (The server also keeps a SHA-256 of the whole file.)
-const PIECE = 1 << 20;
-function mix(h, k) { k = Math.imul(k, 0xcc9e2d51); k = (k << 15) | (k >>> 17); k = Math.imul(k, 0x1b873593); h ^= k; h = (h << 13) | (h >>> 19); return (Math.imul(h, 5) + 0xe6546b64) | 0; }
-function hashBytes(u8, h1, h2) {
-  const n = u8.length & ~3, dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  for (let i = 0; i < n; i += 4) { const k = dv.getUint32(i, true); h1 = mix(h1, k); h2 = mix(h2, k ^ 0x5bd1e995); }
-  for (let i = n; i < u8.length; i++) { h1 = mix(h1, u8[i]); h2 = mix(h2, u8[i] + 7); }
-  return [h1, h2];
-}
-async function fingerprint(file) {
-  const size = file.size, at = [0, Math.max(0, Math.floor(size / 2) - PIECE / 2), Math.max(0, size - PIECE)];
-  let h1 = size | 0, h2 = Math.floor(size / 4294967296) | 0;
-  for (const a of at) { const u8 = new Uint8Array(await file.slice(a, Math.min(size, a + PIECE)).arrayBuffer()); [h1, h2] = hashBytes(u8, h1, h2); }
-  const hex = (x) => (x >>> 0).toString(16).padStart(8, '0');
-  return `fp1-${size}-${hex(h1)}${hex(h2)}`;
-}
-// Is this file the scan this entry was made from? fp: by fingerprint. An entry from before fingerprints: by size, and
-// by splat count where the caller knows it. 'unknown' only when the entry holds nothing to compare.
-function sameScan(sc, file, fp) {
-  if (sc.fp) return sc.fp === fp ? 'yes' : 'no';
-  if (sc.bytes != null) return sc.bytes === file.size ? 'likely' : 'no';
-  return 'unknown';
-}
-
-// ---------- the SHA-256 of a whole file, read in pieces (the server names scans by it) ----------
-// A fingerprint (above) is quick but only samples the file: a scan edited in place can keep it. Before a scan is taken
-// as one the server already has, the whole file is hashed. Pieces of 8 MB, so a gigabyte scan never sits in memory twice.
-const K256 = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
-async function sha256File(file, onProgress) {
-  const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]), W = new Uint32Array(64);
-  const block = (dv, o) => {
-    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
-    for (let i = 16; i < 64; i++) {
-      const x = W[i - 15], y = W[i - 2];
-      W[i] = W[i - 16] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + W[i - 7] + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10));
-    }
-    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-    for (let i = 0; i < 64; i++) {
-      const t1 = (h + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K256[i] + W[i]) | 0;
-      const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-    }
-    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
-  };
-  const size = file.size, CH = 8 << 20;
-  let carry = new Uint8Array(0);
-  for (let at = 0; at < size; at += CH) {
-    const piece = new Uint8Array(await file.slice(at, Math.min(size, at + CH)).arrayBuffer());
-    let buf = piece;
-    if (carry.length) { buf = new Uint8Array(carry.length + piece.length); buf.set(carry); buf.set(piece, carry.length); }
-    const n = buf.length - (buf.length % 64), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-    for (let o = 0; o < n; o += 64) block(dv, o);
-    carry = buf.slice(n);
-    if (onProgress) onProgress(Math.min(size, at + CH) / size);
-  }
-  const tail = new Uint8Array(((carry.length + 9 + 63) >> 6) << 6), bits = size * 8, dt = new DataView(tail.buffer);
-  tail.set(carry); tail[carry.length] = 0x80;
-  dt.setUint32(tail.length - 8, Math.floor(bits / 4294967296)); dt.setUint32(tail.length - 4, bits >>> 0);
-  for (let o = 0; o < tail.length; o += 64) block(dt, o);
-  return Array.from(H, (x) => x.toString(16).padStart(8, '0')).join('');
-}
-
-return { KEEP, browserRepo, serverRepo, reviewRepo, pickRepo, checkProject, fingerprint, sameScan, sha256File };
-})();
 // ---- src/merge.js ----
 const __tvm_merge = (() => {
 
@@ -15209,6 +15542,250 @@ function sidecar(cut) {
 
 return { rateOf, frames, timecode, tcFrames, CAMERA, reelName, edl, fcpxml, sidecar };
 })();
+// ---- src/practice.js ----
+const __tvm_practice = (() => {
+
+// The practice room: a small made-up loft, drawn in code as a Gaussian splat scan, so anyone can try TechVis (and take the
+// tutorial, tour.js) without a scan of their own. Nothing is fetched, so it works from a file and with no connection.
+// It is always the same room, so a project made in it finds it again when it is reopened.
+const PRACTICE_FILE = 'Practice room.ply';
+
+const PROPS = ['x', 'y', 'z', 'f_dc_0', 'f_dc_1', 'f_dc_2', 'opacity', 'scale_0', 'scale_1', 'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3'];
+const C0 = 0.28209479177387814, R2 = Math.SQRT1_2;
+// Which way a flat splat faces: its thin side is its own z.
+const FACE = { x: [R2, 0, R2, 0], y: [R2, R2, 0, 0], z: [1, 0, 0, 0] };
+
+function room() {
+  const out = [];
+  let seed = 20241224;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  // A flat patch facing `ax` at `at`, from (u0, v0) to (u1, v1) on its other two axes, one splat every `s` metres.
+  // They overlap enough that a click cannot slip between two of them (at 0.62 one in fifty did).
+  // paint(u, v) gives the colour, or null for a hole (a window, a door).
+  const patch = (ax, at, u0, v0, u1, v1, s, paint) => {
+    const nu = Math.max(1, Math.round((u1 - u0) / s)), nv = Math.max(1, Math.round((v1 - v0) / s)), du = (u1 - u0) / nu, dv = (v1 - v0) / nv, sc = Math.log(Math.max(du, dv) * 0.76), q = FACE[ax];
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const u = u0 + (i + 0.5 + (rnd() - 0.5) * 0.12) * du, v = v0 + (j + 0.5 + (rnd() - 0.5) * 0.12) * dv;
+      const c = paint(u, v); if (!c) continue;
+      const k = 0.96 + rnd() * 0.08, p = ax === 'x' ? [at, u, v] : ax === 'y' ? [u, at, v] : [u, v, at];
+      out.push([...p, (c[0] * k - 0.5) / C0, (c[1] * k - 0.5) / C0, (c[2] * k - 0.5) / C0, 5, sc, sc, Math.log(0.004), ...q]);
+    }
+  };
+  // A box standing in the room, lit a little from above and from the windows' side.
+  const box = (a, b, c, s = 0.03) => {
+    patch('z', b[2], a[0], a[1], b[0], b[1], s, () => mul(c, 1.12));
+    patch('x', b[0], a[1], a[2], b[1], b[2], s, () => mul(c, 0.98)); patch('x', a[0], a[1], a[2], b[1], b[2], s, () => mul(c, 0.78));
+    patch('y', b[1], a[0], a[2], b[0], b[2], s, () => mul(c, 0.88)); patch('y', a[1], a[0], a[2], b[0], b[2], s, () => mul(c, 0.84));
+  };
+  const X = 5, Y = 4, H = 3.2; // ten metres by eight, 3.2 high
+  const near = (d) => 0.72 + 0.28 * Math.min(1, d / 0.8); // darker into the corners
+  const WIN = [[-2.9, -1.3], [-0.8, 0.8], [1.3, 2.9]];
+  // Floor: boards, with the light of the three windows lying across them.
+  const tone = Array.from({ length: 60 }, () => 0.86 + rnd() * 0.24);
+  patch('z', 0, -X, -Y, X, Y, 0.036, (x, y) => {
+    const b = Math.floor((y + Y) / 0.16), gap = (y + Y) / 0.16 - b < 0.07, joint = Math.abs(((x + X + b * 0.83) % 2.1) - 0.02) < 0.02;
+    let c = mul([0.55, 0.4, 0.27], (gap || joint ? 0.55 : tone[b % 60]) * near(Math.min(X - Math.abs(x), Y - Math.abs(y))));
+    const slant = y + (X - x) * 0.25; // the light falls at an angle
+    if (x > 1.2 && x < 4.4 && WIN.some(([p, q]) => slant > p + 0.1 && slant < q - 0.1)) c = [c[0] * 1.5 + 0.1, c[1] * 1.45 + 0.07, c[2] * 1.35 + 0.02];
+    return c;
+  });
+  // Ceiling, with beams.
+  patch('z', H, -X, -Y, X, Y, 0.08, () => [0.62, 0.61, 0.58]);
+  for (const x of [-3, -1, 1, 3]) { patch('z', H - 0.22, x - 0.1, -Y, x + 0.1, Y, 0.05, () => [0.32, 0.24, 0.18]); for (const s of [-0.1, 0.1]) patch('x', x + s, -Y, H - 0.22, Y, H, 0.05, () => [0.36, 0.27, 0.2]); }
+  // The far wall: brick, and three tall windows.
+  patch('x', X, -Y, 0, Y, H, 0.036, (y, z) => {
+    const w = WIN.find(([p, q]) => y > p && y < q);
+    if (w && z > 0.75 && z < 2.75) {
+      const mid = Math.abs(y - (w[0] + w[1]) / 2) < 0.035 || Math.abs(z - 1.75) < 0.035, edge = Math.min(y - w[0], w[1] - y, z - 0.75, 2.75 - z) < 0.06;
+      return mid || edge ? [0.16, 0.17, 0.18] : [0.8 + z * 0.05, 0.9 + z * 0.02, 0.97];
+    }
+    const row = Math.floor(z / 0.09), col = (y + Y) / 0.24 + (row % 2) * 0.5, mortar = z / 0.09 - row < 0.14 || col - Math.floor(col) < 0.06;
+    return mul(mortar ? [0.6, 0.55, 0.5] : [0.6, 0.31, 0.23], near(Math.min(z, H - z, Y - Math.abs(y))) * (mortar ? 1 : 0.85 + ((row * 7 + Math.floor(col) * 13) % 10) * 0.03));
+  });
+  // The wall behind you, with a door.
+  patch('x', -X, -Y, 0, Y, H, 0.045, (y, z) => {
+    if (y > -0.5 && y < 0.5 && z < 2.1) return Math.min(y + 0.5, 0.5 - y, 2.1 - z) < 0.07 ? [0.9, 0.88, 0.84] : y > 0.32 && y < 0.4 && Math.abs(z - 1) < 0.05 ? [0.75, 0.62, 0.35] : [0.2, 0.36, 0.38];
+    return mul(z < 0.12 ? [0.88, 0.86, 0.82] : [0.72, 0.68, 0.62], near(Math.min(z + 0.3, H - z, Y - Math.abs(y))));
+  });
+  // The two side walls: plaster over a painted lower half, with pictures on one of them.
+  const PICS = [[-3.4, -2.3, [0.85, 0.5, 0.2]], [-1.7, -0.9, [0.2, 0.42, 0.55]], [-0.3, 0.9, [0.78, 0.74, 0.62]]];
+  for (const y of [-Y, Y]) patch('y', y, -X, 0, X, H, 0.042, (x, z) => {
+    const p = y > 0 && z > 1.25 && z < 2.15 && PICS.find((q) => x > q[0] && x < q[1]);
+    if (p) return Math.min(x - p[0], p[1] - x, z - 1.25, 2.15 - z) < 0.05 ? [0.13, 0.13, 0.14] : z < 1.6 ? mul(p[2], 0.7) : p[2];
+    return mul(z < 0.12 ? [0.88, 0.86, 0.82] : z < 1.05 ? [0.3, 0.42, 0.42] : z < 1.09 ? [0.2, 0.3, 0.3] : [0.74, 0.71, 0.65], near(Math.min(z + 0.3, H - z, X - Math.abs(x))));
+  });
+  // A rug left clear to act on, a sofa under the windows, a low table to one side, a floor lamp.
+  patch('z', 0.012, 2.1, -1.6, 4.0, 1.6, 0.03, (x, y) => (Math.min(x - 2.1, 4.0 - x, y + 1.6, 1.6 - y) < 0.12 ? [0.82, 0.76, 0.64] : Math.abs(((x + y) % 0.5 + 0.5) % 0.5 - 0.25) < 0.05 ? [0.78, 0.6, 0.4] : [0.5, 0.2, 0.17]));
+  box([3.75, -1.2, 0.1], [4.6, 1.2, 0.44], [0.2, 0.38, 0.42]); box([4.42, -1.2, 0.44], [4.7, 1.2, 0.85], [0.19, 0.35, 0.39]);
+  for (const y of [-1.38, 1.2]) box([3.75, y, 0.1], [4.7, y + 0.18, 0.62], [0.18, 0.34, 0.38]);
+  box([4.2, -1.0, 0.44], [4.4, -0.55, 0.78], [0.86, 0.56, 0.22]);
+  box([3.3, -2.8, 0.36], [4.5, -2.1, 0.41], [0.6, 0.44, 0.29]); for (const x of [3.34, 4.42]) for (const y of [-2.76, -2.18]) box([x, y, 0], [x + 0.04, y + 0.04, 0.36], [0.2, 0.2, 0.2], 0.02);
+  box([4.2, 2.2, 0], [4.24, 2.24, 1.5], [0.2, 0.2, 0.2], 0.02); box([4.02, 2.02, 1.5], [4.42, 2.42, 1.85], [0.98, 0.88, 0.66], 0.025);
+  // A kitchen counter along one side, shelves of books on the other, two posts.
+  box([-2.2, -3.98, 0], [1.6, -3.4, 0.9], [0.86, 0.85, 0.82], 0.035); box([-2.24, -3.98, 0.9], [1.64, -3.36, 0.94], [0.35, 0.28, 0.22]);
+  box([0.2, -3.85, 0.94], [0.5, -3.6, 1.2], [0.75, 0.2, 0.16], 0.025);
+  box([-4.6, -3.98, 0], [-3.9, -3.3, 1.9], [0.78, 0.8, 0.82], 0.035);
+  box([1.5, 3.66, 0], [1.54, 3.98, 2.1], [0.42, 0.3, 0.2]); box([3.3, 3.66, 0], [3.34, 3.98, 2.1], [0.42, 0.3, 0.2]);
+  for (let k = 0; k < 5; k++) {
+    const z = 0.06 + k * 0.5; box([1.5, 3.66, z], [3.34, 3.98, z + 0.03], [0.46, 0.33, 0.22]);
+    if (k < 4) for (let x = 1.58; x < 3.2;) { const w = 0.035 + rnd() * 0.035, t = 0.24 + rnd() * 0.12, c = [[0.7, 0.25, 0.2], [0.2, 0.35, 0.5], [0.85, 0.75, 0.55], [0.25, 0.42, 0.32], [0.55, 0.45, 0.6]][Math.floor(rnd() * 5)]; if (rnd() > 0.12) box([x, 3.72, z + 0.03], [x + w - 0.006, 3.94, z + 0.03 + t], c, 0.03); x += w; }
+  }
+  for (const y of [-2.6, 2.6]) box([-0.95, y - 0.11, 0], [-0.73, y + 0.11, H], [0.24, 0.26, 0.28], 0.035);
+  return out;
+}
+
+let made = null;
+function practiceFile() {
+  if (made) return made;
+  const pts = room(), n = PROPS.length;
+  const head = new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\ncomment TechVis practice room, metres, Z up\nelement vertex ${pts.length}\n${PROPS.map((p) => `property float ${p}`).join('\n')}\nend_header\n`);
+  const body = new DataView(new ArrayBuffer(pts.length * n * 4));
+  pts.forEach((p, i) => { for (let k = 0; k < n; k++) body.setFloat32((i * n + k) * 4, p[k], true); });
+  made = new File([head, body.buffer], PRACTICE_FILE, { type: 'application/octet-stream' });
+  made.splats = pts.length;
+  return made;
+}
+
+return { PRACTICE_FILE, practiceFile };
+})();
+// ---- src/tour.js ----
+const __tvm_tour = (() => {
+const { h, icon } = __tvm_core;
+// The tutorial: a card beside the real control that asks you to click it, and moves on once you have. It runs over the
+// app as it is, so what you learn is the app itself. main.js makes one (createTour) and hands it what it needs (app).
+//
+// A step: { id, ch, title, act, why, target, dock, prep, base, done, auto, hold }
+//   act      what to do, one line. why: what it is for.
+//   target   the control to point at: () => an element, or null. dock 'bl' or 'br': the card sits in that corner of the
+//            window, for steps done in the view itself (view: true) or in a dialog: 'bl' is over the left panel, clear
+//            of the picture. clear: nothing is darkened, for steps where the picture is what you look at.
+//   prep     puts the app where the step can be done. It does nothing when it is there already, so Back, a chapter
+//            picked by hand and "Take me back to it" all use it.
+//   base     what is remembered as the step begins; done(base) says it has been done. auto does it for you.
+// Nothing is locked: every other control works all the while, and the cross ends it at any point.
+// import { h, icon } from './core.js';
+
+const TICK = 120;
+
+function createTour({ ui, saveUi, steps, chapters, begin, finish, cleanup, elsewhere }) {
+  let at = -1, base = null, timer = 0, lostFor = 0, going = 0, busy = false, info = null, key = '';
+  const layer = h('div', { id: 'tour', hidden: true }), ring = h('i', { class: 'tour-ring', hidden: true });
+  const card = h('div', { class: 'tour-card', role: 'dialog', 'aria-labelledby': 'tourT', 'aria-live': 'polite' });
+  layer.append(ring, card); document.body.append(layer);
+  const running = () => at >= 0, step = () => steps[at];
+  const val = (x) => (typeof x === 'function' ? x() : x);
+  const b = (label, fn, cls = '', title) => h('button', { class: 'btn ' + cls, title, onclick: fn }, label);
+  const shut = (fn, title) => h('button', { class: 'btn ghost x tour-x', title, 'aria-label': title, onclick: fn }, icon('close'));
+
+  // ---------- where the card goes ----------
+  const box = (el) => { if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth ? r : null; };
+  const meet = (a, r) => Math.max(0, Math.min(a.x + a.w, r.right) - Math.max(a.x, r.left)) * Math.max(0, Math.min(a.y + a.h, r.bottom) - Math.max(a.y, r.top));
+  function place(r) {
+    const w = card.offsetWidth, hh = card.offsetHeight, W = innerWidth, H = innerHeight, G = 16, M = 12, s = running() ? step() : null;
+    const fit = (x, y) => ({ x: Math.max(M, Math.min(W - w - M, x)), y: Math.max(M, Math.min(H - hh - M, y)), w, h: hh });
+    let p;
+    if (!s || at === steps.length) p = fit((W - w) / 2, (H - hh) / 2);
+    else if (W < 640) p = fit((W - w) / 2, r && !val(s.view) && r.top > H / 2 ? M : H); // a phone: the half the control is not in
+    else if (val(s.dock) || !r) { const st = box(document.getElementById(document.getElementById('left') ? 'left' : 'stage')) || { bottom: H }; p = val(s.dock) === 'br' ? fit(W, H) : fit(M, st.bottom - hh - M); }
+    else { // below, to the right, to the left, above: the first that leaves the control clear
+      const c = [fit(r.left + r.width / 2 - w / 2, r.bottom + G), fit(r.right + G, r.top - 8), fit(r.left - w - G, r.top - 8), fit(r.left + r.width / 2 - w / 2, r.top - hh - G)];
+      p = c.find((q) => meet(q, r) === 0) || c.reduce((a, q) => (meet(q, r) < meet(a, r) ? q : a));
+    }
+    const k = [Math.round(p.x), Math.round(p.y)].join(); if (k !== card.dataset.at) { card.dataset.at = k; card.style.left = `${Math.round(p.x)}px`; card.style.top = `${Math.round(p.y)}px`; }
+  }
+  function point() {
+    const s = step(), el = s.target ? s.target() : null, r = box(el), show = !!r && !val(s.view);
+    if (ring.hidden === show) ring.hidden = !show;
+    ring.classList.toggle('clear', !!val(s.clear));
+    if (show) { const k = [r.left - 5, r.top - 5, r.width + 10, r.height + 10].map(Math.round), t = k.join(); if (t !== ring.dataset.at) { ring.dataset.at = t; Object.assign(ring.style, { left: k[0] + 'px', top: k[1] + 'px', width: k[2] + 'px', height: k[3] + 'px' }); } }
+    place(r);
+    return !!r;
+  }
+
+  // ---------- the card ----------
+  function draw(state = '') { // state: 'done' for the moment after it was done, 'lost' while its control is not on screen
+    const s = step(), k = s.id + state + busy; if (k === key) return; key = k;
+    const c = chapters.findIndex((x) => x.id === s.ch);
+    card.className = 'tour-card' + (state ? ' ' + state : '');
+    card.replaceChildren(
+      h('div', { class: 'tour-top' }, h('span', { class: 'eyebrow' }, chapters[c].name), h('span', { class: 'tour-n' }, `${at + 1} of ${steps.length}`), shut(stop, 'End the tutorial. The Tutorial button, top right, starts it again')),
+      h('div', { class: 'tour-bar', 'aria-hidden': 'true' }, chapters.map((x, i) => { const own = steps.filter((q) => q.ch === x.id), k0 = steps.indexOf(own[0]); return h('i', { style: { flex: String(own.length) } }, h('b', { style: { width: `${i < c ? 100 : i > c ? 0 : ((at - k0 + (state === 'done' ? 1 : 0)) / own.length) * 100}%` } })); })),
+      h('h3', { id: 'tourT' }, state === 'done' ? h('span', { class: 'tour-ok' }, icon('check')) : null, val(s.title)),
+      h('p', { class: 'tour-do' }, val(s.act)), h('p', { class: 'tour-why' }, val(s.why)),
+      h('div', { class: 'tour-foot' }, b('Back', () => go(at - 1, -1), 'sm ghost', 'The step before'), h('span', { class: 'sp' }),
+        state === 'done' ? null : state === 'lost' ? b('Take me back to it', () => go(at), 'sm pri', 'Puts the app where this step is done') : h('button', { class: 'btn sm', title: 'Does this step for you and moves on', disabled: busy, onclick: auto }, 'Do it for me')));
+    card.querySelector('.tour-foot .btn').disabled = at === 0;
+  }
+
+  // ---------- running ----------
+  async function go(i, dir = 1) {
+    while (i >= 0 && i < steps.length && steps[i].when && !steps[i].when()) i += dir; // not for this visit (no practice room needed, or no touch)
+    if (i < 0) i = steps.findIndex((s) => !s.when || s.when());
+    if (i >= steps.length) return end();
+    const mine = ++going;
+    clearInterval(timer); at = i; layer.hidden = false; lostFor = 0; busy = false; key = ''; info = null;
+    ui.tourAt = steps[i].id; saveUi();
+    const s = step(); if (s.prep) await s.prep();
+    if (mine !== going) return;
+    base = s.base ? s.base() : null;
+    const el = s.target && !val(s.view) && s.target(); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    draw(); point();
+    timer = setInterval(tick, TICK);
+  }
+  function tick() {
+    const s = step(); if (!s) return;
+    let ok = false; try { ok = s.done(base); } catch { ok = false; } // what it asks about can be gone for a moment, between two redraws
+    if (ok) { clearInterval(timer); draw('done'); point(); const mine = going; setTimeout(() => { if (mine === going) go(at + 1); }, s.hold || 700); return; }
+    const seen = point(); lostFor = seen || busy ? 0 : lostFor + TICK;
+    draw(lostFor > 900 ? 'lost' : '');
+  }
+  async function auto() {
+    const s = step(), mine = going; busy = true; draw();
+    try { await s.auto(base); } catch (err) { console.warn('tutorial:', err); }
+    if (mine === going) { busy = false; draw(); }
+  }
+  function off() { going++; clearInterval(timer); at = -1; info = null; key = ''; layer.hidden = true; ring.hidden = true; document.removeEventListener('keydown', esc, true); }
+  function stop() { const more = cleanup(); if (more) return last(more); off(); finish('stopped'); }
+  function end() { ui.tourAt = null; ui.tour = 'done'; saveUi(); last(null); }
+  const esc = (e) => { if (e.key === 'Escape' && info) { e.stopPropagation(); e.preventDefault(); info.esc(); } };
+  // A card in the middle: the first, the last, and what to do with what was added.
+  function middle(it) {
+    clearInterval(timer); going++; at = -1; info = it; key = ''; layer.hidden = false; ring.hidden = true; card.className = 'tour-card mid';
+    card.replaceChildren(shut(it.esc, 'Close'), h('span', { class: 'eyebrow' }, it.eyebrow), h('h2', { id: 'tourT' }, it.title), ...it.body, h('div', { class: 'tour-foot' }, it.left || null, h('span', { class: 'sp' }), it.right));
+    place(null); document.removeEventListener('keydown', esc, true); document.addEventListener('keydown', esc, true);
+    const p = card.querySelector('.pri'); if (p) p.focus({ preventScroll: true });
+  }
+  async function start(id) {
+    off(); if (!(await begin())) return;
+    ui.tour = ui.tour || 'started'; saveUi();
+    go(Math.max(0, steps.findIndex((s) => s.id === id)));
+  }
+  // The way in. first: nobody has been here before, so it says hello; from the Tutorial button it also lists the parts.
+  function open(first) {
+    if (first) { ui.tour = 'offered'; saveUi(); }
+    const on = ui.tourAt && steps.find((s) => s.id === ui.tourAt), resume = !first && on && on !== steps[0] ? on : null;
+    middle({ eyebrow: first ? 'Welcome to TechVis' : 'Tutorial', title: first ? 'New here? Learn it by doing.' : 'Learn TechVis by doing',
+      body: [h('p', { class: 'tour-lead' }, first ? 'A short tutorial points at each control and asks you to try it, in a practice room that comes with the app. About five minutes, and you can stop at any point.' : 'Each step points at a control and asks you to try it. Go through it all in about five minutes, or pick the part you want.'),
+        first ? null : h('div', { class: 'tour-parts' }, chapters.map((c, i) => h('button', { class: 'tour-part', onclick: () => start(steps.find((s) => s.ch === c.id && (!s.when || s.when())).id) }, h('i', null, i + 1), h('span', null, h('b', null, c.name), h('small', null, c.about)))))].filter(Boolean),
+      left: first ? b('Not now', off, 'ghost', 'The Tutorial button, top right, starts it whenever you like') : null,
+      right: [resume ? b('Carry on where I stopped', () => start(resume.id), '', `At: ${val(resume.title)}`) : null, b(first ? 'Start the tutorial' : 'Start from the beginning', () => start(), 'pri')], esc: off });
+    // Whoever starts on something of their own (drops a scan, opens a dialog) has answered: it gets out of the way.
+    timer = setInterval(() => { if (elsewhere()) off(); }, TICK);
+  }
+  function last(more) { // more: { title, text } when it was ended early with things added
+    const f = finish('ask', !!more), close = (fn) => async () => { off(); if (fn) await fn(); };
+    middle({ eyebrow: 'Tutorial', title: more ? 'Tutorial ended' : 'That is all of it', esc: close(f.esc),
+      body: [h('p', { class: 'tour-lead' }, more ? '' : 'You can get around, set a scene, make and move shots, cut them together and take them to the crew. '), h('p', { class: 'tour-lead' }, f.text),
+        h('p', { class: 'tour-why' }, 'The Tutorial button, top right, brings this back at any time, whole or one part at a time. The ? beside it lists every key.')].filter((x) => x.textContent),
+      left: f.other ? b(f.other.name, close(f.other.go), '', f.other.tip) : null, right: b(f.main.name, close(f.main.go), 'pri', f.main.tip) });
+  }
+  window.addEventListener('resize', () => { if (!layer.hidden) { if (running()) point(); else place(null); } });
+  return { open, start, stop, off, running, welcome: () => !!info, at: () => (running() ? step().id : null), auto: () => (running() ? auto() : null), steps };
+}
+
+return { createTour };
+})();
 // ---- src/main.js ----
 const __tvm_main = (() => {
 const THREE = __TVV.three;
@@ -15233,6 +15810,8 @@ const MG = __tvm_merge;
 const SUN = __tvm_sun;
 const SCH = __tvm_schedule;
 const ED = __tvm_editorial;
+const { practiceFile, PRACTICE_FILE } = __tvm_practice;
+const { createTour } = __tvm_tour;
 const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoints, rebuildHelpers, syncFx, setupGizmo, updateLabels, applyView, tiltPanRoll } = __tvm_items;
 // TechVis: actions, panels, keyboard, project files.
 // import * as THREE from 'three';
@@ -15257,6 +15836,8 @@ const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoint
 // import * as SUN from './sun.js';
 // import * as SCH from './schedule.js';
 // import * as ED from './editorial.js';
+// import { practiceFile, PRACTICE_FILE } from './practice.js';
+// import { createTour } from './tour.js';
 // import { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoints, rebuildHelpers, syncFx, setupGizmo, updateLabels, applyView, tiltPanRoll } from './items.js';
 
 const S = () => A.S;
@@ -15264,12 +15845,12 @@ const U = A.U;
 // Where the project is kept: see "where the project is kept (store.js)" further down.
 // ---------- the app's own errors (Phase 2.6): sent to the server this page came from, where its admin sees them on
 // /server.html; in the static edition kept in this browser only (Settings, Advanced), never sent anywhere ----------
-const ERR_KEY = 'techvis102.errors', errSeen = new Set(), errWaiting = [];
+const ERR_KEY = 'techvis103.errors', errSeen = new Set(), errWaiting = [];
 let errWhere = null, errSent = 0; // null until the boot knows whether there is a server
 function reportError(message, stack, where) {
   message = String(message || ''); if (!message || /^Script error\.?$|ResizeObserver loop/.test(message)) return; // a cross-origin script's, and a browser notice that is not an error
   const key = message + '|' + String(stack || '').slice(0, 200); if (errSeen.has(key) || errSeen.size > 100) return; errSeen.add(key);
-  const e = { at: Date.now(), message: message.slice(0, 500), stack: String(stack || '').slice(0, 4000), where: String(where || '').slice(0, 300), build: '1.0.2' };
+  const e = { at: Date.now(), message: message.slice(0, 500), stack: String(stack || '').slice(0, 4000), where: String(where || '').slice(0, 300), build: '1.0.3' };
   if (errWhere === null) { errWaiting.push(e); return; }
   if (errWhere === 'server') { if (errSent++ < 30) fetch('api/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e) }).catch(() => {}); return; }
   try { const list = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); list.unshift(e); localStorage.setItem(ERR_KEY, JSON.stringify(list.slice(0, 50))); } catch { /* private window */ }
@@ -15785,7 +16366,9 @@ function duplicateSel() {
   commit();
   if (t === 'shot' && U.look) enterLook(c.id); else select(t, c.id);
 }
+let travels = 0; // for the tutorial's Travel step
 function flyTo(point, dist = 3) {
+  travels++;
   if (U.look) exitLook();
   const wasPlan = U.plan; if (wasPlan) { VW.enterPlan(false); refresh(); } // tabs, roof cut and view tag follow
   const dir = point.clone().sub(cam.position); const d = dir.length(); if (d < 1e-3) return;
@@ -16466,7 +17049,7 @@ function playbookMenu(openId, again) {
   drawCast(); draw();
   if (!pbOpen) search.focus();
 }
-const BUILD_NAME = 'Build 1.0.2';
+const BUILD_NAME = 'Build 1.0.3';
 $('.brand .build').textContent = BUILD_NAME;
 function renderBarRight() {
   const busy = !!U.recording;
@@ -16474,6 +17057,7 @@ function renderBarRight() {
     h('button', { class: 'btn ghost icon', title: 'Undo (Ctrl+Z)', disabled: busy || !canUndo(), onclick: () => undo() }, icon('undo')),
     h('button', { class: 'btn ghost icon', title: 'Redo (Ctrl+Shift+Z)', disabled: busy || !canRedo(), onclick: () => redo() }, icon('redo')),
     h('button', { class: 'btn ghost icon', title: 'How to get around, and every key (?)', onclick: showHelp }, icon('help')),
+    store.review ? null : h('button', { class: 'btn', id: 'tourBtn', disabled: busy, 'aria-label': 'Tutorial', title: 'Tutorial: learn TechVis by doing, from the beginning or one part at a time', onclick: () => tour.open() }, icon('learn'), h('span', null, 'Tutorial')),
     h('button', { class: 'btn' + (store.state === 'failed' ? ' dirty' : ''), disabled: busy, 'data-menu': 'file', title: store.state === 'failed' ? 'New, open and save the project. The dot: the latest changes are not saved' : 'New, open, recent projects and a copy as a file', onclick: (e) => fileMenu(e.currentTarget) }, 'File', icon('down')),
     h('button', { class: 'btn', disabled: busy, title: 'Video, shot list, floor plan and frames', onclick: exportDialog }, icon('export'), 'Export'),
     store.me ? h('button', { class: 'btn ghost icon', id: 'accountBtn', 'aria-label': 'Account', title: `${store.me.user.name} (${store.me.user.email}): your teams, invitations and sign out. Opens in a new tab.`, onclick: () => window.open('/account.html', '_blank', 'noopener') }, icon('person')) : null,
@@ -16488,6 +17072,7 @@ function dropUndoToast() { if (toast.undo) { toast.undo = false; $('#toast').hid
 hooks.history = () => {
   const b = $('#barRight').children; if (b.length > 1 && !U.recording) { b[0].disabled = !canUndo(); b[1].disabled = !canRedo(); }
   dropUndoToast();
+  tourSaw();
 };
 // The project file this window saves a copy to once it has been saved (Chrome asks where the first time). The project
 // itself is kept in the project store a moment after every change (see "where the project is kept").
@@ -16515,10 +17100,11 @@ function fileMenu(anchor) {
 // ---------- settings: the things set once, or now and then ----------
 // The gear at the top right. Units, labels, text size and the explanations, then an Advanced part: picture quality,
 // the copies of big scans kept on this computer, and the curve editor in the timeline.
-// 1.0.2 keeps its own settings (techvis102.*) so it never changes 1.0.1's on the same site. 1.0.1's are read once as a start.
-const ADV_KEY = 'techvis102.advanced';
-const readOld = (k, old) => { try { const v = localStorage.getItem(k); return v != null ? v : localStorage.getItem(old); } catch { return null; } };
+// 1.0.3 keeps its own settings (techvis103.*) so it never changes an older build's on the same site. 1.0.2's, or else 1.0.1's, are read as a start.
+const ADV_KEY = 'techvis103.advanced';
+const readOld = (...ks) => { try { for (const k of ks) { const v = localStorage.getItem(k); if (v != null) return v; } } catch { /* private window */ } return null; };
 const QNAME = { fast: 'Smooth', balanced: 'Balanced', best: 'Sharp' };
+const SOFT_TIP = 'Your browser is drawing without the graphics card, so moving through a scan cannot be smooth. In the browser\'s settings, under System, turn on graphics acceleration (also called hardware acceleration), then restart the browser. On a remote desktop, open TechVis on your own computer instead.';
 const SLOW_TIP = 'The picture is drawing slowly on this computer. What helps: load the scan with Faster for laptops (select the scan, then Detail), or set Picture quality to Smooth in Settings. Closing other browser tabs and plugging a laptop in help too.';
 function settingsMenu(anchor) {
   if (menu.close) return closeMenu();
@@ -16532,7 +17118,7 @@ function drawSettings(m) {
   const store = h('p', { class: 'tip' });
   m.replaceChildren(...flat([ /* the DOM's own replaceChildren would write a null or a list out as text */
     h('div', { class: 'mhead' }, 'Settings'),
-    VW.view.slow ? h('div', { class: 'set-slow' }, h('b', null, 'Running slowly'), h('p', null, SLOW_TIP),
+    VW.view.slow ? h('div', { class: 'set-slow' }, h('b', null, 'Running slowly'), h('p', null, VW.softwareDrawn() ? SOFT_TIP : SLOW_TIP),
       plys.length ? h('div', { class: 'btns' }, plys.map((sc) => btn(`Load ${sc.name} faster`, () => { closeMenu(); setScanDetail(sc, true); }, 'sm', 'Loads the scan again with fewer splats: Faster for laptops'))) : null) : null,
     line('Units', seg([{ v: 'm', name: 'Metres' }, { v: 'ft', name: 'Feet' }], () => S().units, (v) => { S().units = v; commit(); refresh(); })),
     h('div', { class: 'set-checks' },
@@ -16540,8 +17126,8 @@ function drawSettings(m) {
       check('Larger text', () => !!ui.big, (v) => { ui.big = v; saveUi(); document.documentElement.classList.toggle('big', v); refresh(); }, 'Bigger words and buttons everywhere'),
       check('Show the explanations', () => ui.tips !== false, (v) => { ui.tips = v; saveUi(); renderRight(); renderCut(); }, 'The grey lines under the controls in the side panels that say what each one does')),
     h('div', { class: 'mhead' }, 'Advanced'),
-    line('Picture quality', seg([{ v: 'auto', name: 'Auto', title: 'Picks for this computer, and eases off when the picture runs slowly' }, { v: 'fast', name: 'Smooth', title: 'Lightest: smooth on most laptops' }, { v: 'balanced', name: 'Balanced' }, { v: 'best', name: 'Sharp', title: 'More detail while moving. Needs a strong graphics card' }], () => U.quality, (v) => { VW.setQuality(v); ui.quality = v; saveUi(); drawSettings(m); }),
-      U.quality === 'auto' ? `Auto picks for this computer and eases off when the picture runs slowly. Now: ${QNAME[VW.qualityNow()]}. The view always sharpens when the camera stops.` : 'The view sharpens to full detail whenever the camera stops. Sharp keeps more detail while moving and needs a strong graphics card.'),
+    line('Picture quality', seg([{ v: 'auto', name: 'Auto', title: 'Picks for this computer' }, { v: 'fast', name: 'Smooth', title: 'Lightest' }, { v: 'balanced', name: 'Balanced' }, { v: 'best', name: 'Sharp', title: 'More detail while moving. Needs a strong graphics card' }], () => U.quality, (v) => { VW.setQuality(v); ui.quality = v; saveUi(); drawSettings(m); }),
+      U.quality === 'auto' ? `Auto picks for this computer. Now: ${QNAME[VW.qualityNow()]}. Moving always stays smooth: detail eases off while you move if it has to, and sharpens when you stop.` : 'The most detail to use. Moving always stays smooth: detail eases off while you move if it has to, and sharpens when you stop.'),
     h('div', { class: 'set-checks' }, check('Curve editor in the timeline', () => !!U.advanced, (v) => { U.advanced = v; try { localStorage.setItem(ADV_KEY, String(v)); } catch { /* private window */ } refresh(); }, 'Adds the Keys / Curves switch to the timeline, to shape a move as curves')),
     h('div', { class: 'set-sub' }, 'Errors'),
     errorsLine(m),
@@ -16679,13 +17265,13 @@ function renderRight() {
   tidyPanel(el); el.scrollTop = top;
 }
 // The panel shows what you need first. The rest folds away under its heading and stays how you left it.
-const UI_KEY = 'techvis102.ui';
-const ui = (() => { try { return JSON.parse(readOld(UI_KEY, 'techvis.ui')) || {}; } catch { return {}; } })();
+const UI_KEY = 'techvis103.ui';
+const ui = (() => { try { return JSON.parse(readOld(UI_KEY, 'techvis102.ui', 'techvis.ui')) || {}; } catch { return {}; } })();
 ui.fold = ui.fold || {};
 for (const k of ['stick', 'guides', 'labels']) if (ui[k] != null) U[k] = ui[k]; // how you like to work is remembered between visits
 document.documentElement.classList.toggle('big', !!ui.big);
 if (ui.quality) U.quality = ui.quality; // picture quality belongs to this computer, not to the project: Auto until chosen
-U.advanced = readOld(ADV_KEY, 'techvis.advanced') === 'true'; // Settings, Curve editor in the timeline
+U.advanced = readOld(ADV_KEY, 'techvis102.advanced', 'techvis.advanced') === 'true'; // Settings, Curve editor in the timeline
 const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch { /* private window */ } };
 const keepUi = (k, v) => { U[k] = v; ui[k] = v; saveUi(); };
 const FOLDED = new Set(['Adjust scan', 'Body', 'Moves with','Position', 'Camera', 'Techniques', 'Notes for this shot']);
@@ -18947,7 +19533,10 @@ function renderEmpty() {
     h('div', { class: 'dropbox' },
       h('div', { class: 'txt' }, h('b', null, 'Drop a scan here'), h('span', null, 'PLY, SPZ, SPLAT, KSPLAT or SOG. Files stay on this computer.')),
       again ? btn(missing.length > 1 ? 'Reopen the scans' : 'Reopen the scan', reopenScans, 'pri') : null,
-      btn('Choose a file', () => pickFile('scan'), again ? '' : 'pri'))));
+      btn('Choose a file', () => pickFile('scan'), again ? '' : 'pri')),
+    missing.length ? null : h('div', { class: 'firsttime' }, h('span', null, 'First time, or no scan to hand?'),
+      h('button', { class: 'btn', onclick: () => tour.open() }, icon('learn'), 'Take the tutorial'),
+      h('button', { class: 'btn', id: 'practiceBtn', title: 'A small made-up loft that comes with the app, to try things in', onclick: () => openPractice() }, icon('box'), 'Open the practice room'))));
 }
 function renderLoading() {
   const el = $('#loading'); const L = VW.loadState;
@@ -18964,7 +19553,7 @@ function showHelp() {
     ['Cut', [['X', 'Open the Cut, and leave it'], ['Space', 'Play or pause'], ['←  →', 'Step a frame'], [',  .', 'Previous, next shot'], ['B', 'Board: every shot at once'], ['Enter', 'Edit the shot on the monitor']]],
   ];
   modal(h('div', { class: 'dlg wide' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Help'), h('h2', null, 'Keys and mouse'),
-    h('p', { class: 'sub' }, 'Everything can be done with the mouse. These shortcuts make it quicker.'),
+    h('p', { class: 'sub' }, 'Everything can be done with the mouse. These shortcuts make it quicker. ', store.review ? null : h('button', { class: 'linkbtn', onclick: () => { closeModal(); tour.open(); } }, 'Or learn it by doing: open the tutorial.')),
     h('div', { class: 'keys' }, G.map(([name, rows]) => [h('h3', null, name), rows.map(([k, v]) => [h('kbd', null, k), h('span', null, v)])]))));
 }
 
@@ -19105,6 +19694,7 @@ IT.labelHooks.dbl = (w) => { if (handsOff()) return; if (w.t === 'shot') enterLo
 // ---------- navigation hooks ----------
 VW.navHooks.blocked = (e) => (e ? IT.gizmoAt(e) : IT.gizmoBusy()) || pathGrab(e);
 VW.navHooks.moved = absorbNav;
+hooks.settle = VW.endMove;
 VW.navHooks.moveEnd = () => {
   if (U.poseDirty) { U.poseDirty = false; rebuildHelpers(); commit(); for (const f of inspLive) f(); renderSeq(); scheduleThumb(300); }
   renderStatus();
@@ -19665,7 +20255,7 @@ async function flush() {
   return !storeDirty();
 }
 // Other windows of this browser hear when a project is saved, so one showing an older copy can say so.
-const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('techvis102') : null;
+const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('techvis103') : null;
 function tellOthers() { try { if (chan) chan.postMessage({ pid: store.pid, rev: store.rev }); } catch { /* one window only */ } }
 function savedElsewhere(m, where) {
   if (!m || m.pid !== store.pid || !(m.rev > store.rev)) return;
@@ -19741,7 +20331,7 @@ function listenToServer() {
 // can open the project comment (on a shot or the whole project) and approve shots or ask for changes. Who can change the
 // project makes and withdraws links and resolves comments. Not part of the project's data: no new version is made.
 const assetUrl = (sha) => (store.review ? `api/review/${encodeURIComponent(store.review.token)}/assets/${sha}` : `api/assets/${sha}`);
-const REVIEW_NAME = 'techvis102.reviewName';
+const REVIEW_NAME = 'techvis103.reviewName';
 const reviewName = () => { try { return localStorage.getItem(REVIEW_NAME) || ''; } catch { return ''; } };
 const reviewBase = () => (store.review ? `api/review/${encodeURIComponent(store.review.token)}` : `api/projects/${encodeURIComponent(store.pid)}`);
 async function reviewCall(method, path, body) {
@@ -20278,10 +20868,10 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
   VW.applyAllScans(); VW.refreshStats(); fixOldRoof(); resetHistory(); projHandle = null; store.fileAt = -1;
   store.savedAt = pid ? edits.n : -1; store.extra = false; store.readOnly = !!viewOnly;
   setStoreState(store.readOnly ? 'viewonly' : pid ? 'saved' : 'idle');
-  refresh(); checkHandles(); restoreAssets(); fetchServerScans();
+  refresh(); checkHandles(); restoreAssets(); fetchServerScans(); practiceBack();
   if (!pid || kit.n) saveLocal(); // into the store, and the saved copy has the rigs from now on
   const left = chk.problems.length ? ` ${pl(chk.problems.length, 'thing')} in it could not be read and ${chk.problems.length === 1 ? 'was' : 'were'} left out: ${chk.problems.slice(0, 2).join(' ')}` : '';
-  if (!silent) { const lost = A.S.scans.filter((x) => !RT.has(x.id)); toast((lost.length ? `Opened ${A.S.name}. Now load its scan: ${lost.map((x) => x.file).join(', ')}.` : `Opened ${A.S.name}.`) + kitNote(kit) + left, kit.n || left ? 10000 : lost.length ? 7000 : 3000); }
+  if (!silent) { const lost = A.S.scans.filter((x) => !RT.has(x.id) && !isPractice(x)); toast((lost.length ? `Opened ${A.S.name}. Now load its scan: ${lost.map((x) => x.file).join(', ')}.` : `Opened ${A.S.name}.`) + kitNote(kit) + left, kit.n || left ? 10000 : lost.length ? 7000 : 3000); }
   else if (kit.n || left) toast((kitNote(kit) + left).trim(), 9000);
   return true;
 }
@@ -20612,6 +21202,154 @@ function saveEditorial(kind) {
   toast(`${kind === 'edl' ? 'The EDL' : kind === 'fcpxml' ? 'The Final Cut XML' : 'The camera notes'} saved to your Downloads folder. Link it to ${c.movie} from Export, Previs video.`, 5000);
 }
 
+// ---------- the practice room (practice.js) and the tutorial (tour.js) ----------
+const isPractice = (sc) => sc.file === PRACTICE_FILE;
+// The room is made here, never fetched. A project made in it gets it back by itself when it is opened again (practiceBack).
+async function openPractice(target) {
+  if (VW.loadState.active) { toast('A scan is still loading. Try again when it is done.', 4000); return false; }
+  if (!target && !hasWork() && !S().scans.length && S().name === 'Untitled recce') { S().name = 'Practice'; renderBarRight(); }
+  const file = practiceFile(), fp = await ST.fingerprint(file).catch(() => null);
+  await VW.loadScan(file, { stride: 1, sh: 'off', up: 'zup', target: target || null, fp });
+  return RT.size > 0;
+}
+async function practiceBack() {
+  const pid = store.pid;
+  for (const sc of S().scans.filter((x) => isPractice(x) && !RT.has(x.id))) { while (VW.loadState.active) await sleep(200); if (store.pid === pid && S().scans.includes(sc) && !RT.has(sc.id)) await openPractice(sc.id); }
+}
+// What the tutorial has to remember: what was there before it, what was added while it ran, and the project to go back to.
+const TG = { on: false, pid: '', known: new Set(), made: new Set(), pose: null, grades: '', back: null };
+const LISTS = ['shots', 'props', 'notes', 'measures'];
+const gradeNow = () => JSON.stringify([S().look, S().shots.map((x) => [x.id, x.grade || null])]);
+function tourSaw() { if (!TG.on || TG.pid !== store.pid) return; for (const k of LISTS) for (const x of S()[k]) if (!TG.known.has(x.id)) { TG.known.add(x.id); TG.made.add(x.id); } }
+const tourHere = () => TG.on && TG.pid === store.pid; // still in the project it began in
+const tourMade = () => LISTS.flatMap((k) => S()[k]).filter((x) => TG.made.has(x.id));
+async function tourBegin() {
+  if (U.recording || planBusy || sheetBusy || VW.loadState.active) { toast(VW.loadState.active ? 'A scan is still loading. Start the tutorial when it is done.' : 'Something is still being made. Start the tutorial when it is done.', 4000); return false; }
+  if (U.pbPreview || pbBusy) { closeModal(); if (pbBusy) await pbBusy; }
+  if (store.readOnly || (!RT.size && worthKeeping())) { // nothing to practise in here: a project of its own, and the way back is kept
+    const was = { id: store.pid, name: S().name, kept: store.rev > 0 || worthKeeping() };
+    await newProject(); if (store.pid === was.id) return false;
+    TG.back = was.kept ? was : null; TG.on = false;
+  }
+  if (!TG.on || TG.pid !== store.pid) {
+    if (TG.back && TG.pid && TG.pid !== store.pid && RT.size) TG.back = null; // another project was opened since
+    Object.assign(TG, { on: true, pid: store.pid, known: new Set(LISTS.flatMap((k) => S()[k]).map((x) => x.id)), made: new Set(), pose: { p: cam.position.clone(), q: cam.quaternion.clone() }, grades: gradeNow() });
+  }
+  return true;
+}
+// Takes away what was added while the tutorial ran, and puts back the colours and the view it found. One Undo step.
+function tourTidy() {
+  tourScene(); const ids = new Set(tourMade().map((x) => x.id)), [look, grades] = JSON.parse(TG.grades), g = new Map(grades);
+  U.look = null; U.sel = null; U.keySel = null; U.keepShot = null;
+  for (const id of ids) for (const t of ['shot', 'prop']) if (find(t, id)) LK.unlinkAll(t, id);
+  for (const k of LISTS) S()[k] = S()[k].filter((x) => !ids.has(x.id));
+  for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => !ids.has(w.shot));
+  Object.assign(S().look, look); for (const sh of S().shots) if (g.has(sh.id)) { const v = g.get(sh.id); if (v) sh.grade = v; else delete sh.grade; }
+  regraded(S().shots); cam.position.copy(TG.pose.p); cam.quaternion.copy(TG.pose.q);
+  if (commit()) undoToast('What you added in the tutorial is gone.'); refresh();
+}
+function tourFinish(why, early) {
+  if (why === 'stopped') { TG.on = false; return toast('Tutorial closed. The Tutorial button, top right, brings it back.', 4500); }
+  tourScene(); const n = tourMade().length, free = () => { TG.on = false; if (U.look) exitLook(); }, back = TG.back;
+  if (S().scans.some(isPractice)) return { text: 'The practice room is yours to play in. It is kept under File, Recent projects.', esc: free, other: { name: 'Stay in the practice room', go: free },
+    main: back ? { name: `Back to ${back.name}`, go: () => { TG.on = false; TG.back = null; return openStored(back.id); } } : { name: 'Start my own project', tip: 'An empty project, ready for your scan', go: () => { TG.on = false; return newProject(); } } };
+  if (!tourHere() || (!n && gradeNow() === TG.grades)) return { text: '', esc: free, main: { name: 'Done', go: free } };
+  return { text: `You practised in your own project, ${S().name}${n ? `, and added ${pl(n, 'thing')} to it` : ''}. Shall I take ${n === 1 ? 'it' : n ? 'them' : 'the changes'} out again?`, esc: free,
+    other: { name: n ? 'Keep what I added' : 'Keep the changes', go: free }, main: { name: 'Put it back as it was', tip: 'Takes out what was added while the tutorial ran. One Undo brings it back', go: () => { TG.on = false; tourTidy(); } } };
+}
+// Where a step can be done. Each does nothing when it is so already.
+function tourScene() { if (modalOpen()) closeModal(); closeMenu(); $('#app').classList.remove('clean'); if (U.tool !== 'select') setTool('select'); if (tabNow() !== 'scene') goTab('scene'); }
+const tourRoom = async () => { if (!RT.size) await openPractice(); tourScene(); };
+const tourFree = async () => { await tourRoom(); if (U.look) exitLook(); };
+const tourLast = (k) => S()[k].filter((x) => TG.made.has(x.id)).pop() || (S().scans.some(isPractice) ? S()[k][S()[k].length - 1] : null) || null; // in your own project, only what the tutorial made is touched
+async function tourShot() { await tourRoom(); let s = tourLast('shots'); if (!s) { if (U.look) exitLook(); newShot(); s = lookShot(); } return s; }
+const tourLook = async () => { const s = await tourShot(); if (U.look !== s.id) enterLook(s.id); };
+const tourCut = async () => { const s = await tourShot(); goTab('cut'); if (U.cutPlaying) stopCut(); if (U.cutBoard) cutBoardSet(false); if (!S().scans.some(isPractice) || !U.look) cutShow(s); };
+const tourThing = async () => { await tourFree(); let p = tourLast('props'); if (!p) p = addProp('person', aheadOnFloor(3)); if (!U.sel || U.sel.id !== p.id) select('prop', p.id); };
+// Moves the view for "Do it for me" the way a hand would, over a moment.
+function tourGlide(ms, by) {
+  return new Promise((done) => { const t0 = performance.now(); let was = 0;
+    const f = () => { const k = clamp((performance.now() - t0) / ms, 0, 1), e = k * k * (3 - 2 * k); by(e - was); was = e; VW.navHooks.moved(); invalidate(); if (k < 1) requestAnimationFrame(f); else { VW.navHooks.moveEnd(); done(); } };
+    requestAnimationFrame(f); });
+}
+const byText = (sel, re) => [...document.querySelectorAll(sel)].find((x) => re.test(x.textContent)) || null;
+const fieldOf = (side, name) => { const l = byText(`${side} .f > label`, new RegExp(`^${name}$`)); return l ? l.parentElement : null; };
+const viewPose = () => ({ p: cam.position.clone(), q: cam.quaternion.clone() });
+const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const started = (get) => ({ base: () => ({ was: get() }), done: (b) => { const now = get(), yes = now && !b.was; b.was = now; return yes; } }); // it has just begun to play
+const TOUR_PARTS = [
+  { id: 'around', name: 'Getting around', about: 'Look, move and travel in a scan' },
+  { id: 'scene', name: 'Setting the scene', about: 'The Library, people, settings, Undo, measuring' },
+  { id: 'shots', name: 'Making shots', about: 'Cameras, lenses, moves and the Playbook' },
+  { id: 'cut', name: 'Plan and Cut', about: 'See it from above, play the shots, grade them' },
+  { id: 'out', name: 'Taking it away', about: 'Export, saving and Settings' }];
+const TOUR_STEPS = [
+  { id: 'room', ch: 'around', when: () => !RT.size, title: 'Start with a location', act: 'Click Open the practice room.', why: 'Everything in TechVis happens inside a 3D scan of a real place. For your own you drop the scan file on this window. For now, use the small one that comes with the app.',
+    target: () => $('#practiceBtn'), prep: tourScene, done: () => RT.size > 0 && !VW.loadState.active, auto: () => openPractice() },
+  { id: 'look', ch: 'around', view: true, dock: 'bl', title: 'Look around', act: touch ? 'Drag the view with one finger.' : 'Press on the view and drag.', why: 'You are standing in the scan, at eye height.',
+    prep: tourFree, base: viewPose, done: (b) => cam.quaternion.angleTo(b.q) > 0.2, auto: () => tourGlide(900, (d) => { cam.rotation.y += d * 0.5; }) },
+  { id: 'move', ch: 'around', view: true, dock: 'bl', title: 'Move', act: touch ? 'Spread two fingers to go forward, or slide them to go sideways.' : 'Hold W, A, S or D to walk. Or scroll to go forward and back.', why: touch ? 'The speed is at the bottom of the window.' : 'Q and E go down and up. Hold Shift to go faster. The speed is at the bottom of the window.',
+    prep: tourFree, base: viewPose, done: (b) => cam.position.distanceTo(b.p) > 0.6, auto: () => { const f = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize(); return tourGlide(900, (d) => cam.position.addScaledVector(f, d * 0.9)); } },
+  { id: 'travel', ch: 'around', view: true, dock: 'bl', title: 'Travel', act: touch ? 'Double-tap something further away.' : 'Double-click something further away.', why: 'You go straight there. It is the quickest way across a big location.',
+    prep: tourFree, base: () => travels, done: (b) => travels > b, auto: () => { const d = cam.getWorldDirection(new THREE.Vector3()), hit = VW.castRay(cam.position.clone(), d); flyTo(hit ? hit.point : cam.position.clone().addScaledVector(d, 4), Math.max(1.5, hit ? hit.distance * 0.4 : 2)); } },
+  // The travel before this can end with your nose against a wall, so it goes back to the middle of the practice room.
+  { id: 'library', ch: 'scene', title: 'The Library', act: 'Click Library.', why: 'Everything you can put in the location is here, at real size: people, vehicles, furniture, lights, grip, and cameras on real rigs.',
+    target: () => byText('#tools .tool', /^Library$/), prep: async () => { await tourFree(); if (modalOpen()) closeModal(); const sc = S().scans.find(isPractice); if (sc && RT.has(sc.id)) { VW.frameScan(sc); refresh(); } }, done: () => !!$('#modal .libx:not(.pbx)'), auto: () => openLibrary() },
+  { id: 'pick', ch: 'scene', dock: 'br', title: 'Pick a person', act: 'Click the Person card.', why: 'The list on the left sorts the Library, and the search box finds anything by name.',
+    target: () => { const c = [...document.querySelectorAll('#modal .libx-card')].find((x) => $('b', x).textContent === 'Person'); return c || byText('#modal .libx-nav button', /^People/); },
+    prep: async () => { if (!RT.size || U.look || tabNow() !== 'scene') await tourFree(); if (!$('#modal .libx:not(.pbx)')) openLibrary('People'); }, done: () => !modalOpen() && U.tool === 'place', auto: () => { closeModal(); armPlace('person'); } },
+  { id: 'place', ch: 'scene', view: true, dock: 'bl', title: 'Put them in the scene', act: 'Click the floor where they should stand.', why: 'They land on the floor you click, facing you. The + beside People, on the left, does the same.',
+    prep: async () => { if (U.tool === 'place' && !modalOpen()) return; await tourFree(); armPlace('person'); }, base: () => S().props.length, done: (b) => S().props.length > b, auto: () => { addProp('person', aheadOnFloor(3)); setTool('select'); } },
+  { id: 'settings', clear: true, ch: 'scene', title: 'Change something', act: () => { const f = fieldOf('#right', 'Pose'); return f && f.offsetParent ? 'Now choose another Pose.' : innerWidth > 640 ? 'On the right, open Body, then choose another Pose.' : 'Open Body, then choose another Pose.'; }, why: () => (innerWidth > 640 ? 'Whatever you select shows its settings on the right. Click anything in the view, or in the list on the left, to select it.' : 'Whatever you select shows its settings under the lists. Tap anything in the view, or its name in a list, to select it.'),
+    target: () => fieldOf('#right', 'Pose') && fieldOf('#right', 'Pose').offsetParent ? fieldOf('#right', 'Pose') : byText('#right .grp > h4', /^Body/), prep: tourThing, base: () => JSON.stringify(S().props), done: (b) => JSON.stringify(S().props) !== b && !press.down,
+    auto: () => { const p = U.sel && find('prop', U.sel.id); if (p) { p.p.pose = p.p.pose === 'sit' ? 'stand' : 'sit'; commit(); refresh(); } } },
+  { id: 'undo', ch: 'scene', title: 'Changed your mind?', act: 'Click Undo.', why: 'Every change can be taken back, one step at a time. Redo is beside it.',
+    target: () => $('#barRight button[title^="Undo"]'), prep: async () => { await tourFree(); if (!canUndo()) await tourThing(); }, base: () => edits.n, done: (b) => edits.n > b && canRedo(), auto: () => undo() },
+  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. Note, beside it, pins a note for the crew to a spot.',
+    target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: tourFree, base: () => S().measures.length, done: (b) => S().measures.length > b,
+    auto: () => { const a = aheadOnFloor(2.5), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: a.clone().addScaledVector(r, 1.5).toArray() }; S().measures.push(m); commit(); select('measure', m.id); setTool('select'); } },
+  { id: 'camera', clear: true, ch: 'shots', title: 'Your first shot', act: 'Find a view you like, then click Add a camera here.', why: 'The view you are in becomes a camera, with a real body and lens.',
+    target: () => byText('#statusAct .btn', /^Add a camera here$/), prep: tourFree, base: () => S().shots.length, done: (b) => S().shots.length > b && !!U.look, auto: () => newShot() },
+  { id: 'frame', ch: 'shots', view: true, dock: 'bl', title: 'Frame it', act: 'Look and move as before, until the frame is right.', why: 'You are looking through the camera now, so it moves with you.',
+    prep: tourLook, base: viewPose, done: (b) => (cam.quaternion.angleTo(b.q) > 0.05 || cam.position.distanceTo(b.p) > 0.15) && !press.down, auto: () => tourGlide(900, (d) => { cam.rotation.y -= d * 0.12; }) },
+  { id: 'lens', clear: true, ch: 'shots', title: 'Change the lens', act: 'Click another number on the lens ring.', why: 'The frame shows what that lens sees on this camera. Its stop, height and rig are in the same panel.',
+    target: () => $('#right .ring'), prep: tourLook, base: () => SH.chan(lookShot(), 'lens', 0), done: (b) => Math.abs(SH.chan(lookShot(), 'lens', 0) - b) > 0.3 && !press.down, auto: () => { const s = lookShot(); setCh(s, 'lens', SH.chan(s, 'lens', 0) > 40 ? 28 : 50, { final: false }); endEdit(); refresh(); } },
+  { id: 'move-it', clear: true, ch: 'shots', title: 'Make it move', hold: 2600, act: () => ($('#seq .mv-chips') ? 'Click a move, such as Push in.' : 'Click Quick move and choose one.'), why: 'This is the shot\'s timeline. A ready-made move sets the keyframes for you, and you can drag them after.',
+    target: () => $('#seq .mv-chips') || byText('#seq .btn', /^Quick move/), prep: tourLook, base: () => ({ was: JSON.stringify(lookShot().tracks) }), done: (b) => b.ok || (SH.hasKeys(lookShot()) && JSON.stringify(lookShot().tracks) !== b.was), auto: (b) => { const c = $('#seq .mv-chips button'); if (c) c.click(); else b.ok = true; } },
+  { id: 'play', clear: true, ch: 'shots', title: 'Play it', act: 'Click the play button.', why: 'Space does the same.', hold: 2400, target: () => $('#seq .play'), prep: async () => { await tourLook(); if (U.playing || U.t > 0) { U.playing = false; U.t = 0; renderSeq(); invalidate(); } }, ...started(() => U.playing), auto: () => { if (!U.playing) togglePlay(); } },
+  { id: 'exit', clear: true, ch: 'shots', title: 'Step out of the camera', act: 'Click Exit camera.', why: 'The shot is kept. It is in the list on the left: click its picture to look through it again.',
+    target: () => byText('#statusAct .btn', /^Exit camera$/), prep: tourLook, done: () => !U.look, auto: () => exitLook() },
+  { id: 'playbook', ch: 'shots', title: 'The Playbook', act: 'Click Playbook.', why: `It builds shots for you: ${PB.TECH.length} film techniques, on the right rig, around the person you choose.`,
+    target: () => byText('#tools .tool', /^Playbook$/), prep: tourFree, done: () => !!$('#modal .pbx'), auto: () => { pbOpen = null; playbookMenu(); } },
+  { id: 'type', ch: 'shots', dock: 'br', title: 'Say it in words', act: () => ($('#modal .pb-typed') ? 'Now click Build it.' : 'Type: low angle close-up, push in'), why: 'Describe the shot as you would to a camera operator. Or pick a technique from its picture.', hold: 2800,
+    target: () => $('#modal .pb-typed .btn.pri') || $('#modal .pbx input[type=search]'), prep: async () => { if ($('#modal .pbx')) return; await tourFree(); pbOpen = null; playbookMenu(); }, base: () => S().shots.length, done: (b) => S().shots.length > b && !modalOpen() && !pbBusy,
+    auto: async () => { const i = $('#modal .pbx input[type=search]'); if (!i) return; i.value = 'low angle close-up, push in'; i.dispatchEvent(new Event('input')); await sleep(1100); const g = $('#modal .pb-typed .btn.pri'); if (g) g.click(); } },
+  { id: 'plan', ch: 'cut', title: 'From above', act: 'Click Plan.', why: 'The location from straight above, with every camera and person on it. Drag them there to move them.', hold: 1600,
+    target: () => byText('#tabs .tab', /^Plan/), prep: async () => { await tourShot(); tourScene(); }, done: () => U.plan, auto: () => goTab('plan') },
+  { id: 'cut', ch: 'cut', title: 'The Cut', act: 'Click Cut.', why: 'Every shot you make lines up there, in order.', hold: 1200,
+    target: () => byText('#tabs .tab', /^Cut/), prep: async () => { if (!tourLast('shots')) await tourShot(); if (modalOpen()) closeModal(); closeMenu(); $('#app').classList.remove('clean'); if (U.cutOpen) goTab('scene'); }, done: () => U.cutOpen, auto: () => goTab('cut') },
+  { id: 'playcut', clear: true, ch: 'cut', title: 'Watch it', act: 'Click the play button.', why: 'The shots play one after another. Drag a card to change the order, type its length, or press its tick to leave it out.', hold: 2800,
+    target: () => $('#cut .play'), prep: tourCut, ...started(() => U.cutPlaying), auto: () => { if (!U.cutPlaying) cutToggle(); } },
+  { id: 'colour', clear: true, ch: 'cut', title: 'Colour each shot', act: 'Drag Exposure a little.', why: 'Every shot has its own colour. All shots, above it, grades the whole cut at once.',
+    target: () => fieldOf('#cutside', 'Exposure'), prep: async () => { await tourCut(); if (ui.cutSide === false) setCutSide(true); }, base: gradeNow, done: (b) => gradeNow() !== b && !press.down && !gradeWait,
+    auto: () => { const i = $('#cutside .f input[type=range]'); i.value = Number(i.value) > 0.2 ? 0 : 0.5; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); } },
+  { id: 'export', ch: 'out', title: 'Give it to the crew', act: 'Click Export.', why: 'Everything the crew needs comes from here.', target: () => byText('#barRight .btn', /^Export$/), prep: async () => { await tourShot(); tourScene(); }, done: () => !!$('#modal .xp'), auto: () => exportDialog() },
+  { id: 'exported', ch: 'out', dock: 'br', title: 'What you can take', act: 'Have a look, then close it with the cross.', why: 'The previs video, the shot list to print, the shooting day, an edit list, the floor plan and single frames. Files go to your Downloads folder.',
+    target: () => $('#modal .dlg > .x'), prep: () => { if (!$('#modal .xp')) { tourScene(); exportDialog(); } }, done: () => !modalOpen(), auto: () => closeModal() },
+  { id: 'file', ch: 'out', title: 'Your projects', act: 'Click File.', why: () => `Your work saves itself, ${storeWhere()}. File has your recent projects, earlier versions, and a copy to send to someone.`, hold: 2800,
+    target: () => $('#barRight [data-menu=file]'), prep: tourRoom, done: () => !!menu.close && !settingsOpen(), auto: () => fileMenu($('#barRight [data-menu=file]')) },
+  { id: 'gear', ch: 'out', title: 'Make it yours', act: 'Click the gear.', why: 'Metres or feet, larger text, and the picture quality.', hold: 2400,
+    target: () => $('#barRight [data-menu=settings]'), prep: () => { if (menu.close) closeMenu(); }, done: () => settingsOpen(), auto: () => settingsMenu($('#barRight [data-menu=settings]')) },
+];
+const tour = createTour({ ui, saveUi, steps: TOUR_STEPS, chapters: TOUR_PARTS, begin: tourBegin, elsewhere: () => modalOpen() || VW.loadState.active || U.recording, finish: tourFinish, cleanup: () => tourHere() && !S().scans.some(isPractice) && (tourMade().length > 0 || gradeNow() !== TG.grades) });
+// Offered by itself once: to a browser that holds no settings and no projects from this or an earlier build.
+const newHere = readOld(UI_KEY, 'techvis102.ui', 'techvis.ui') === null;
+async function welcomeNew(opened) {
+  if (!newHere || opened || ui.tour || store.review || store.readOnly || /host=render/.test(location.search)) return;
+  try { if ((await store.repo.list()).length) return; } catch { return; }
+  if (!edits.n && !S().scans.length && !VW.loadState.active && !modalOpen()) tour.open(true);
+}
+
 // ---------- boot ----------
 // A window with nothing waiting goes without a word and writes nothing (TV-02: a clean window never writes an old copy).
 // One with changes still being written asks the browser to hold the page a moment.
@@ -20620,13 +21358,13 @@ window.addEventListener('beforeunload', (e) => {
   storeSave(); e.preventDefault(); e.returnValue = '';
 });
 // Moving about is not a change to the project, so it writes nothing to the store; where the view was is kept on the side.
-const VIEW_KEY = (pid) => `techvis102.view.${pid}`;
+const VIEW_KEY = (pid) => `techvis103.view.${pid}`;
 window.addEventListener('pagehide', () => { try { if (store.rev) localStorage.setItem(VIEW_KEY(store.pid), JSON.stringify({ pos: cam.position.toArray(), quat: cam.quaternion.toArray(), speed: U.speed })); } catch { /* private window */ } });
 VW.start();
 refresh();
 renderLoading();
-// The project this window opens: the one named in the address (?project=), or the one last saved, or the first time 1.0.2
-// runs in a browser that had 1.0.1, a copy of 1.0.1's project (1.0.1's own is read, never changed).
+// The project this window opens: the one named in the address (?project=), or the one last saved (the first time 1.0.3
+// runs in a browser that had 1.0.2, 1.0.2's, see store.js), or in a browser that only had 1.0.1, a copy of 1.0.1's project.
 const booted = (async () => {
   const pick = await ST.pickRepo(); store.repo = pick.repo; store.server = pick.server; errorsGoTo(store.server && !pick.review ? 'server' : 'local');
   if (pick.review) return openReview(pick.review);
@@ -20641,14 +21379,16 @@ const booted = (async () => {
       store.when = p.updated || null;
       opened = openProject(p.data, { silent: true, pid: id, rev: p.rev, viewOnly: p.role === 'viewer' });
       if (opened && store.readOnly && !/host=render/.test(location.search)) viewOnlyToast();
-      try { const v = JSON.parse(localStorage.getItem(VIEW_KEY(id))); if (opened && v && v.pos) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || U.speed; invalidate(); } } catch { /* none kept */ }
+      try { const v = JSON.parse(readOld(VIEW_KEY(id), `techvis102.view.${id}`)); if (opened && v && v.pos) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || U.speed; invalidate(); } } catch { /* none kept */ }
     } else if (!p && store.repo.kind === 'browser' && untouched() && !(await store.repo.getMeta('took101'))) {
       let old = null; try { old = localStorage.getItem('techvis.project'); } catch { /* private window */ }
       if (old) { const d = JSON.parse(old); delete d.pid; opened = openProject(d, { silent: true, file: true }); if (opened) toast('Your project from TechVis 1.0.1 in this browser is here as a copy. 1.0.1 keeps its own.', 8000); }
       store.repo.setMeta('took101', true);
     }
+    if (store.repo.kind === 'browser') { const n = await store.repo.getMeta('from102'); if (n) { store.repo.setMeta('from102', 0); toast(`${n === 1 ? 'Your project' : `Your ${n} projects`} from TechVis 1.0.2 in this browser ${n === 1 ? 'is' : 'are'} here as ${n === 1 ? 'a copy' : 'copies'}. 1.0.2 keeps its own.`, 8000); } }
   } catch (err) { toast(`The last project could not be opened: ${storeWhy(err)}`, 7000); }
   if (!opened) { checkHandles(); restoreAssets(); } // opening the project has already done both
+  welcomeNew(opened);
   if (store.server) {
     listenToServer();
     if (!/host=render/.test(location.search)) {
@@ -20664,6 +21404,7 @@ Object.assign(window.__techvis, { commit, presence, followNewer, reloadInPlace, 
 Object.assign(window.__techvis, { convertOnServer, convJobs, loadConverted, renderSrvWork, serverStill });
 Object.assign(window.__techvis, { dayDialog, dayPlan, sunFor, matchSun, callSheet, cutForEditor, saveEditorial, drawSun, sunMark, sunInfo: () => sunInfo, SUN, SCH, ED }); // the shooting day and the cut for an editor (Phase 4)
 Object.assign(window.__techvis, { exportCut, cutShots, loadServerScan, fetchServerScans, sendScanToServer, serverLoading: () => serverScans.busy > 0 || serverScans.up.size > 0 }); // the server (1.0.2)
+Object.assign(window.__techvis, { tour, openPractice, practiceFile, TG }); // the tutorial (test/tour.mjs)
 Object.assign(window.__techvis, { store, storeSave, flush, booted, frameSplit, calibrate, choose, recentDialog, versionsDialog, openStored, ST, edits, newPid }); // the project store (1.0.2)
 Object.assign(window.__techvis, { saveFramePng, shutterTimes, exposureOf, movesIn, poseAt, shutterFrame, cutBlur, cutBlurStop, blurWanted, BLUR_N, closeModal }); // motion blur and full-size frames (test/cut-export.mjs)
 

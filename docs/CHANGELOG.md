@@ -1,5 +1,54 @@
 # Changelog
 
+## Build 1.0.3: 24 December 2026
+
+Navigation, rebuilt, and a tutorial that teaches the app as you click. A separate release: 1.0.1 and 1.0.2 are unchanged.
+
+### Learn it by doing
+- **A click-along tutorial.** A card points at the real control and asks you to try it, then moves on once you have: 26 short steps in five parts, from looking around to exporting. It offers itself once, to someone who has never used TechVis in that browser.
+- **The Tutorial button,** top right, brings it back at any time: from the beginning, one part at a time, or where you stopped. It is on the start screen and in Help too.
+- **Never stuck:** every step has Back and Do it for me, the cross ends it at any point, and every other control keeps working.
+- **A practice room comes with the app,** a small made-up loft, so you can try everything without a scan. The start screen has a button for it. Nothing is downloaded.
+- **Your own work is safe.** With your scan open you practise in your own project, and at the end one click takes out what was added. With a project but no scan open, it practises in a new project and offers the way back.
+- **The header fits narrower windows.** With shots in the project, Export and Settings could run off the right edge below about 1080 pixels wide. Now the least important words go first and every button stays.
+
+### Moving about
+- **Smooth movement.** The mouse, the wheel and the keys no longer move the camera in jumps. Each picture lets out an even share of what you asked for, and the total distance is the same as before.
+- **The same at any speed of computer.** A walk covers the same distance whatever the frame rate.
+- **All the controls are kept:** every button, key and mouse move, with Shift for faster and Alt for finer.
+- **Touch screens work.** One finger looks around, two fingers slide, spreading them pushes in. In 1.0.2 the page itself took the touches.
+- **One move, one Undo,** also when you press Undo while the view is still gliding.
+- **Trackpad and wheel:** pinching on a trackpad pushes in and out, and the wheel moves as far in browsers that count in lines (Firefox) as in Chrome.
+
+### Keeping pace on any computer
+- **Detail follows what the computer can do.** TechVis measures how long each picture takes. When pictures come late while you move, it draws fewer splats, then a smaller picture. When you stop, it sharpens.
+- **This works at every Picture quality level**, Sharp included. In 1.0.2, a level picked by hand did not ease off.
+- **Fast screens are used:** the screen's own refresh rate is measured, not taken to be 60. A 240 Hz screen is drawn at an even 120.
+- **Far less work per picture.** Turning on the spot no longer sorts the whole scan again.
+- **No graphics card in use?** Settings now says so, and where to turn it on.
+
+### Measured
+A 4.56-million-splat scan, 2560 x 1300 window, Chrome, each build measured on its own:
+
+| Pictures a second | 1.0.2 | 1.0.3 |
+|---|---|---|
+| Light built-in AMD graphics: walking | 13 | 60 |
+| The same: looking around | 26 | 60 |
+| RTX 5080: walking | 60 | 60 |
+| RTX 5080: looking around | 50 | 60 |
+| RTX 5080 kept busy by another program: walking and looking | 19 to 38, varying between runs | 46 to 60, after about a second at 40 |
+
+On the RTX 5080, a picture while looking around takes 2.8 ms of graphics time, where 1.0.2 took 7.0 ms.
+
+### Your projects
+- 1.0.3 keeps its own storage. The first time it opens in a browser that has 1.0.2, it copies your projects with their earlier versions, and your settings. 1.0.2 keeps its own.
+- Scans kept for quick reopening are not copied: open the scan file once.
+
+### Known limits
+- **With no graphics card at all, moving is not smooth:** about 4 pictures a second on a 400,000-splat scan. 1.0.2 took 2 to 7 seconds for each one.
+- **On very light graphics chips** the picture at rest has fewer splats than in 1.0.2: about 2.3 million against 3.7 million on the AMD chip above, five seconds after a stop. Setting off again within a few seconds of the last sharpening step can hitch for about a tenth of a second.
+- **Not tried** on a phone, a tablet, a Mac, Safari, Firefox or a real high-refresh screen. Those cases are covered by simulated tests only.
+
 ## Build 1.0.2: 17 December 2026
 
 Released beside 1.0.1, which is unchanged: 1.0.1 stays at the root of the public site and 1.0.2 is at `/1.0.2/`. The two builds keep separate storage. The first time 1.0.2 opens in a browser, it takes a copy of that browser's 1.0.1 project.

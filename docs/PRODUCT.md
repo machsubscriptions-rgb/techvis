@@ -1,4 +1,21 @@
-# TechVis 1.0.2: user guide to what changed
+# TechVis: user guide to what changed in 1.0.2 and 1.0.3
+
+## The tutorial and the practice room (new in 1.0.3)
+
+- The first time TechVis opens in a browser it offers a tutorial. It points at each control and asks you to use it. **Not now** puts it away for good.
+- **Tutorial**, top right, opens it again: start from the beginning, pick one of the five parts, or carry on where you stopped. On narrower windows the button shows only its icon, a graduation cap.
+- On each step: do what the orange line says and it moves on by itself. **Do it for me** does the step, **Back** goes to the one before, and the cross ends the tutorial. If you wander off, **Take me back to it** puts the app where the step is done.
+- **Open the practice room**, on the start screen, opens a small made-up loft (ten metres by eight) to try things in. A project made in it is saved like any other, and the room comes back by itself when you open that project again.
+- If you take the tutorial with your own scan open, it asks at the end whether to take out what was added. Colours you changed while it ran go back too. One Undo brings it all back.
+
+## Moving about (new in 1.0.3)
+
+- **The controls are the same.** Every button, key and mouse move does what it did, and goes as far as it did. The movement between is smoother.
+- **While you move, detail eases off if it has to.** How much depends on what your computer can draw in time. When you stop, the picture sharpens, usually within a second or so.
+- **Picture quality** (Settings) now sets the most detail to use. Every level stays smooth while you move, Sharp included.
+- **On a touch screen:** one finger looks around, two fingers slide the view, and spreading them pushes in.
+- **On a trackpad:** pinching pushes in and out.
+- **If Settings says the browser draws without the graphics card,** moving cannot be smooth until that is turned on. The message says where.
 
 ## Where your work is kept
 
@@ -35,4 +52,4 @@ With a TechVis server you can open **remote.html** instead:
 - **Your work is saved on the server.** It is saved as you go, and the link under **Another browser** opens the project anywhere the server can be reached.
 - **Export video on the server** makes the MP4 of the cut there; download it when it is ready.
 
-The server in 1.0.2 runs on one computer for development and demonstration. It is not yet a hosted cloud service.
+The server runs on one computer for development and demonstration. It is not yet a hosted cloud service.

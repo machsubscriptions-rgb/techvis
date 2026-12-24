@@ -1,4 +1,6 @@
-# TechVis 1.0.2: architecture
+# TechVis 1.0.3: architecture
+
+*Section 2a, on navigation and the tutorial, was added on 2026-12-24 for build 1.0.3. The rest is as written for 1.0.2; line counts and sizes are of that build.*
 
 *Written 2026-12-17 for build 1.0.2. It covers what exists today, what was added in 1.0.2, and the target cloud architecture. Throughout, **"local development implementation"** means code that runs on one computer with the same interfaces the cloud service will have. **None of it is a cloud deployment.** Nothing has been hosted, bought or put on the internet.*
 
@@ -21,7 +23,7 @@ TechVis is a single-page app made of ES modules (`src/`). The build turns them i
 | `store.js` (new in 1.0.2) | 191 | none | ProjectRepository (browser or server), `checkProject`, `fingerprint` |
 | `shotparse.js`, `ply.js`, `grade.js`, `scancache.js`, `fx.js`, `data.js` | 30–337 | none, or three or Spark | Parsing, PLY header, colour, scan cache, effects, tables |
 
-`main.js` is the hub, and almost every feature passes through it. Below it the graph has no cycles. `store.js` has no imports at all, so Node uses the same file (see `server/services/assets.mjs`).
+`main.js` is the hub, and almost every feature passes through it. Below it the graph has no cycles. `store.js` has no imports at all, so Node uses the same file (see `server/services/assets.mjs`). Keep it so: an import of `core.js` there brings in three.js, and the server no longer starts.
 
 ### 1.2 Dependencies on the browser and the device
 
@@ -108,6 +110,39 @@ browser (app, WebGL)  ──HTTP──>  server.mjs ── projects.mjs     disk
                                    │        └─ render.mjs ── headless Chrome (GPU) running the same app
 thin client (remote.html, no WebGL) ◄── WebRTC H.264 (or MJPEG) ──┘ ◄── input (mouse, keys)
 ```
+
+## 2a. What 1.0.3 adds: navigation
+
+Two ideas, in two places. Nothing in either is tuned to one computer.
+
+### Movement (`viewer.js`, `letGlide` and `updateNav`)
+
+- **Events never move the camera.** The pointer, the wheel and the fingers add to a set of glides. Each frame lets out a share of what is left, worked out exactly for the time that frame covers. Uneven events come out as even movement, and the total is exactly what was asked for.
+- **The frame rate does not change the movement.** Walking and the arrow keys ease in and out with an exact formula, so a second of walking covers the same distance at 20 or 144 frames a second.
+- **A glide belongs to one view.** Go to, entering or leaving a camera, Undo and the Plan drop whatever was still gliding.
+
+### Pace (`pacer.js`, no DOM, tested on its own)
+
+- **One number, `p` from 0 to 1, says how much of the quality ceiling is used while moving.** It sets the number of splats, then the picture size, then how far out each splat's soft edge is drawn.
+- **It goes by what is measured:** frames that come late, the graphics time where the browser gives it (`EXT_disjoint_timer_query_webgl2`), and how long the page was held up. The type of graphics card only sets the first guess. Where a computer settles is remembered per graphics card and level.
+- **The refresh rate is measured.** A computer too weak for every refresh draws every second or third one evenly.
+- **At rest the picture sharpens in steps.** On a weak computer the sharp picture is drawn once and left on the screen, with the light scan made ready behind it ("parked"), so the next move starts at full speed.
+
+### The splat library (`viewer.js`, `easeSpark`)
+
+Spark 2.4.0 is not changed; its methods are wrapped. Left alone it reworks and re-sorts every splat on any change of view, because a scan's colour can depend on the direction it is seen from. The order and the colour depend on where the camera is, not on which way it looks, so both are now updated a few times a second, spaced by what they cost on this computer. Choosing the level of detail has its own, slower pace.
+
+### The tutorial (`tour.js`) and the practice room (`practice.js`)
+
+- **It runs over the real app.** `tour.js` knows nothing about TechVis: it draws the card and the ring, and every 120 ms asks the current step whether it is done. The steps themselves are a list in `main.js` (`TOUR_STEPS`), each with the control to point at, how to get the app to where the step can be done, how to tell it has been done, and how to do it for you. A change to a control means a look at its step; `test/tour.mjs` does all of them with real clicks.
+- **Nothing is locked.** The layer takes no pointer events except on the card, so every control keeps working.
+- **What it adds is known by id:** everything that appears while it runs, in the project it began in. Taking it out is one commit.
+- **The practice room is made in code** as an ordinary splat `.ply` (about 220,000 flat splats, 12 MB in memory), so it works from a file and offline. It is the same bytes every time and is recognised by its file name. Changing the room changes it under projects already made in it.
+- **"First time"** means no settings from any build and no stored projects.
+
+### Storage
+
+1.0.3 has its own names (`techvis103…`). The first time it opens in a browser that has 1.0.2, it copies that build's projects with their versions, settings and file links. It only reads 1.0.2's storage. Copies of scans kept for quick reopening are not carried over.
 
 ## 3. Target cloud architecture (not built)
 

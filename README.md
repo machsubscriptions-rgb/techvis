@@ -1,4 +1,4 @@
-# TechVis: Build 1.0.2, to run on your own computer
+# TechVis: Build 1.0.3, to run on your own computer
 
 TechVis is a tech recce tool for Gaussian splat scans of a location. You move through the scan and place cameras on real rigs, people and kit. Then you play the shots as a cut, plan the shooting day, and export the video, the shot list, the floor plan and files for the editor.
 
@@ -7,16 +7,25 @@ This folder runs all of TechVis on your computer, including its server: projects
 ## Quick start
 
 1. **Install Node.js 20 or newer.** It's free: get the LTS version from https://nodejs.org. You also need **Google Chrome** or **Microsoft Edge**.
-2. **Get this folder:** download https://github.com/machsubscriptions-rgb/techvis/archive/refs/heads/local-1.0.2.zip and unzip it. Or run `git clone -b local-1.0.2 https://github.com/machsubscriptions-rgb/techvis.git`.
+2. **Get this folder:** download https://github.com/machsubscriptions-rgb/techvis/archive/refs/heads/local-1.0.3.zip and unzip it. Or run `git clone -b local-1.0.3 https://github.com/machsubscriptions-rgb/techvis.git`.
 3. **Start it:**
    - **Windows:** double-click **`Start TechVis.cmd`**. If Windows warns about a downloaded file, choose **More info** and then **Run anyway**.
    - **Mac or Linux:** open Terminal in this folder and run `sh start-techvis.sh`.
 4. **Your browser opens at http://127.0.0.1:8790/.** If it doesn't, open that address in Chrome or Edge.
-5. **Load a scan:** drop a `.ply`, `.spz`, `.splat`, `.ksplat` or `.sog` file onto the window. To try it straight away, use **`sample/room.ply`**, a small made-up room.
+5. **New to TechVis? Take the tutorial.** It offers itself the first time, and the **Tutorial** button, top right, brings it back. It shows you each control and asks you to try it, in a practice room that comes with the app, so no scan is needed.
+6. **Load a scan:** drop a `.ply`, `.spz`, `.splat`, `.ksplat` or `.sog` file onto the window. There is also a very small one in **`sample/room.ply`**.
 
 The first start fetches the server's optional parts. This happens once and takes about a minute. Keep the window that opens while you work, and close it to stop TechVis.
 
 **No install at all:** open `dist/index.html` in Chrome or Edge. That is the browser-only version: projects are kept in that browser, and there are no server features.
+
+## New in 1.0.3
+
+- **Smooth movement:** looking, walking and the wheel glide, and detail eases off while you move if the computer needs it.
+- **Touch screens** can look around and move.
+- **The tutorial and the practice room.**
+
+This build keeps its projects apart from 1.0.2: this folder has its own `server/data/`. To bring work over from 1.0.2, close both, then copy the `server/data/` folder from your 1.0.2 folder into `server/` here.
 
 ## Things to try
 
@@ -61,7 +70,7 @@ The server only answers this computer (127.0.0.1). It is a test build and has no
 
     perl build-no-node.pl
 
-Perl comes with Git for Windows, macOS and Linux. `build.sh` does the same with esbuild. `docs/` holds the architecture, the changelog, the product notes and the 1.0.2 test report.
+Perl comes with Git for Windows, macOS and Linux. `build.sh` does the same with esbuild. `docs/` holds the architecture, the changelog, the product notes and the 1.0.3 test report.
 
 ### Building without npm
 

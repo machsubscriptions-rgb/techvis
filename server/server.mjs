@@ -306,7 +306,7 @@ const mine = (owner, user) => !ACCOUNTS || (owner && owner === user.id);
 async function api(req, res, url, user) {
   const p = url.pathname.split('/').filter(Boolean).slice(1).map(decodeURIComponent), m = req.method;
   const [what, id, sub, sub2] = p;
-  if (what === 'health') return json(res, 200, { app: 'techvis-server', version: '1.0.2', name: NAME, mode: 'local-development', storage: projects.kind, assets: assets.kind, render: render.available, cloud: false, auth: ACCOUNTS ? 'accounts' : TOKEN ? 'token' : 'none', signup: ACCOUNTS ? SIGNUP : null, oidc: oidc ? oidc.label : null });
+  if (what === 'health') return json(res, 200, { app: 'techvis-server', version: '1.0.3', name: NAME, mode: 'local-development', storage: projects.kind, assets: assets.kind, render: render.available, cloud: false, auth: ACCOUNTS ? 'accounts' : TOKEN ? 'token' : 'none', signup: ACCOUNTS ? SIGNUP : null, oidc: oidc ? oidc.label : null });
   const isAdmin = !ACCOUNTS || !!(user && user.admin);
   if (what === 'metrics' && m === 'GET') {
     const bearer = (req.headers.authorization || '').replace(/^Bearer /, ''), mt = process.env.TV_METRICS_TOKEN || '';
@@ -350,7 +350,7 @@ async function api(req, res, url, user) {
     if (!isAdmin) return json(res, 403, { error: 'Only an admin of this server.' });
     if (id === 'status' && m === 'GET') {
       const js = jobs.list();
-      return json(res, 200, { server: { version: '1.0.2', name: NAME, mode: 'local-development', started: STARTED, uptime: Date.now() - STARTED, node: process.version, storage: projects.kind, assets: assets.kind, accounts: ACCOUNTS, render: render.available, renderPool: render.poolSize(), memory: process.memoryUsage().rss },
+      return json(res, 200, { server: { version: '1.0.3', name: NAME, mode: 'local-development', started: STARTED, uptime: Date.now() - STARTED, node: process.version, storage: projects.kind, assets: assets.kind, accounts: ACCOUNTS, render: render.available, renderPool: render.poolSize(), memory: process.memoryUsage().rss },
         counts: await counts(), renders: render.list().length, jobs: Object.fromEntries(['queued', 'running', 'done', 'failed'].map((s) => [s, js.filter((j) => j.state === s).length])),
         errors: { total: errorsTotal, recent: recentErrors.slice(0, 20) }, backups: { dir: BACKUP_DIR, every: BACKUP_EVERY, keep: BACKUP_KEEP, running: !!backingUp, list: await listBackups(BACKUP_DIR) } });
     }

@@ -1,7 +1,7 @@
 // A scan that has been opened once is kept on this computer in its ready-to-draw form (the thinned
 // splats and their detail levels), so opening it again skips reading the file and building detail.
 // Stored in the browser's own database for this page. Nothing leaves the machine.
-const DB = 'techvis102-scans', VER = 1, CHUNK = 32 * 1024 * 1024, KEEP = 3;
+const DB = 'techvis103-scans', VER = 1, CHUNK = 32 * 1024 * 1024, KEEP = 3;
 export const BUILD = 1; // bump when the stored layout changes
 function db() {
   return new Promise((res, rej) => {

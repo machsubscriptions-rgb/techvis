@@ -21,6 +21,8 @@ import * as MG from './merge.js';
 import * as SUN from './sun.js';
 import * as SCH from './schedule.js';
 import * as ED from './editorial.js';
+import { practiceFile, PRACTICE_FILE } from './practice.js';
+import { createTour } from './tour.js';
 import { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoints, rebuildHelpers, syncFx, setupGizmo, updateLabels, applyView, tiltPanRoll } from './items.js';
 
 const S = () => A.S;
@@ -28,12 +30,12 @@ const U = A.U;
 // Where the project is kept: see "where the project is kept (store.js)" further down.
 // ---------- the app's own errors (Phase 2.6): sent to the server this page came from, where its admin sees them on
 // /server.html; in the static edition kept in this browser only (Settings, Advanced), never sent anywhere ----------
-const ERR_KEY = 'techvis102.errors', errSeen = new Set(), errWaiting = [];
+const ERR_KEY = 'techvis103.errors', errSeen = new Set(), errWaiting = [];
 let errWhere = null, errSent = 0; // null until the boot knows whether there is a server
 function reportError(message, stack, where) {
   message = String(message || ''); if (!message || /^Script error\.?$|ResizeObserver loop/.test(message)) return; // a cross-origin script's, and a browser notice that is not an error
   const key = message + '|' + String(stack || '').slice(0, 200); if (errSeen.has(key) || errSeen.size > 100) return; errSeen.add(key);
-  const e = { at: Date.now(), message: message.slice(0, 500), stack: String(stack || '').slice(0, 4000), where: String(where || '').slice(0, 300), build: '1.0.2' };
+  const e = { at: Date.now(), message: message.slice(0, 500), stack: String(stack || '').slice(0, 4000), where: String(where || '').slice(0, 300), build: '1.0.3' };
   if (errWhere === null) { errWaiting.push(e); return; }
   if (errWhere === 'server') { if (errSent++ < 30) fetch('api/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e) }).catch(() => {}); return; }
   try { const list = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); list.unshift(e); localStorage.setItem(ERR_KEY, JSON.stringify(list.slice(0, 50))); } catch { /* private window */ }
@@ -549,7 +551,9 @@ function duplicateSel() {
   commit();
   if (t === 'shot' && U.look) enterLook(c.id); else select(t, c.id);
 }
+let travels = 0; // for the tutorial's Travel step
 function flyTo(point, dist = 3) {
+  travels++;
   if (U.look) exitLook();
   const wasPlan = U.plan; if (wasPlan) { VW.enterPlan(false); refresh(); } // tabs, roof cut and view tag follow
   const dir = point.clone().sub(cam.position); const d = dir.length(); if (d < 1e-3) return;
@@ -1230,7 +1234,7 @@ function playbookMenu(openId, again) {
   drawCast(); draw();
   if (!pbOpen) search.focus();
 }
-const BUILD_NAME = 'Build 1.0.2';
+const BUILD_NAME = 'Build 1.0.3';
 $('.brand .build').textContent = BUILD_NAME;
 function renderBarRight() {
   const busy = !!U.recording;
@@ -1238,6 +1242,7 @@ function renderBarRight() {
     h('button', { class: 'btn ghost icon', title: 'Undo (Ctrl+Z)', disabled: busy || !canUndo(), onclick: () => undo() }, icon('undo')),
     h('button', { class: 'btn ghost icon', title: 'Redo (Ctrl+Shift+Z)', disabled: busy || !canRedo(), onclick: () => redo() }, icon('redo')),
     h('button', { class: 'btn ghost icon', title: 'How to get around, and every key (?)', onclick: showHelp }, icon('help')),
+    store.review ? null : h('button', { class: 'btn', id: 'tourBtn', disabled: busy, 'aria-label': 'Tutorial', title: 'Tutorial: learn TechVis by doing, from the beginning or one part at a time', onclick: () => tour.open() }, icon('learn'), h('span', null, 'Tutorial')),
     h('button', { class: 'btn' + (store.state === 'failed' ? ' dirty' : ''), disabled: busy, 'data-menu': 'file', title: store.state === 'failed' ? 'New, open and save the project. The dot: the latest changes are not saved' : 'New, open, recent projects and a copy as a file', onclick: (e) => fileMenu(e.currentTarget) }, 'File', icon('down')),
     h('button', { class: 'btn', disabled: busy, title: 'Video, shot list, floor plan and frames', onclick: exportDialog }, icon('export'), 'Export'),
     store.me ? h('button', { class: 'btn ghost icon', id: 'accountBtn', 'aria-label': 'Account', title: `${store.me.user.name} (${store.me.user.email}): your teams, invitations and sign out. Opens in a new tab.`, onclick: () => window.open('/account.html', '_blank', 'noopener') }, icon('person')) : null,
@@ -1252,6 +1257,7 @@ function dropUndoToast() { if (toast.undo) { toast.undo = false; $('#toast').hid
 hooks.history = () => {
   const b = $('#barRight').children; if (b.length > 1 && !U.recording) { b[0].disabled = !canUndo(); b[1].disabled = !canRedo(); }
   dropUndoToast();
+  tourSaw();
 };
 // The project file this window saves a copy to once it has been saved (Chrome asks where the first time). The project
 // itself is kept in the project store a moment after every change (see "where the project is kept").
@@ -1279,10 +1285,11 @@ function fileMenu(anchor) {
 // ---------- settings: the things set once, or now and then ----------
 // The gear at the top right. Units, labels, text size and the explanations, then an Advanced part: picture quality,
 // the copies of big scans kept on this computer, and the curve editor in the timeline.
-// 1.0.2 keeps its own settings (techvis102.*) so it never changes 1.0.1's on the same site. 1.0.1's are read once as a start.
-const ADV_KEY = 'techvis102.advanced';
-const readOld = (k, old) => { try { const v = localStorage.getItem(k); return v != null ? v : localStorage.getItem(old); } catch { return null; } };
+// 1.0.3 keeps its own settings (techvis103.*) so it never changes an older build's on the same site. 1.0.2's, or else 1.0.1's, are read as a start.
+const ADV_KEY = 'techvis103.advanced';
+const readOld = (...ks) => { try { for (const k of ks) { const v = localStorage.getItem(k); if (v != null) return v; } } catch { /* private window */ } return null; };
 const QNAME = { fast: 'Smooth', balanced: 'Balanced', best: 'Sharp' };
+const SOFT_TIP = 'Your browser is drawing without the graphics card, so moving through a scan cannot be smooth. In the browser\'s settings, under System, turn on graphics acceleration (also called hardware acceleration), then restart the browser. On a remote desktop, open TechVis on your own computer instead.';
 const SLOW_TIP = 'The picture is drawing slowly on this computer. What helps: load the scan with Faster for laptops (select the scan, then Detail), or set Picture quality to Smooth in Settings. Closing other browser tabs and plugging a laptop in help too.';
 function settingsMenu(anchor) {
   if (menu.close) return closeMenu();
@@ -1296,7 +1303,7 @@ function drawSettings(m) {
   const store = h('p', { class: 'tip' });
   m.replaceChildren(...flat([ /* the DOM's own replaceChildren would write a null or a list out as text */
     h('div', { class: 'mhead' }, 'Settings'),
-    VW.view.slow ? h('div', { class: 'set-slow' }, h('b', null, 'Running slowly'), h('p', null, SLOW_TIP),
+    VW.view.slow ? h('div', { class: 'set-slow' }, h('b', null, 'Running slowly'), h('p', null, VW.softwareDrawn() ? SOFT_TIP : SLOW_TIP),
       plys.length ? h('div', { class: 'btns' }, plys.map((sc) => btn(`Load ${sc.name} faster`, () => { closeMenu(); setScanDetail(sc, true); }, 'sm', 'Loads the scan again with fewer splats: Faster for laptops'))) : null) : null,
     line('Units', seg([{ v: 'm', name: 'Metres' }, { v: 'ft', name: 'Feet' }], () => S().units, (v) => { S().units = v; commit(); refresh(); })),
     h('div', { class: 'set-checks' },
@@ -1304,8 +1311,8 @@ function drawSettings(m) {
       check('Larger text', () => !!ui.big, (v) => { ui.big = v; saveUi(); document.documentElement.classList.toggle('big', v); refresh(); }, 'Bigger words and buttons everywhere'),
       check('Show the explanations', () => ui.tips !== false, (v) => { ui.tips = v; saveUi(); renderRight(); renderCut(); }, 'The grey lines under the controls in the side panels that say what each one does')),
     h('div', { class: 'mhead' }, 'Advanced'),
-    line('Picture quality', seg([{ v: 'auto', name: 'Auto', title: 'Picks for this computer, and eases off when the picture runs slowly' }, { v: 'fast', name: 'Smooth', title: 'Lightest: smooth on most laptops' }, { v: 'balanced', name: 'Balanced' }, { v: 'best', name: 'Sharp', title: 'More detail while moving. Needs a strong graphics card' }], () => U.quality, (v) => { VW.setQuality(v); ui.quality = v; saveUi(); drawSettings(m); }),
-      U.quality === 'auto' ? `Auto picks for this computer and eases off when the picture runs slowly. Now: ${QNAME[VW.qualityNow()]}. The view always sharpens when the camera stops.` : 'The view sharpens to full detail whenever the camera stops. Sharp keeps more detail while moving and needs a strong graphics card.'),
+    line('Picture quality', seg([{ v: 'auto', name: 'Auto', title: 'Picks for this computer' }, { v: 'fast', name: 'Smooth', title: 'Lightest' }, { v: 'balanced', name: 'Balanced' }, { v: 'best', name: 'Sharp', title: 'More detail while moving. Needs a strong graphics card' }], () => U.quality, (v) => { VW.setQuality(v); ui.quality = v; saveUi(); drawSettings(m); }),
+      U.quality === 'auto' ? `Auto picks for this computer. Now: ${QNAME[VW.qualityNow()]}. Moving always stays smooth: detail eases off while you move if it has to, and sharpens when you stop.` : 'The most detail to use. Moving always stays smooth: detail eases off while you move if it has to, and sharpens when you stop.'),
     h('div', { class: 'set-checks' }, check('Curve editor in the timeline', () => !!U.advanced, (v) => { U.advanced = v; try { localStorage.setItem(ADV_KEY, String(v)); } catch { /* private window */ } refresh(); }, 'Adds the Keys / Curves switch to the timeline, to shape a move as curves')),
     h('div', { class: 'set-sub' }, 'Errors'),
     errorsLine(m),
@@ -1443,13 +1450,13 @@ function renderRight() {
   tidyPanel(el); el.scrollTop = top;
 }
 // The panel shows what you need first. The rest folds away under its heading and stays how you left it.
-const UI_KEY = 'techvis102.ui';
-const ui = (() => { try { return JSON.parse(readOld(UI_KEY, 'techvis.ui')) || {}; } catch { return {}; } })();
+const UI_KEY = 'techvis103.ui';
+const ui = (() => { try { return JSON.parse(readOld(UI_KEY, 'techvis102.ui', 'techvis.ui')) || {}; } catch { return {}; } })();
 ui.fold = ui.fold || {};
 for (const k of ['stick', 'guides', 'labels']) if (ui[k] != null) U[k] = ui[k]; // how you like to work is remembered between visits
 document.documentElement.classList.toggle('big', !!ui.big);
 if (ui.quality) U.quality = ui.quality; // picture quality belongs to this computer, not to the project: Auto until chosen
-U.advanced = readOld(ADV_KEY, 'techvis.advanced') === 'true'; // Settings, Curve editor in the timeline
+U.advanced = readOld(ADV_KEY, 'techvis102.advanced', 'techvis.advanced') === 'true'; // Settings, Curve editor in the timeline
 const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch { /* private window */ } };
 const keepUi = (k, v) => { U[k] = v; ui[k] = v; saveUi(); };
 const FOLDED = new Set(['Adjust scan', 'Body', 'Moves with','Position', 'Camera', 'Techniques', 'Notes for this shot']);
@@ -3711,7 +3718,10 @@ function renderEmpty() {
     h('div', { class: 'dropbox' },
       h('div', { class: 'txt' }, h('b', null, 'Drop a scan here'), h('span', null, 'PLY, SPZ, SPLAT, KSPLAT or SOG. Files stay on this computer.')),
       again ? btn(missing.length > 1 ? 'Reopen the scans' : 'Reopen the scan', reopenScans, 'pri') : null,
-      btn('Choose a file', () => pickFile('scan'), again ? '' : 'pri'))));
+      btn('Choose a file', () => pickFile('scan'), again ? '' : 'pri')),
+    missing.length ? null : h('div', { class: 'firsttime' }, h('span', null, 'First time, or no scan to hand?'),
+      h('button', { class: 'btn', onclick: () => tour.open() }, icon('learn'), 'Take the tutorial'),
+      h('button', { class: 'btn', id: 'practiceBtn', title: 'A small made-up loft that comes with the app, to try things in', onclick: () => openPractice() }, icon('box'), 'Open the practice room'))));
 }
 function renderLoading() {
   const el = $('#loading'); const L = VW.loadState;
@@ -3728,7 +3738,7 @@ function showHelp() {
     ['Cut', [['X', 'Open the Cut, and leave it'], ['Space', 'Play or pause'], ['←  →', 'Step a frame'], [',  .', 'Previous, next shot'], ['B', 'Board: every shot at once'], ['Enter', 'Edit the shot on the monitor']]],
   ];
   modal(h('div', { class: 'dlg wide' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Help'), h('h2', null, 'Keys and mouse'),
-    h('p', { class: 'sub' }, 'Everything can be done with the mouse. These shortcuts make it quicker.'),
+    h('p', { class: 'sub' }, 'Everything can be done with the mouse. These shortcuts make it quicker. ', store.review ? null : h('button', { class: 'linkbtn', onclick: () => { closeModal(); tour.open(); } }, 'Or learn it by doing: open the tutorial.')),
     h('div', { class: 'keys' }, G.map(([name, rows]) => [h('h3', null, name), rows.map(([k, v]) => [h('kbd', null, k), h('span', null, v)])]))));
 }
 
@@ -3869,6 +3879,7 @@ IT.labelHooks.dbl = (w) => { if (handsOff()) return; if (w.t === 'shot') enterLo
 // ---------- navigation hooks ----------
 VW.navHooks.blocked = (e) => (e ? IT.gizmoAt(e) : IT.gizmoBusy()) || pathGrab(e);
 VW.navHooks.moved = absorbNav;
+hooks.settle = VW.endMove;
 VW.navHooks.moveEnd = () => {
   if (U.poseDirty) { U.poseDirty = false; rebuildHelpers(); commit(); for (const f of inspLive) f(); renderSeq(); scheduleThumb(300); }
   renderStatus();
@@ -4429,7 +4440,7 @@ async function flush() {
   return !storeDirty();
 }
 // Other windows of this browser hear when a project is saved, so one showing an older copy can say so.
-const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('techvis102') : null;
+const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('techvis103') : null;
 function tellOthers() { try { if (chan) chan.postMessage({ pid: store.pid, rev: store.rev }); } catch { /* one window only */ } }
 function savedElsewhere(m, where) {
   if (!m || m.pid !== store.pid || !(m.rev > store.rev)) return;
@@ -4505,7 +4516,7 @@ function listenToServer() {
 // can open the project comment (on a shot or the whole project) and approve shots or ask for changes. Who can change the
 // project makes and withdraws links and resolves comments. Not part of the project's data: no new version is made.
 const assetUrl = (sha) => (store.review ? `api/review/${encodeURIComponent(store.review.token)}/assets/${sha}` : `api/assets/${sha}`);
-const REVIEW_NAME = 'techvis102.reviewName';
+const REVIEW_NAME = 'techvis103.reviewName';
 const reviewName = () => { try { return localStorage.getItem(REVIEW_NAME) || ''; } catch { return ''; } };
 const reviewBase = () => (store.review ? `api/review/${encodeURIComponent(store.review.token)}` : `api/projects/${encodeURIComponent(store.pid)}`);
 async function reviewCall(method, path, body) {
@@ -5042,10 +5053,10 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
   VW.applyAllScans(); VW.refreshStats(); fixOldRoof(); resetHistory(); projHandle = null; store.fileAt = -1;
   store.savedAt = pid ? edits.n : -1; store.extra = false; store.readOnly = !!viewOnly;
   setStoreState(store.readOnly ? 'viewonly' : pid ? 'saved' : 'idle');
-  refresh(); checkHandles(); restoreAssets(); fetchServerScans();
+  refresh(); checkHandles(); restoreAssets(); fetchServerScans(); practiceBack();
   if (!pid || kit.n) saveLocal(); // into the store, and the saved copy has the rigs from now on
   const left = chk.problems.length ? ` ${pl(chk.problems.length, 'thing')} in it could not be read and ${chk.problems.length === 1 ? 'was' : 'were'} left out: ${chk.problems.slice(0, 2).join(' ')}` : '';
-  if (!silent) { const lost = A.S.scans.filter((x) => !RT.has(x.id)); toast((lost.length ? `Opened ${A.S.name}. Now load its scan: ${lost.map((x) => x.file).join(', ')}.` : `Opened ${A.S.name}.`) + kitNote(kit) + left, kit.n || left ? 10000 : lost.length ? 7000 : 3000); }
+  if (!silent) { const lost = A.S.scans.filter((x) => !RT.has(x.id) && !isPractice(x)); toast((lost.length ? `Opened ${A.S.name}. Now load its scan: ${lost.map((x) => x.file).join(', ')}.` : `Opened ${A.S.name}.`) + kitNote(kit) + left, kit.n || left ? 10000 : lost.length ? 7000 : 3000); }
   else if (kit.n || left) toast((kitNote(kit) + left).trim(), 9000);
   return true;
 }
@@ -5376,6 +5387,154 @@ function saveEditorial(kind) {
   toast(`${kind === 'edl' ? 'The EDL' : kind === 'fcpxml' ? 'The Final Cut XML' : 'The camera notes'} saved to your Downloads folder. Link it to ${c.movie} from Export, Previs video.`, 5000);
 }
 
+// ---------- the practice room (practice.js) and the tutorial (tour.js) ----------
+const isPractice = (sc) => sc.file === PRACTICE_FILE;
+// The room is made here, never fetched. A project made in it gets it back by itself when it is opened again (practiceBack).
+async function openPractice(target) {
+  if (VW.loadState.active) { toast('A scan is still loading. Try again when it is done.', 4000); return false; }
+  if (!target && !hasWork() && !S().scans.length && S().name === 'Untitled recce') { S().name = 'Practice'; renderBarRight(); }
+  const file = practiceFile(), fp = await ST.fingerprint(file).catch(() => null);
+  await VW.loadScan(file, { stride: 1, sh: 'off', up: 'zup', target: target || null, fp });
+  return RT.size > 0;
+}
+async function practiceBack() {
+  const pid = store.pid;
+  for (const sc of S().scans.filter((x) => isPractice(x) && !RT.has(x.id))) { while (VW.loadState.active) await sleep(200); if (store.pid === pid && S().scans.includes(sc) && !RT.has(sc.id)) await openPractice(sc.id); }
+}
+// What the tutorial has to remember: what was there before it, what was added while it ran, and the project to go back to.
+const TG = { on: false, pid: '', known: new Set(), made: new Set(), pose: null, grades: '', back: null };
+const LISTS = ['shots', 'props', 'notes', 'measures'];
+const gradeNow = () => JSON.stringify([S().look, S().shots.map((x) => [x.id, x.grade || null])]);
+function tourSaw() { if (!TG.on || TG.pid !== store.pid) return; for (const k of LISTS) for (const x of S()[k]) if (!TG.known.has(x.id)) { TG.known.add(x.id); TG.made.add(x.id); } }
+const tourHere = () => TG.on && TG.pid === store.pid; // still in the project it began in
+const tourMade = () => LISTS.flatMap((k) => S()[k]).filter((x) => TG.made.has(x.id));
+async function tourBegin() {
+  if (U.recording || planBusy || sheetBusy || VW.loadState.active) { toast(VW.loadState.active ? 'A scan is still loading. Start the tutorial when it is done.' : 'Something is still being made. Start the tutorial when it is done.', 4000); return false; }
+  if (U.pbPreview || pbBusy) { closeModal(); if (pbBusy) await pbBusy; }
+  if (store.readOnly || (!RT.size && worthKeeping())) { // nothing to practise in here: a project of its own, and the way back is kept
+    const was = { id: store.pid, name: S().name, kept: store.rev > 0 || worthKeeping() };
+    await newProject(); if (store.pid === was.id) return false;
+    TG.back = was.kept ? was : null; TG.on = false;
+  }
+  if (!TG.on || TG.pid !== store.pid) {
+    if (TG.back && TG.pid && TG.pid !== store.pid && RT.size) TG.back = null; // another project was opened since
+    Object.assign(TG, { on: true, pid: store.pid, known: new Set(LISTS.flatMap((k) => S()[k]).map((x) => x.id)), made: new Set(), pose: { p: cam.position.clone(), q: cam.quaternion.clone() }, grades: gradeNow() });
+  }
+  return true;
+}
+// Takes away what was added while the tutorial ran, and puts back the colours and the view it found. One Undo step.
+function tourTidy() {
+  tourScene(); const ids = new Set(tourMade().map((x) => x.id)), [look, grades] = JSON.parse(TG.grades), g = new Map(grades);
+  U.look = null; U.sel = null; U.keySel = null; U.keepShot = null;
+  for (const id of ids) for (const t of ['shot', 'prop']) if (find(t, id)) LK.unlinkAll(t, id);
+  for (const k of LISTS) S()[k] = S()[k].filter((x) => !ids.has(x.id));
+  for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => !ids.has(w.shot));
+  Object.assign(S().look, look); for (const sh of S().shots) if (g.has(sh.id)) { const v = g.get(sh.id); if (v) sh.grade = v; else delete sh.grade; }
+  regraded(S().shots); cam.position.copy(TG.pose.p); cam.quaternion.copy(TG.pose.q);
+  if (commit()) undoToast('What you added in the tutorial is gone.'); refresh();
+}
+function tourFinish(why, early) {
+  if (why === 'stopped') { TG.on = false; return toast('Tutorial closed. The Tutorial button, top right, brings it back.', 4500); }
+  tourScene(); const n = tourMade().length, free = () => { TG.on = false; if (U.look) exitLook(); }, back = TG.back;
+  if (S().scans.some(isPractice)) return { text: 'The practice room is yours to play in. It is kept under File, Recent projects.', esc: free, other: { name: 'Stay in the practice room', go: free },
+    main: back ? { name: `Back to ${back.name}`, go: () => { TG.on = false; TG.back = null; return openStored(back.id); } } : { name: 'Start my own project', tip: 'An empty project, ready for your scan', go: () => { TG.on = false; return newProject(); } } };
+  if (!tourHere() || (!n && gradeNow() === TG.grades)) return { text: '', esc: free, main: { name: 'Done', go: free } };
+  return { text: `You practised in your own project, ${S().name}${n ? `, and added ${pl(n, 'thing')} to it` : ''}. Shall I take ${n === 1 ? 'it' : n ? 'them' : 'the changes'} out again?`, esc: free,
+    other: { name: n ? 'Keep what I added' : 'Keep the changes', go: free }, main: { name: 'Put it back as it was', tip: 'Takes out what was added while the tutorial ran. One Undo brings it back', go: () => { TG.on = false; tourTidy(); } } };
+}
+// Where a step can be done. Each does nothing when it is so already.
+function tourScene() { if (modalOpen()) closeModal(); closeMenu(); $('#app').classList.remove('clean'); if (U.tool !== 'select') setTool('select'); if (tabNow() !== 'scene') goTab('scene'); }
+const tourRoom = async () => { if (!RT.size) await openPractice(); tourScene(); };
+const tourFree = async () => { await tourRoom(); if (U.look) exitLook(); };
+const tourLast = (k) => S()[k].filter((x) => TG.made.has(x.id)).pop() || (S().scans.some(isPractice) ? S()[k][S()[k].length - 1] : null) || null; // in your own project, only what the tutorial made is touched
+async function tourShot() { await tourRoom(); let s = tourLast('shots'); if (!s) { if (U.look) exitLook(); newShot(); s = lookShot(); } return s; }
+const tourLook = async () => { const s = await tourShot(); if (U.look !== s.id) enterLook(s.id); };
+const tourCut = async () => { const s = await tourShot(); goTab('cut'); if (U.cutPlaying) stopCut(); if (U.cutBoard) cutBoardSet(false); if (!S().scans.some(isPractice) || !U.look) cutShow(s); };
+const tourThing = async () => { await tourFree(); let p = tourLast('props'); if (!p) p = addProp('person', aheadOnFloor(3)); if (!U.sel || U.sel.id !== p.id) select('prop', p.id); };
+// Moves the view for "Do it for me" the way a hand would, over a moment.
+function tourGlide(ms, by) {
+  return new Promise((done) => { const t0 = performance.now(); let was = 0;
+    const f = () => { const k = clamp((performance.now() - t0) / ms, 0, 1), e = k * k * (3 - 2 * k); by(e - was); was = e; VW.navHooks.moved(); invalidate(); if (k < 1) requestAnimationFrame(f); else { VW.navHooks.moveEnd(); done(); } };
+    requestAnimationFrame(f); });
+}
+const byText = (sel, re) => [...document.querySelectorAll(sel)].find((x) => re.test(x.textContent)) || null;
+const fieldOf = (side, name) => { const l = byText(`${side} .f > label`, new RegExp(`^${name}$`)); return l ? l.parentElement : null; };
+const viewPose = () => ({ p: cam.position.clone(), q: cam.quaternion.clone() });
+const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const started = (get) => ({ base: () => ({ was: get() }), done: (b) => { const now = get(), yes = now && !b.was; b.was = now; return yes; } }); // it has just begun to play
+const TOUR_PARTS = [
+  { id: 'around', name: 'Getting around', about: 'Look, move and travel in a scan' },
+  { id: 'scene', name: 'Setting the scene', about: 'The Library, people, settings, Undo, measuring' },
+  { id: 'shots', name: 'Making shots', about: 'Cameras, lenses, moves and the Playbook' },
+  { id: 'cut', name: 'Plan and Cut', about: 'See it from above, play the shots, grade them' },
+  { id: 'out', name: 'Taking it away', about: 'Export, saving and Settings' }];
+const TOUR_STEPS = [
+  { id: 'room', ch: 'around', when: () => !RT.size, title: 'Start with a location', act: 'Click Open the practice room.', why: 'Everything in TechVis happens inside a 3D scan of a real place. For your own you drop the scan file on this window. For now, use the small one that comes with the app.',
+    target: () => $('#practiceBtn'), prep: tourScene, done: () => RT.size > 0 && !VW.loadState.active, auto: () => openPractice() },
+  { id: 'look', ch: 'around', view: true, dock: 'bl', title: 'Look around', act: touch ? 'Drag the view with one finger.' : 'Press on the view and drag.', why: 'You are standing in the scan, at eye height.',
+    prep: tourFree, base: viewPose, done: (b) => cam.quaternion.angleTo(b.q) > 0.2, auto: () => tourGlide(900, (d) => { cam.rotation.y += d * 0.5; }) },
+  { id: 'move', ch: 'around', view: true, dock: 'bl', title: 'Move', act: touch ? 'Spread two fingers to go forward, or slide them to go sideways.' : 'Hold W, A, S or D to walk. Or scroll to go forward and back.', why: touch ? 'The speed is at the bottom of the window.' : 'Q and E go down and up. Hold Shift to go faster. The speed is at the bottom of the window.',
+    prep: tourFree, base: viewPose, done: (b) => cam.position.distanceTo(b.p) > 0.6, auto: () => { const f = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize(); return tourGlide(900, (d) => cam.position.addScaledVector(f, d * 0.9)); } },
+  { id: 'travel', ch: 'around', view: true, dock: 'bl', title: 'Travel', act: touch ? 'Double-tap something further away.' : 'Double-click something further away.', why: 'You go straight there. It is the quickest way across a big location.',
+    prep: tourFree, base: () => travels, done: (b) => travels > b, auto: () => { const d = cam.getWorldDirection(new THREE.Vector3()), hit = VW.castRay(cam.position.clone(), d); flyTo(hit ? hit.point : cam.position.clone().addScaledVector(d, 4), Math.max(1.5, hit ? hit.distance * 0.4 : 2)); } },
+  // The travel before this can end with your nose against a wall, so it goes back to the middle of the practice room.
+  { id: 'library', ch: 'scene', title: 'The Library', act: 'Click Library.', why: 'Everything you can put in the location is here, at real size: people, vehicles, furniture, lights, grip, and cameras on real rigs.',
+    target: () => byText('#tools .tool', /^Library$/), prep: async () => { await tourFree(); if (modalOpen()) closeModal(); const sc = S().scans.find(isPractice); if (sc && RT.has(sc.id)) { VW.frameScan(sc); refresh(); } }, done: () => !!$('#modal .libx:not(.pbx)'), auto: () => openLibrary() },
+  { id: 'pick', ch: 'scene', dock: 'br', title: 'Pick a person', act: 'Click the Person card.', why: 'The list on the left sorts the Library, and the search box finds anything by name.',
+    target: () => { const c = [...document.querySelectorAll('#modal .libx-card')].find((x) => $('b', x).textContent === 'Person'); return c || byText('#modal .libx-nav button', /^People/); },
+    prep: async () => { if (!RT.size || U.look || tabNow() !== 'scene') await tourFree(); if (!$('#modal .libx:not(.pbx)')) openLibrary('People'); }, done: () => !modalOpen() && U.tool === 'place', auto: () => { closeModal(); armPlace('person'); } },
+  { id: 'place', ch: 'scene', view: true, dock: 'bl', title: 'Put them in the scene', act: 'Click the floor where they should stand.', why: 'They land on the floor you click, facing you. The + beside People, on the left, does the same.',
+    prep: async () => { if (U.tool === 'place' && !modalOpen()) return; await tourFree(); armPlace('person'); }, base: () => S().props.length, done: (b) => S().props.length > b, auto: () => { addProp('person', aheadOnFloor(3)); setTool('select'); } },
+  { id: 'settings', clear: true, ch: 'scene', title: 'Change something', act: () => { const f = fieldOf('#right', 'Pose'); return f && f.offsetParent ? 'Now choose another Pose.' : innerWidth > 640 ? 'On the right, open Body, then choose another Pose.' : 'Open Body, then choose another Pose.'; }, why: () => (innerWidth > 640 ? 'Whatever you select shows its settings on the right. Click anything in the view, or in the list on the left, to select it.' : 'Whatever you select shows its settings under the lists. Tap anything in the view, or its name in a list, to select it.'),
+    target: () => fieldOf('#right', 'Pose') && fieldOf('#right', 'Pose').offsetParent ? fieldOf('#right', 'Pose') : byText('#right .grp > h4', /^Body/), prep: tourThing, base: () => JSON.stringify(S().props), done: (b) => JSON.stringify(S().props) !== b && !press.down,
+    auto: () => { const p = U.sel && find('prop', U.sel.id); if (p) { p.p.pose = p.p.pose === 'sit' ? 'stand' : 'sit'; commit(); refresh(); } } },
+  { id: 'undo', ch: 'scene', title: 'Changed your mind?', act: 'Click Undo.', why: 'Every change can be taken back, one step at a time. Redo is beside it.',
+    target: () => $('#barRight button[title^="Undo"]'), prep: async () => { await tourFree(); if (!canUndo()) await tourThing(); }, base: () => edits.n, done: (b) => edits.n > b && canRedo(), auto: () => undo() },
+  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. Note, beside it, pins a note for the crew to a spot.',
+    target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: tourFree, base: () => S().measures.length, done: (b) => S().measures.length > b,
+    auto: () => { const a = aheadOnFloor(2.5), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: a.clone().addScaledVector(r, 1.5).toArray() }; S().measures.push(m); commit(); select('measure', m.id); setTool('select'); } },
+  { id: 'camera', clear: true, ch: 'shots', title: 'Your first shot', act: 'Find a view you like, then click Add a camera here.', why: 'The view you are in becomes a camera, with a real body and lens.',
+    target: () => byText('#statusAct .btn', /^Add a camera here$/), prep: tourFree, base: () => S().shots.length, done: (b) => S().shots.length > b && !!U.look, auto: () => newShot() },
+  { id: 'frame', ch: 'shots', view: true, dock: 'bl', title: 'Frame it', act: 'Look and move as before, until the frame is right.', why: 'You are looking through the camera now, so it moves with you.',
+    prep: tourLook, base: viewPose, done: (b) => (cam.quaternion.angleTo(b.q) > 0.05 || cam.position.distanceTo(b.p) > 0.15) && !press.down, auto: () => tourGlide(900, (d) => { cam.rotation.y -= d * 0.12; }) },
+  { id: 'lens', clear: true, ch: 'shots', title: 'Change the lens', act: 'Click another number on the lens ring.', why: 'The frame shows what that lens sees on this camera. Its stop, height and rig are in the same panel.',
+    target: () => $('#right .ring'), prep: tourLook, base: () => SH.chan(lookShot(), 'lens', 0), done: (b) => Math.abs(SH.chan(lookShot(), 'lens', 0) - b) > 0.3 && !press.down, auto: () => { const s = lookShot(); setCh(s, 'lens', SH.chan(s, 'lens', 0) > 40 ? 28 : 50, { final: false }); endEdit(); refresh(); } },
+  { id: 'move-it', clear: true, ch: 'shots', title: 'Make it move', hold: 2600, act: () => ($('#seq .mv-chips') ? 'Click a move, such as Push in.' : 'Click Quick move and choose one.'), why: 'This is the shot\'s timeline. A ready-made move sets the keyframes for you, and you can drag them after.',
+    target: () => $('#seq .mv-chips') || byText('#seq .btn', /^Quick move/), prep: tourLook, base: () => ({ was: JSON.stringify(lookShot().tracks) }), done: (b) => b.ok || (SH.hasKeys(lookShot()) && JSON.stringify(lookShot().tracks) !== b.was), auto: (b) => { const c = $('#seq .mv-chips button'); if (c) c.click(); else b.ok = true; } },
+  { id: 'play', clear: true, ch: 'shots', title: 'Play it', act: 'Click the play button.', why: 'Space does the same.', hold: 2400, target: () => $('#seq .play'), prep: async () => { await tourLook(); if (U.playing || U.t > 0) { U.playing = false; U.t = 0; renderSeq(); invalidate(); } }, ...started(() => U.playing), auto: () => { if (!U.playing) togglePlay(); } },
+  { id: 'exit', clear: true, ch: 'shots', title: 'Step out of the camera', act: 'Click Exit camera.', why: 'The shot is kept. It is in the list on the left: click its picture to look through it again.',
+    target: () => byText('#statusAct .btn', /^Exit camera$/), prep: tourLook, done: () => !U.look, auto: () => exitLook() },
+  { id: 'playbook', ch: 'shots', title: 'The Playbook', act: 'Click Playbook.', why: `It builds shots for you: ${PB.TECH.length} film techniques, on the right rig, around the person you choose.`,
+    target: () => byText('#tools .tool', /^Playbook$/), prep: tourFree, done: () => !!$('#modal .pbx'), auto: () => { pbOpen = null; playbookMenu(); } },
+  { id: 'type', ch: 'shots', dock: 'br', title: 'Say it in words', act: () => ($('#modal .pb-typed') ? 'Now click Build it.' : 'Type: low angle close-up, push in'), why: 'Describe the shot as you would to a camera operator. Or pick a technique from its picture.', hold: 2800,
+    target: () => $('#modal .pb-typed .btn.pri') || $('#modal .pbx input[type=search]'), prep: async () => { if ($('#modal .pbx')) return; await tourFree(); pbOpen = null; playbookMenu(); }, base: () => S().shots.length, done: (b) => S().shots.length > b && !modalOpen() && !pbBusy,
+    auto: async () => { const i = $('#modal .pbx input[type=search]'); if (!i) return; i.value = 'low angle close-up, push in'; i.dispatchEvent(new Event('input')); await sleep(1100); const g = $('#modal .pb-typed .btn.pri'); if (g) g.click(); } },
+  { id: 'plan', ch: 'cut', title: 'From above', act: 'Click Plan.', why: 'The location from straight above, with every camera and person on it. Drag them there to move them.', hold: 1600,
+    target: () => byText('#tabs .tab', /^Plan/), prep: async () => { await tourShot(); tourScene(); }, done: () => U.plan, auto: () => goTab('plan') },
+  { id: 'cut', ch: 'cut', title: 'The Cut', act: 'Click Cut.', why: 'Every shot you make lines up there, in order.', hold: 1200,
+    target: () => byText('#tabs .tab', /^Cut/), prep: async () => { if (!tourLast('shots')) await tourShot(); if (modalOpen()) closeModal(); closeMenu(); $('#app').classList.remove('clean'); if (U.cutOpen) goTab('scene'); }, done: () => U.cutOpen, auto: () => goTab('cut') },
+  { id: 'playcut', clear: true, ch: 'cut', title: 'Watch it', act: 'Click the play button.', why: 'The shots play one after another. Drag a card to change the order, type its length, or press its tick to leave it out.', hold: 2800,
+    target: () => $('#cut .play'), prep: tourCut, ...started(() => U.cutPlaying), auto: () => { if (!U.cutPlaying) cutToggle(); } },
+  { id: 'colour', clear: true, ch: 'cut', title: 'Colour each shot', act: 'Drag Exposure a little.', why: 'Every shot has its own colour. All shots, above it, grades the whole cut at once.',
+    target: () => fieldOf('#cutside', 'Exposure'), prep: async () => { await tourCut(); if (ui.cutSide === false) setCutSide(true); }, base: gradeNow, done: (b) => gradeNow() !== b && !press.down && !gradeWait,
+    auto: () => { const i = $('#cutside .f input[type=range]'); i.value = Number(i.value) > 0.2 ? 0 : 0.5; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); } },
+  { id: 'export', ch: 'out', title: 'Give it to the crew', act: 'Click Export.', why: 'Everything the crew needs comes from here.', target: () => byText('#barRight .btn', /^Export$/), prep: async () => { await tourShot(); tourScene(); }, done: () => !!$('#modal .xp'), auto: () => exportDialog() },
+  { id: 'exported', ch: 'out', dock: 'br', title: 'What you can take', act: 'Have a look, then close it with the cross.', why: 'The previs video, the shot list to print, the shooting day, an edit list, the floor plan and single frames. Files go to your Downloads folder.',
+    target: () => $('#modal .dlg > .x'), prep: () => { if (!$('#modal .xp')) { tourScene(); exportDialog(); } }, done: () => !modalOpen(), auto: () => closeModal() },
+  { id: 'file', ch: 'out', title: 'Your projects', act: 'Click File.', why: () => `Your work saves itself, ${storeWhere()}. File has your recent projects, earlier versions, and a copy to send to someone.`, hold: 2800,
+    target: () => $('#barRight [data-menu=file]'), prep: tourRoom, done: () => !!menu.close && !settingsOpen(), auto: () => fileMenu($('#barRight [data-menu=file]')) },
+  { id: 'gear', ch: 'out', title: 'Make it yours', act: 'Click the gear.', why: 'Metres or feet, larger text, and the picture quality.', hold: 2400,
+    target: () => $('#barRight [data-menu=settings]'), prep: () => { if (menu.close) closeMenu(); }, done: () => settingsOpen(), auto: () => settingsMenu($('#barRight [data-menu=settings]')) },
+];
+const tour = createTour({ ui, saveUi, steps: TOUR_STEPS, chapters: TOUR_PARTS, begin: tourBegin, elsewhere: () => modalOpen() || VW.loadState.active || U.recording, finish: tourFinish, cleanup: () => tourHere() && !S().scans.some(isPractice) && (tourMade().length > 0 || gradeNow() !== TG.grades) });
+// Offered by itself once: to a browser that holds no settings and no projects from this or an earlier build.
+const newHere = readOld(UI_KEY, 'techvis102.ui', 'techvis.ui') === null;
+async function welcomeNew(opened) {
+  if (!newHere || opened || ui.tour || store.review || store.readOnly || /host=render/.test(location.search)) return;
+  try { if ((await store.repo.list()).length) return; } catch { return; }
+  if (!edits.n && !S().scans.length && !VW.loadState.active && !modalOpen()) tour.open(true);
+}
+
 // ---------- boot ----------
 // A window with nothing waiting goes without a word and writes nothing (TV-02: a clean window never writes an old copy).
 // One with changes still being written asks the browser to hold the page a moment.
@@ -5384,13 +5543,13 @@ window.addEventListener('beforeunload', (e) => {
   storeSave(); e.preventDefault(); e.returnValue = '';
 });
 // Moving about is not a change to the project, so it writes nothing to the store; where the view was is kept on the side.
-const VIEW_KEY = (pid) => `techvis102.view.${pid}`;
+const VIEW_KEY = (pid) => `techvis103.view.${pid}`;
 window.addEventListener('pagehide', () => { try { if (store.rev) localStorage.setItem(VIEW_KEY(store.pid), JSON.stringify({ pos: cam.position.toArray(), quat: cam.quaternion.toArray(), speed: U.speed })); } catch { /* private window */ } });
 VW.start();
 refresh();
 renderLoading();
-// The project this window opens: the one named in the address (?project=), or the one last saved, or the first time 1.0.2
-// runs in a browser that had 1.0.1, a copy of 1.0.1's project (1.0.1's own is read, never changed).
+// The project this window opens: the one named in the address (?project=), or the one last saved (the first time 1.0.3
+// runs in a browser that had 1.0.2, 1.0.2's, see store.js), or in a browser that only had 1.0.1, a copy of 1.0.1's project.
 const booted = (async () => {
   const pick = await ST.pickRepo(); store.repo = pick.repo; store.server = pick.server; errorsGoTo(store.server && !pick.review ? 'server' : 'local');
   if (pick.review) return openReview(pick.review);
@@ -5405,14 +5564,16 @@ const booted = (async () => {
       store.when = p.updated || null;
       opened = openProject(p.data, { silent: true, pid: id, rev: p.rev, viewOnly: p.role === 'viewer' });
       if (opened && store.readOnly && !/host=render/.test(location.search)) viewOnlyToast();
-      try { const v = JSON.parse(localStorage.getItem(VIEW_KEY(id))); if (opened && v && v.pos) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || U.speed; invalidate(); } } catch { /* none kept */ }
+      try { const v = JSON.parse(readOld(VIEW_KEY(id), `techvis102.view.${id}`)); if (opened && v && v.pos) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || U.speed; invalidate(); } } catch { /* none kept */ }
     } else if (!p && store.repo.kind === 'browser' && untouched() && !(await store.repo.getMeta('took101'))) {
       let old = null; try { old = localStorage.getItem('techvis.project'); } catch { /* private window */ }
       if (old) { const d = JSON.parse(old); delete d.pid; opened = openProject(d, { silent: true, file: true }); if (opened) toast('Your project from TechVis 1.0.1 in this browser is here as a copy. 1.0.1 keeps its own.', 8000); }
       store.repo.setMeta('took101', true);
     }
+    if (store.repo.kind === 'browser') { const n = await store.repo.getMeta('from102'); if (n) { store.repo.setMeta('from102', 0); toast(`${n === 1 ? 'Your project' : `Your ${n} projects`} from TechVis 1.0.2 in this browser ${n === 1 ? 'is' : 'are'} here as ${n === 1 ? 'a copy' : 'copies'}. 1.0.2 keeps its own.`, 8000); } }
   } catch (err) { toast(`The last project could not be opened: ${storeWhy(err)}`, 7000); }
   if (!opened) { checkHandles(); restoreAssets(); } // opening the project has already done both
+  welcomeNew(opened);
   if (store.server) {
     listenToServer();
     if (!/host=render/.test(location.search)) {
@@ -5428,5 +5589,6 @@ Object.assign(window.__techvis, { commit, presence, followNewer, reloadInPlace, 
 Object.assign(window.__techvis, { convertOnServer, convJobs, loadConverted, renderSrvWork, serverStill });
 Object.assign(window.__techvis, { dayDialog, dayPlan, sunFor, matchSun, callSheet, cutForEditor, saveEditorial, drawSun, sunMark, sunInfo: () => sunInfo, SUN, SCH, ED }); // the shooting day and the cut for an editor (Phase 4)
 Object.assign(window.__techvis, { exportCut, cutShots, loadServerScan, fetchServerScans, sendScanToServer, serverLoading: () => serverScans.busy > 0 || serverScans.up.size > 0 }); // the server (1.0.2)
+Object.assign(window.__techvis, { tour, openPractice, practiceFile, TG }); // the tutorial (test/tour.mjs)
 Object.assign(window.__techvis, { store, storeSave, flush, booted, frameSplit, calibrate, choose, recentDialog, versionsDialog, openStored, ST, edits, newPid }); // the project store (1.0.2)
 Object.assign(window.__techvis, { saveFramePng, shutterTimes, exposureOf, movesIn, poseAt, shutterFrame, cutBlur, cutBlurStop, blurWanted, BLUR_N, closeModal }); // motion blur and full-size frames (test/cut-export.mjs)

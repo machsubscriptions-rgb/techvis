@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TechVis</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23191E23%27/%3E%3Cg fill=%27none%27 stroke=%27%23F9982E%27 stroke-width=%273.2%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2722%27/%3E%3Cpath d=%27M30.8 10.3 44.3 32 30.9 54M23.2 12 35 32 22.8 51.8M17 16l13.2 16-13 16.3%27/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1.0.2">
+<link rel="stylesheet" href="style.css?v=1.0.3">
 </head>
 <body>
 <div id="app">
@@ -15,7 +15,7 @@
       <span class="wordmark">MACH</span>
       <i class="vr"></i>
       <span class="brand-name">TechVis</span>
-      <span class="build" title="Which build of TechVis this is">Build 1.0.2</span>
+      <span class="build" title="Which build of TechVis this is">Build 1.0.3</span>
     </div>
     <nav id="tabs" aria-label="Workspace"></nav>
     <span class="bar-sp"></span>
@@ -72,7 +72,7 @@
 (function () {
   var gl = null;
   try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { gl = null; }
-  if (gl && !/[?&]nogl\b/.test(location.search)) { var s = document.createElement('script'); s.src = 'app.js?v=1.0.2'; document.body.appendChild(s); return; }
+  if (gl && !/[?&]nogl\b/.test(location.search)) { var s = document.createElement('script'); s.src = 'app.js?v=1.0.3'; document.body.appendChild(s); return; }
   document.getElementById('app').hidden = true;
   document.getElementById('nogl').hidden = false;
   if (window.TECHVIS_SERVER) document.getElementById('noglRemote').hidden = false;

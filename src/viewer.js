@@ -5,6 +5,7 @@ import { A, $, uid, clamp, commit, handlePut } from './core.js';
 import { inspectPly, guessUp, knownUp, rankUp, UPS, makePlyStream } from './ply.js';
 import { createFx } from './fx.js';
 import { createFinalPass } from './grade.js';
+import { createGlide, easeSpeed, createPacer, sizeFor, splatsFor } from './pacer.js';
 
 export const canvas = $('#gl');
 export const stage = $('#stage');
@@ -16,9 +17,9 @@ cam.rotation.order = 'YXZ';
 cam.position.set(0, 1.65, 4);
 scene.add(cam);
 
-let dirty = true;
+let dirty = true, parked = false;
 export const invalidate = () => { dirty = true; };
-export const spark = new SparkRenderer({ renderer, accumExtSplats: true, onDirty: invalidate });
+export const spark = new SparkRenderer({ renderer, accumExtSplats: true, onDirty: () => { if (!parked) dirty = true; } }); // parked: see restStep
 // Splat edges drawn the way scans are trained: standard 3DGS adds a small fixed blur to every splat without fading it,
 // so drawing them the same way keeps thin things (rails, cables, leaves) solid instead of see-through.
 spark.preBlurAmount = 0.3; spark.blurAmount = 0;
@@ -632,6 +633,11 @@ const keys = new Set();
 const vel = new THREE.Vector3();
 let drag = null;
 let pivot = null;
+// The pointer, the wheel and the fingers never move the camera themselves: they add to these, and each frame lets a
+// part of it out (updateNav), so the movement is as even as the screen however unevenly the events come in.
+const glide = { yaw: createGlide(0.018), pitch: createGlide(0.018), x: createGlide(0.02), y: createGlide(0.02), roll: createGlide(0.02), theta: createGlide(0.022), phi: createGlide(0.022), dolly: createGlide(0.055), zoom: createGlide(0.055) };
+const glides = Object.values(glide);
+const dropGlide = () => { for (const g of glides) g.clear(); };
 
 export const navHooks = { moved: () => {}, moveEnd: () => {}, click: () => {}, dblclick: () => {}, blocked: () => false, zoomLens: () => {}, focusPull: () => {} };
 let moveEndTimer = 0;
@@ -639,9 +645,13 @@ function notifyMoved() {
   markMotion();
   navHooks.moved();
   clearTimeout(moveEndTimer);
-  moveEndTimer = setTimeout(() => navHooks.moveEnd(), 350);
+  moveEndTimer = setTimeout(moveOver, 350);
   invalidate();
 }
+// A move is over once nothing is left to glide: a slow frame in the middle must not make two moves of it, and two Undos.
+function moveOver() { if (glides.some((g) => g.left)) moveEndTimer = setTimeout(moveOver, 120); else { moveEndTimer = 0; navHooks.moveEnd(); } }
+// Ends a move that is still under way, where it is now: before an Undo, so that it is this move that is undone.
+export function endMove() { if (!moveEndTimer) return; dropGlide(); clearTimeout(moveEndTimer); moveEndTimer = 0; navHooks.moveEnd(); }
 // Keys drive the camera only when they are not going into a text box, and never from behind a dialog or the shot list.
 // A slider takes its own arrow keys. While a job borrows the view (#app.busy: the floor plan, the shot list) no key moves it.
 const typing = (e) => { const t = e.target; return t && ((t.tagName === 'INPUT' && (t.type === 'range' ? /^(Arrow|Page|Home|End)/.test(e.code) : !/^(checkbox|radio|color|button|file)$/.test(t.type))) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
@@ -653,17 +663,39 @@ window.addEventListener('keyup', (e) => { keys.delete(e.code); });
 window.addEventListener('blur', () => keys.clear());
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+const fingers = new Map(); // touch only: where each finger is
+let pinch = null; // two fingers: { x, y, d } their middle and how far apart they are
+const twoFingers = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; };
 canvas.addEventListener('pointerdown', (e) => {
   // Leave a box being typed in first, so what it applies (and the gizmo redrawn for it) is in place before the press
   // is read: the gizmo then drags from where the item now is.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  if (e.pointerType === 'touch') {
+    if (e.isPrimary) { fingers.clear(); pinch = null; }
+    if (fingers.size || !navHooks.blocked(e)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { canvas.setPointerCapture(e.pointerId); pinch = twoFingers(); drag = null; return; }
+    if (fingers.size > 2) return;
+  }
   if (navHooks.blocked(e)) return;
   canvas.setPointerCapture(e.pointerId);
   const kind = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : e.altKey ? 'orbit' : 'look';
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, kind, moved: false, button: e.button };
-  if (kind === 'orbit') { const hit = pickAt(e.clientX, e.clientY); pivot = hit ? hit.point : cam.position.clone().add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(5)); }
+  if (kind === 'orbit') { glide.theta.clear(); glide.phi.clear(); const hit = pickAt(e.clientX, e.clientY); pivot = hit ? hit.point : cam.position.clone().add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(5)); }
 });
+// In the Plan: how far a pixel is, on the floor the plan is of, so the floor stays under the pointer upstairs too.
+const planPx = () => (cam.position.y - planBase()) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 2 / view.h;
+function slide(dx, dy) { const s = A.U.plan ? planPx() : A.U.speed * 0.004; glide.x.add(-dx * s); glide.y.add(dy * s); }
 canvas.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { // two fingers: together they slide the view, apart they push in and out
+      const was = pinch; pinch = twoFingers();
+      if (navLocked()) return;
+      slide(pinch.x - was.x, pinch.y - was.y);
+      if (A.U.plan) glide.zoom.add(Math.log(was.d / pinch.d)); else glide.dolly.add(Math.log(pinch.d / was.d) * A.U.speed * 1.5);
+      invalidate(); return;
+    }
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.x = e.clientX; drag.y = e.clientY;
@@ -672,39 +704,32 @@ canvas.addEventListener('pointermove', (e) => {
   if (navLocked()) return;
   const k = (cam.fov / 60) * 0.0032;
   if (A.U.plan) {
-    const s = (cam.position.y - planBase()) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 2 / view.h; // the floor the plan is of, so the floor stays under the pointer upstairs too
-    if (drag.kind === 'pan' || drag.kind === 'look') { cam.translateX(-dx * s); cam.translateY(dy * s); }
-    else cam.rotation.z -= dx * 0.005;
-  } else if (drag.kind === 'look') {
-    cam.rotation.y -= dx * k; cam.rotation.x = clamp(cam.rotation.x - dy * k, -1.55, 1.55);
-  } else if (drag.kind === 'pan') {
-    const s = A.U.speed * 0.004;
-    cam.translateX(-dx * s); cam.position.y += dy * s;
-  } else if (drag.kind === 'orbit' && pivot) {
-    const off = cam.position.clone().sub(pivot);
-    const sph = new THREE.Spherical().setFromVector3(off);
-    sph.theta -= dx * 0.006; sph.phi = clamp(sph.phi - dy * 0.006, 0.05, Math.PI - 0.05);
-    cam.position.copy(pivot).add(off.setFromSpherical(sph));
-    const roll = cam.rotation.z;
-    cam.lookAt(pivot); cam.rotation.z = roll;
-  }
-  notifyMoved();
+    if (drag.kind === 'pan' || drag.kind === 'look') slide(dx, dy); else glide.roll.add(-dx * 0.005);
+  } else if (drag.kind === 'look') { glide.yaw.add(-dx * k); glide.pitch.add(-dy * k); }
+  else if (drag.kind === 'pan') slide(dx, dy);
+  else if (drag.kind === 'orbit' && pivot) { glide.theta.add(-dx * 0.006); glide.phi.add(-dy * 0.006); }
+  invalidate();
 });
+const liftFinger = (e) => { if (!fingers.delete(e.pointerId) || !pinch) return false; if (fingers.size < 2) pinch = null; else pinch = twoFingers(); return true; };
 canvas.addEventListener('pointerup', (e) => {
+  if (liftFinger(e)) return; // the end of a two-finger move is not a tap
   if (!drag) return;
   const d = drag; drag = null;
   if (!d.moved && d.button === 0) navHooks.click(e);
 });
+canvas.addEventListener('pointercancel', (e) => { liftFinger(e); drag = null; }); // the system took the press away
 canvas.addEventListener('dblclick', (e) => navHooks.dblclick(e));
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (navLocked()) return;
-  if (e.altKey && A.U.look) { navHooks.focusPull(-e.deltaY); return; }
-  if ((e.ctrlKey || e.metaKey) && A.U.look) { navHooks.zoomLens(-e.deltaY); return; }
-  const amt = -e.deltaY * 0.0022 * A.U.speed * (e.shiftKey ? 4 : 1);
-  if (A.U.plan) cam.position.y = Math.max(planBase() + 1, cam.position.y * (1 - clamp(amt * 0.08, -0.3, 0.3)));
-  else cam.translateZ(-amt);
-  notifyMoved();
+  let turn = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? view.h : 1); // some browsers count in lines or pages, not pixels
+  if (e.altKey && A.U.look) { navHooks.focusPull(-turn); return; }
+  if ((e.ctrlKey || e.metaKey) && A.U.look) { navHooks.zoomLens(-turn); return; }
+  if (e.ctrlKey && !e.deltaMode && Math.abs(turn) < 40 && !keys.has('ControlLeft') && !keys.has('ControlRight')) turn *= 6; // a pinch on a trackpad comes as tiny turns
+  const amt = -turn * 0.0022 * A.U.speed * (e.shiftKey ? 4 : 1);
+  if (A.U.plan) glide.zoom.add(Math.log(1 - clamp(amt * 0.08, -0.3, 0.3)));
+  else glide.dolly.add(amt);
+  invalidate();
 }, { passive: false });
 
 export function planFloor() { let g = 0, n = 0; for (const s of A.S.scans) { const st = statCache.get(s.id); if (st) { g += st.ground; n++; } } return n ? g / n : 0; }
@@ -721,9 +746,35 @@ export function navLocked() {
   return !!A.U.look && (A.U.playing || A.U.lock);
 }
 
-const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3();
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), upv = new THREE.Vector3(), sph = new THREE.Spherical();
+const navAt = { p: new THREE.Vector3(), q: new THREE.Quaternion(), look: null }; // where the last frame's movement left the view
+const turnV = { yaw: 0, pit: 0, lift: 0 };
+// What the pointer, the wheel and the fingers still have to give, let out for this frame. True if the view moved.
+function letGlide(dt) {
+  if (!glides.some((g) => g.left)) return false;
+  const G = glide, x = G.x.step(dt, 1e-4), y = G.y.step(dt, 1e-4), yaw = G.yaw.step(dt), pitch = G.pitch.step(dt), roll = G.roll.step(dt), th = G.theta.step(dt), ph = G.phi.step(dt), dolly = G.dolly.step(dt, 1e-4), zoom = G.zoom.step(dt, 1e-4);
+  if (A.U.plan) {
+    if (x) cam.translateX(x); if (y) cam.translateY(y);
+    cam.rotation.z += roll;
+    if (zoom) cam.position.y = Math.max(planBase() + 1, cam.position.y * Math.exp(zoom));
+    return true;
+  }
+  if (yaw || pitch) { cam.rotation.y += yaw; cam.rotation.x = clamp(cam.rotation.x + pitch, -1.55, 1.55); }
+  if (x) cam.translateX(x); cam.position.y += y;
+  if ((th || ph) && pivot) {
+    const off = tmp.copy(cam.position).sub(pivot); sph.setFromVector3(off);
+    sph.theta += th; sph.phi = clamp(sph.phi + ph, 0.05, Math.PI - 0.05);
+    cam.position.copy(pivot).add(off.setFromSpherical(sph));
+    const turn = cam.rotation.z; cam.lookAt(pivot); cam.rotation.z = turn;
+  }
+  if (dolly) cam.translateZ(-dolly);
+  return true;
+}
 function updateNav(dt) {
-  if (navLocked()) { vel.set(0, 0, 0); return; }
+  if (navLocked()) { vel.set(0, 0, 0); turnV.yaw = turnV.pit = turnV.lift = 0; dropGlide(); return; }
+  // Taken somewhere else since the last frame (Go to, a camera entered or left, an Undo, the Plan): what was still gliding belongs to the old view.
+  if (A.U.look !== navAt.look || (!A.U.look && (navAt.p.distanceToSquared(cam.position) > 1e-12 || Math.abs(navAt.q.dot(cam.quaternion)) < 1 - 1e-9))) dropGlide();
+  let moved = letGlide(dt);
   const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
   const r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const u = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
@@ -737,25 +788,25 @@ function updateNav(dt) {
   if (A.U.plan) {
     cam.getWorldDirection(fwd);
     right.set(1, 0, 0).applyQuaternion(cam.quaternion);
-    const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    upv.set(0, 1, 0).applyQuaternion(cam.quaternion);
     const scale = Math.max(1, (cam.position.y - planBase()) * 0.25);
     target.addScaledVector(upv, f * sp * scale * 0.4).addScaledVector(right, r * sp * scale * 0.4);
     target.y = 0;
-    cam.position.y = Math.max(planBase() + 1, cam.position.y * (1 - u * dt * 0.9));
   } else {
     cam.getWorldDirection(fwd);
     right.set(1, 0, 0).applyQuaternion(cam.quaternion); right.y = 0; right.normalize();
     target.addScaledVector(fwd, f * sp).addScaledVector(right, r * sp);
     target.y += u * sp;
   }
-  vel.lerp(target, 1 - Math.exp(-dt * 12));
-  let moved = false;
-  if (vel.lengthSq() > 1e-5) { cam.position.addScaledVector(vel, dt); moved = true; } else vel.set(0, 0, 0);
-  if (yaw || pit) {
-    if (A.U.plan) cam.rotation.z += yaw * dt * 1.2;
-    else { cam.rotation.y += yaw * dt * 1.4; cam.rotation.x = clamp(cam.rotation.x + pit * dt * 1.0, -1.55, 1.55); }
-    moved = true;
-  }
+  // Speeds ease in and out, worked out exactly over the frame: the same walk at any frame rate, and no jolt when a key goes down or up.
+  const E = 12, step = (ax) => { const r = easeSpeed(vel[ax], target[ax], dt, E); vel[ax] = r.v; cam.position[ax] += r.d; };
+  if (vel.lengthSq() > 1e-5 || target.lengthSq() > 0) { step('x'); step('y'); step('z'); moved = true; } else vel.set(0, 0, 0);
+  const ease = (k, want) => { if (!want && Math.abs(turnV[k]) < 1e-4) { turnV[k] = 0; return 0; } const r = easeSpeed(turnV[k], want, dt, E); turnV[k] = r.v; moved = true; return r.d; };
+  const dYaw = ease('yaw', yaw * (A.U.plan ? 1.2 : 1.4)), dPit = ease('pit', A.U.plan ? 0 : pit), lift = ease('lift', A.U.plan ? u * 0.9 : 0);
+  if (lift) cam.position.y = Math.max(planBase() + 1, cam.position.y * Math.exp(-lift));
+  if (A.U.plan) cam.rotation.z += dYaw;
+  else if (dYaw || dPit) { cam.rotation.y += dYaw; cam.rotation.x = clamp(cam.rotation.x + dPit, -1.55, 1.55); }
+  navAt.p.copy(cam.position); navAt.q.copy(cam.quaternion); navAt.look = A.U.look;
   if (moved) notifyMoved();
 }
 
@@ -821,56 +872,125 @@ let roofWas = null;
 
 // ---------- frame loop ----------
 export const frameHooks = { pre: () => {}, post: () => {}, picture: () => null }; // picture: what the final pass does to this frame (main.js)
-// Quality follows what you are doing: lighter while the camera moves, everything the scan has
-// once it stops. `auto` trims the moving resolution further if the frame rate drops.
+// Quality follows what you are doing: while the camera moves the picture is held to what this computer can draw inside one
+// screen refresh (pacer.js), and once it stops everything the scan has comes in, in steps. These are the most each level
+// goes to; how much of it is used is measured, never assumed. Detail is in Spark's units, 1 being about 2.5 million splats.
 const QUALITY = {
-  fast: { moveRes: 0.5, stillRes: 0.75, moveDetail: 0.7, stillDetail: 1.5 },
-  balanced: { moveRes: 0.7, stillRes: 1, moveDetail: 1.1, stillDetail: 2.6 },
-  best: { moveRes: 1, stillRes: 1, moveDetail: 2.4, stillDetail: 4.5 },
+  fast: { moveRes: 0.85, stillRes: 1, moveDetail: 1, stillDetail: 1.8, p: 0.3 },
+  balanced: { moveRes: 1, stillRes: 1, moveDetail: 1.6, stillDetail: 2.6, p: 0.6 },
+  best: { moveRes: 1, stillRes: 1, moveDetail: 2.4, stillDetail: 4.5, p: 0.85 },
 };
-let lastMotion = 0, still = false, autoScale = 1, autoDetail = 1, stillMul = 1, stillProbe = 0, curRatio = 0, curDetail = 0;
+const EDGE = Math.sqrt(8), EDGE_LEAST = 2.1; // in standard deviations; Spark's own is the first
+const LEAST = 0.06, LEAST_SOFT = 0.01, REST_MOST = 250, REST_HELD = 100, REST_PICK = 350; // detail: the least while moving (about 150,000 splats; 25,000 where the processor does the drawing). And the most ms a sharp picture at rest may take, may hold the page up, and may take to pick its splats: a new move waits for whatever is under way
+let lastMotion = 0, still = false, sizeNow = 0, rest = 1, restDone = false, restSharp = false, restNext = 0, restMs = 0, restProbe = 0, restHeld = 0, measured = 0, curRatio = 0, curDetail = 0;
 export const markMotion = () => { lastMotion = performance.now(); };
-// Picture quality Auto (the default): it starts from what this computer's graphics look able to do, and steps down a
-// level when the picture keeps drawing slowly while you move. It never climbs back to a level that was too slow.
-const LEVELS = ['fast', 'balanced', 'best'];
-let autoQ = null, autoTop = null, gpuName = null; const autoBad = new Set();
+// Picture quality Auto (the default) takes its ceiling from what this computer's graphics look able to do.
+const SOFT = /swiftshader|llvmpipe|software|basic render/i;
+let autoQ = null, gpuName = null;
 function guessLevel() {
   if (gpuName == null) { gpuName = ''; try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch { /* the browser does not say */ } }
   const g = gpuName, cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
-  if (/swiftshader|llvmpipe|software|basic render/i.test(g)) return 'fast';
+  if (SOFT.test(g)) return 'fast';
   if (/rtx\s*(20[78]0|30[789]0|40[789]0|50[789]0|a[456]000)|rx\s*(6[789]\d0|7[789]\d0|90[67]0)|apple m\d+ (max|ultra)/i.test(g)) return 'best';
   if (/nvidia|geforce|quadro|rtx|radeon (rx|pro)|apple m\d/i.test(g)) return 'balanced';
   if (/intel|uhd|iris|radeon|adreno|mali|powervr/i.test(g)) return 'fast'; // graphics built into the processor
   return cores >= 8 && mem >= 8 ? 'balanced' : 'fast';
 }
+// The browser draws with the processor, not the graphics card: there is none, or the browser is set not to use it.
+export const softwareDrawn = () => { guessLevel(); return SOFT.test(gpuName); };
 export function qualityNow() {
   if (A.U.quality !== 'auto') return QUALITY[A.U.quality] ? A.U.quality : 'balanced';
-  if (!autoQ) autoQ = autoTop = guessLevel();
+  if (!autoQ) autoQ = guessLevel();
   return autoQ;
 }
+// ---------- keeping pace ----------
+export const pacer = createPacer();
+const PACE_KEY = 'techvis103.pace'; // where this computer settled last time, per level, so the first move is smooth already
+const paceId = () => { guessLevel(); return `${gpuName}|${qualityNow()}`; };
+function startPace() {
+  const q = QUALITY[qualityNow()]; let kept = null;
+  try { kept = (JSON.parse(localStorage.getItem(PACE_KEY)) || {})[paceId()]; } catch { /* none kept */ }
+  pacer.p = kept && kept.p >= 0 ? kept.p : softwareDrawn() ? 0 : q.p; pacer.every = 1; sizeNow = 0;
+}
+function keepPace() {
+  try { const all = JSON.parse(localStorage.getItem(PACE_KEY)) || {}; all[paceId()] = { p: +pacer.p.toFixed(3) }; localStorage.setItem(PACE_KEY, JSON.stringify(all)); } catch { /* private window */ }
+}
+// What a frame costs the graphics card, where the browser tells (Chrome and Edge do): asked for each frame, answered a
+// few frames later, without ever waiting for it. Where it does not, the pacer goes by frames that come late.
+const clock = (() => {
+  const gl = renderer.getContext(); let ext = null; try { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { /* none */ }
+  const out = [], spare = []; let open = null;
+  return {
+    ok: !!ext,
+    start() { if (!ext || out.length > 6 || gl.isContextLost()) return; open = spare.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); },
+    stop() { if (!open) return; gl.endQuery(ext.TIME_ELAPSED_EXT); out.push({ q: open, still, light, detail: still && settledAt(curDetail) ? curDetail : -1 }); open = null; },
+    read() {
+      if (!out.length) return; const bad = gl.getParameter(ext.GPU_DISJOINT_EXT); // the graphics card changed speed or was reset: not a time to go by
+      while (out.length && gl.getQueryParameter(out[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+        const o = out.shift(), ms = gl.getQueryParameter(o.q, gl.QUERY_RESULT) / 1e6; spare.push(o.q);
+        if (bad || !(ms > 0)) continue;
+        if (o.still) { if (o.detail === curDetail) restMs = ms; } // of the detail there is now, not of what was on screen while it came in
+         else if (!still && o.light) pacer.gpuTook(ms);
+      }
+    },
+  };
+})();
+// Each sort of the splats hands millions of numbers from the graphics card to the page and back, and the page stands still
+// meanwhile. Those two calls are timed, and the sorts are spaced (minSortIntervalMs) so they take a small share of the time.
+let sortCost = 0;
+{ const gl = renderer.getContext();
+  for (const name of ['getBufferSubData', 'texSubImage2D']) {
+    const was = gl[name]; if (typeof was !== 'function') continue;
+    gl[name] = function (...a) { const t = performance.now(), r = was.apply(gl, a), ms = performance.now() - t; if (ms > 0.25) { sortCost += (ms - sortCost) * 0.1; if (!still) { if (light) pacer.heldUp(ms); } else restHeld = Math.max(restHeld, ms); } return r; };
+  } }
+const _cp = new THREE.Vector3(), _cd = new THREE.Vector3(), _cq = new THREE.Quaternion();
+// Left alone, Spark works every splat of a scan out again, sorts, and picks its detail anew on every frame the camera moves
+// or turns at all: the scan's colour can depend on where it is seen from, so any change of the view marks all of it changed.
+// None of that is needed to draw a frame. The colour and the sort depend only on where the camera is (not on which way it
+// looks), and a few times a second is enough for both, so the scan is told of a new place only when a sort is due. In
+// between, a frame just draws. The scan's detail does follow where you look, at an even pace of its own.
+// now: the frame's time; 0: at once, wait for nothing.
+const seenFrom = new THREE.Matrix4(); // the view the scan's colour is worked out for
+function calm(mesh) { // each scan is handed that view in place of the camera's
+  if (mesh.calmed) return; mesh.calmed = true;
+  const update = mesh.update; mesh.update = function (o) { return update.call(this, { ...o, viewToWorld: seenFrom }); };
+}
+let lodAt = 0, lodDue = true;
+{ const drive = spark.driveLod; spark.driveLod = function (o) { if (!lodDue && !this.lodDirty && !this.lodInitQueue.length) return; lodDue = false; lodAt = last; return drive.call(this, o); }; }
+const sortedHere = () => spark.current.viewOrigin.distanceToSquared(_cp) < 1.2e-6; // current: the splats as last worked out, and sorted from there
+function easeSpark(now) {
+  if (!spark.sortedCenter || !spark.current) return;
+  cam.updateMatrixWorld(); cam.getWorldPosition(_cp); cam.getWorldQuaternion(_cq); cam.getWorldDirection(_cd);
+  const free = !now || still || A.U.recRatio || A.U.recording, gap = free ? 0 : clamp((sortCost * 2) / 0.14, 30, 350);
+  spark.minSortIntervalMs = gap * 0.5; // a sort for newly arrived detail may come a little sooner
+  for (const rt of RT.values()) if (rt.mesh) calm(rt.mesh);
+  const leaving = !still && !light && curDetail < 0.5 && now - turnedAt < 250; // just set off: the detailed picture from the rest is on its way out, and sorting it again would only hold the light one up
+  if (!sortedHere() && !leaving && (free || (!spark.sorting && performance.now() - spark.lastSortTime >= gap))) { spark.sortedCenter.set(1e9, 1e9, 1e9); seenFrom.copy(cam.matrixWorld); }
+  else { spark.sortedCenter.copy(_cp); spark.sortedDir.copy(_cd); }
+  if (free || now - lodAt > Math.max(120, (spark.lastTraverseTime || 0) * 1.5)) lodDue = true;
+}
 // Choosing a quality by hand starts the frame-rate watch again.
-export function setQuality(v) { A.U.quality = v; slowFor = okFor = fastFor = 0; view.slow = false; applyQuality(true); }
-// "Running slowly": the picture stays under about 18 frames a second for 3 seconds while it is changing. Auto first
-// steps down; the warning shows once there is nothing left to step down to. Fixed by about 6 seconds of smooth drawing.
-let slowFor = 0, okFor = 0, fastFor = 0;
+export function setQuality(v) { A.U.quality = v; slowFor = okFor = 0; view.slow = false; startPace(); applyQuality(true); }
+// "Running slowly": the picture stays under about 18 frames a second for 3 seconds while it is changing, with nothing left
+// to ease off. Fixed by about 6 seconds of smooth drawing.
+let slowFor = 0, okFor = 0;
 function pace() {
   if ((still && !A.U.playing) || A.U.recording || A.U.recRatio || A.U.pbPreview || viewBusy() || document.hidden) return; // judged only while the picture is changing
-  const fps = view.fps, auto = A.U.quality === 'auto', lv = LEVELS.indexOf(qualityNow());
-  if (fps < 18) { slowFor += 0.5; okFor = fastFor = 0; } else if (fps >= 26) { okFor += 0.5; slowFor = Math.max(0, slowFor - 0.5); fastFor = fps > 50 ? fastFor + 0.5 : 0; }
-  if (slowFor >= 3) {
-    slowFor = 0;
-    if (auto && lv > 0) { autoBad.add(autoQ); autoQ = LEVELS[lv - 1]; autoScale = autoDetail = 1; applyQuality(true); }
-    else view.slow = true;
-  }
+  if (view.fps < 18) { okFor = 0; if (pacer.p < 0.05) slowFor += 0.5; } else if (view.fps >= 26) { okFor += 0.5; slowFor = Math.max(0, slowFor - 0.5); }
+  if (slowFor >= 3) { slowFor = 0; view.slow = true; }
   if (okFor >= 6) view.slow = false;
-  if (auto && fastFor >= 10 && lv < LEVELS.indexOf(autoTop) && !autoBad.has(LEVELS[lv + 1])) { fastFor = 0; autoQ = LEVELS[lv + 1]; applyQuality(true); }
 }
 let crop = null; // { px }: only the frame is drawn, px on its longer side (cropGate)
+// The smallest picture still worth looking at while moving, as a share of the full one: about 220,000 pixels.
+function leastSize() { const full = Math.min(window.devicePixelRatio || 1, 2) * QUALITY[qualityNow()].moveRes; return clamp(Math.sqrt(0.22e6 / Math.max(1, view.w * view.h * full * full)), 0.25, 0.6); }
 function applyQuality(force) {
   const q = QUALITY[qualityNow()] || QUALITY.balanced;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const ratio = A.U.recRatio ? A.U.recRatio : dpr * (still ? q.stillRes * Math.max(0.7, stillMul) : q.moveRes * autoScale);
-  const detail = (A.U.recRatio ? q.stillDetail : still ? q.stillDetail * stillMul : q.moveDetail * autoDetail) * (A.U.detailMul || 1);
+  const full = dpr * q.moveRes;
+  if (!still) sizeNow = sizeFor(pacer.p, leastSize(), sizeNow);
+  const moving = splatsFor(pacer.p, softwareDrawn() ? LEAST_SOFT : LEAST, q.moveDetail);
+  const ratio = A.U.recRatio ? A.U.recRatio : still ? dpr * q.stillRes : full * (sizeNow || 1);
+  const detail = (A.U.recRatio ? q.stillDetail : still ? Math.min(moving * rest, q.stillDetail) : moving) * (A.U.detailMul || 1);
   if (crop && view.gate) { // the canvas takes the frame's shape and the camera draws only the frame: see cropGate
     const g = view.gate, gl = renderer.getContext(), vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
     const lim = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), vp[0], vp[1], renderer.capabilities.maxTextureSize);
@@ -879,7 +999,9 @@ function applyQuality(force) {
     if (force || canvas.width !== W || canvas.height !== H || renderer.getPixelRatio() !== 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); invalidate(); }
     cam.setViewOffset(view.w, view.h, g.x, g.y, g.w, g.h); view.crop = { x: g.x, y: g.y, w: g.w, h: g.h }; curRatio = 0;
   } else if (force || Math.abs(ratio - curRatio) > 0.02) { curRatio = ratio; renderer.setPixelRatio(ratio); renderer.setSize(view.w, view.h, false); invalidate(); }
-  if (Math.abs(detail - curDetail) > 0.01) { curDetail = detail; spark.lodSplatScale = detail; invalidate(); }
+  // How far out each splat's soft edge is drawn. The faint rim is most of the work on a light graphics chip, and the least missed in motion.
+  spark.maxStdDev = still || A.U.recRatio || crop ? EDGE : EDGE_LEAST + (EDGE - EDGE_LEAST) * Math.min(1, pacer.p / 0.5);
+  if (Math.abs(detail - curDetail) > curDetail * 0.03) { curDetail = detail; spark.lodSplatScale = detail; invalidate(); }
 }
 function resize() {
   const r = stage.getBoundingClientRect();
@@ -891,54 +1013,94 @@ export function applyFilter() { const fine = A.U.filter === 'fine'; spark.preBlu
 new ResizeObserver(resize).observe(stage);
 export const applyResolution = resize;
 
-let last = performance.now(), lastRender = 0, fpsAcc = 0, fpsN = 0;
+// At rest the scan sharpens a step at a time for as long as a frame stays quick, so that setting off again is not held up
+// by a heavy one. Where that stops short of all the detail (a light computer), the sharp picture is drawn once and left on
+// the screen, and the light scan is put back behind it without drawing it (parked): the next move starts at full speed.
+const settledAt = (detail) => !spark.sorting && !spark.sortDirty && !spark.lodDirty && spark.display === spark.current && !!spark.lastLod && Math.abs(spark.lodSplatScale - detail) < 1e-6 && spark.currentLod === spark.lastLod;
+// How many times as much detail still fits. Without a graphics card every picture is slow, and the light one is too coarse
+// to work from, so there one slow sharp picture is worth it.
+const restRoom = () => { const k = softwareDrawn() ? 3 : 1; return Math.min((REST_MOST * k) / restMs, (REST_HELD * k * k) / Math.max(1, restHeld), (REST_PICK * k) / Math.max(1, spark.lastTraverseTime || 0)); };
+function restStep(now) {
+  if (!RT.size || loadState.active) return;
+  if (parked) { if (!settledAt(curDetail)) { easeSpark(0); spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {}); } return; }
+  if (restDone || now < restNext) return;
+  if (!restMs) { if (settledAt(curDetail) && now - lastRender > 120) dirty = true; return; } // drawn again to be timed
+  const mul = A.U.detailMul || 1, top = QUALITY[qualityNow()].stillDetail * mul;
+  const q = QUALITY[qualityNow()], share = Math.min(1, (Math.min(window.devicePixelRatio || 1, 2) * q.moveRes * (sizeNow || 1)) / Math.max(0.01, curRatio)), moveMs = restMs * (0.25 + 0.75 * share * share); // what the same frame costs at the size used while moving: a part of it goes by the splats, however small the picture
+  if (clock.ok && measured !== RT.size) { // a scan not moved round in yet: what a frame costs at rest tells what to start from, before the first move
+    const over = moveMs / (0.6 * pacer.frameMs);
+    if (over > 1 && pacer.p > 0) { pacer.p -= clamp(Math.log2(over) * 0.16, 0.05, 0.4); sizeNow = sizeFor(pacer.p, leastSize(), sizeNow); restMs = 0; restNext = now + 200; applyQuality(false); return; }
+    measured = RT.size;
+  }
+  if (restSharp) { // the sharp picture: once it is on the screen, park
+    if (dirty || !settledAt(curDetail) || lastRender < restSharp.at) { if (settledAt(curDetail) && lastRender < restSharp.at) dirty = true; return; }
+    if (now - lastMotion < 2500) return; // the heaviest step waits until you have really stopped
+    const more = Math.min(restRoom(), 4, top / curDetail); // splats that overlap cost less than twice as much for twice as many: see what it really took, and go on
+    if (more > 1.4) { rest *= more; restMs = restHeld = 0; restSharp.at = now + 60; applyQuality(false); return; }
+    parked = true; rest = restSharp.from; restDone = true; restSharp = false; applyQuality(false); dirty = false; return;
+  }
+  if (curDetail >= top - 0.01) { restDone = true; return; }
+  if (moveMs * 1.8 < 0.8 * pacer.frameMs) { rest *= 2; restMs = 0; restNext = now + 160; applyQuality(false); return; }
+  if (now - lastMotion < 700) return; // only a real stop
+  const more = clamp(restRoom(), 1, Math.min(4, top / curDetail));
+  if (more < 1.3) { restDone = true; return; }
+  restSharp = { from: rest, at: now + 60 }; rest *= more; restMs = restHeld = 0; applyQuality(false);
+}
+let turnedAt = 0, light = false; // when it last stopped or set off; and, once moving, whether the light picture has replaced the one from the rest: only then do frames count for the pacer
+let last = performance.now(), lastRender = 0, lastDrawn = 0, drawGap = 0, fpsAcc = 0, fpsN = 0, fpsAt = 0;
 // A held picture: while a frame is drawn on its own (a saved frame, the video, the paused Cut monitor building its motion
 // blur) the loop leaves the view alone and asks hold(now) instead; false ends the hold and the loop carries on as usual.
 let hold = null;
 export function holdView(fn) { hold = fn || null; if (!hold) invalidate(); }
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const beat = now - last, dt = Math.min(0.1, beat / 1000); last = now;
+  pacer.beat(beat); clock.read();
   if (hold) { const fn = hold; let keep = false; try { keep = fn(now); } catch (err) { console.warn(err); } if (keep) return; if (hold === fn) hold = null; dirty = true; if (hold) return; }
   updateNav(dt);
   frameHooks.pre(dt);
-  const nowStill = !A.U.playing && now - lastMotion > 260;
-  // The sharp frame drawn when the camera stops must not freeze the app: if the last one took long, the next is lighter.
-  if (stillProbe && now > stillProbe) { const gap = now - stillProbe; stillProbe = 0; if (qualityNow() !== 'best') { if (gap > 220) stillMul = Math.max(0.35, stillMul * 0.75); else if (gap < 70 && stillMul < 1) stillMul = Math.min(1, stillMul * 1.1); } }
-  if (nowStill !== still) { still = nowStill; applyQuality(false); if (still) stillProbe = -1; }
+  const nowStill = !A.U.playing && now - lastMotion > Math.max(260, Math.min(1500, drawGap * 2.5)); // where a frame takes long, one slow frame is not a stop
+  if (restProbe && now > restProbe) { if (!clock.ok) restMs = now - restProbe; restProbe = 0; }
+  if (nowStill !== still) {
+    still = nowStill; rest = 1; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 120; lastDrawn = 0; parked = false; pacer.forget(still || !turnedAt ? 0 : now - turnedAt); turnedAt = now; light = false; lodDue = true;
+    if (still) keepPace();
+    applyQuality(false); dirty = true;
+  } else if (still && !A.U.recRatio && !crop) restStep(now);
   { const rc = roofCut(); if (rc !== roofWas) { roofWas = rc; viewerHooks.roof(); } } // the view rose above the roof, or came back down
-  if (!still && qualityNow() !== 'best' && fpsN === 0 && view.fps) { // once per fps sample while moving
-    if (view.fps < 26) { if (autoScale > 0.5) autoScale *= 0.85; else if (autoDetail > 0.35) autoDetail *= 0.85; applyQuality(false); }
-    else if (view.fps > 50) { if (autoDetail < 1) autoDetail = Math.min(1, autoDetail * 1.1); else if (autoScale < 1) autoScale = Math.min(1, autoScale * 1.08); applyQuality(false); }
-  }
-  if (dirty || now - lastRender > 400) {
+  if (!still && !light) light = now - turnedAt > 1000 || !spark.lastLod || spark.activeSplats <= spark.defaultSplatTarget() * curDetail * 1.25; // by what is on the screen
+  // A computer drawing every second refresh does so evenly; what it skips is drawn with the next one.
+  if (!still && !A.U.recording && pacer.every > 1 && now - lastRender < pacer.frameMs - pacer.refresh * 0.5) return;
+  if (dirty || (now - lastRender > 400 && !parked)) {
+    if (parked) { parked = false; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 500; } // something changed at rest: drawn light at once, then sharp again
     dirty = false; lastRender = now;
     cam.aspect = view.w / view.h;
     cam.updateProjectionMatrix();
-    renderer.render(scene, cam); finalPass.apply(frameHooks.picture());
-    if (stillProbe === -1) stillProbe = now;
+    easeSpark(now);
+    clock.start(); try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { clock.stop(); }
+    if (still) restProbe = settledAt(curDetail) ? now : 0;
+    else if (RT.size && !loadState.active && !A.U.recording && !A.U.recRatio && !A.U.pbPreview && !viewBusy() && !document.hidden) { if (lastDrawn) { drawGap = now - lastDrawn; if (light && pacer.frame(drawGap)) applyQuality(false); } lastDrawn = now; }
     frameHooks.post();
-    fpsAcc += dt; fpsN++;
+    fpsAcc += (still || !fpsAt ? beat : Math.min(1000, now - fpsAt)) / 1000; fpsAt = still ? 0 : now; fpsN++;
     if (fpsAcc > 0.5) { view.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; pace(); }
   }
 }
-export function start() { resize(); requestAnimationFrame(loop); }
+export function start() { startPace(); resize(); requestAnimationFrame(loop); }
 
 // Render now and return the canvas, for frame grabs taken in the same tick.
 export function renderNow() { renderRaw(); finalPass.apply(frameHooks.picture()); return canvas; }
 // The scene as drawn, before the final pass: one moment of a motion blur.
-export function renderRaw() { cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); renderer.render(scene, cam); return canvas; }
+export function renderRaw() { cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); easeSpark(0); renderer.render(scene, cam); return canvas; }
 
 // ---------- frames drawn on their own ----------
 // Spark sorts the splats for the view on a worker, a frame or more behind the camera, so a frame drawn the moment the
 // camera has moved can have its splats in the order meant for the last view. A frame drawn on its own (a saved frame, a
 // frame of the video, each moment of a motion blur) waits until the sort is for where the camera is now: sortReady asks
 // for that sort (as drawing a frame would) and says whether it has landed, with Spark's own test for "the camera moved".
-const _sp = new THREE.Vector3(), _sd = new THREE.Vector3();
 export function sortReady() {
   if (!RT.size || !spark.sortedCenter) return true; // no scan: nothing to sort
-  cam.updateMatrixWorld(); cam.getWorldPosition(_sp); cam.getWorldDirection(_sd);
-  if (!spark.sorting && !spark.sortDirty && spark.sortedCenter.distanceTo(_sp) <= 0.0011 && spark.sortedDir.dot(_sd) >= 0.9989) return true;
+  cam.updateMatrixWorld(); cam.getWorldPosition(_cp);
+  if (!spark.sorting && !spark.sortDirty && sortedHere()) return true; // by distance alone: which way the camera looks does not matter
+  easeSpark(0); spark.minSortIntervalMs = 0;
   spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {});
   return false;
 }
