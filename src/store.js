@@ -210,6 +210,7 @@ export function checkProject(data) {
   });
   p.notes = p.notes.filter((n) => n && typeof n === 'object' && isVec(n.pos) || (problems.push('A note had no place in the scan.'), false));
   p.measures = p.measures.filter((m) => m && typeof m === 'object' && isVec(m.a) && isVec(m.b) || (problems.push('A measurement had no ends.'), false));
+  for (const m of p.measures) { if (m.pts && !(Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(isVec))) { delete m.pts; delete m.closed; if (m.kind === 'path') delete m.kind; } if (m.on != null && typeof m.on !== 'object') delete m.on; }
   if (p.look != null && (typeof p.look !== 'object' || Array.isArray(p.look))) { problems.push('Its colour settings were unreadable and are reset.'); p.look = {}; }
   return { ok: true, project: p, problems };
 }

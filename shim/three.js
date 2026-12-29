@@ -36,3 +36,6 @@ export const DoubleSide = V.DoubleSide;
 export const RGBAFormat = V.RGBAFormat;
 export const NearestFilter = V.NearestFilter;
 export const FloatType = V.FloatType;
+export const WebGLRenderTarget = V.WebGLRenderTarget;
+export const MeshBasicMaterial = V.MeshBasicMaterial;
+export const Plane = V.Plane;

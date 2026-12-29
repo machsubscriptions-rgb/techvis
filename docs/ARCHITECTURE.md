@@ -1,6 +1,6 @@
 # TechVis 1.0.3: architecture
 
-*Section 2a, on navigation and the tutorial, was added on 2026-12-24 for build 1.0.3. The rest is as written for 1.0.2; line counts and sizes are of that build.*
+*Section 2a, on navigation and the tutorial, was added on 2026-12-24 for build 1.0.3, and section 2b, on the feedback round, on 2026-12-29. The rest is as written for 1.0.2; line counts and sizes are of that build.*
 
 *Written 2026-12-17 for build 1.0.2. It covers what exists today, what was added in 1.0.2, and the target cloud architecture. Throughout, **"local development implementation"** means code that runs on one computer with the same interfaces the cloud service will have. **None of it is a cloud deployment.** Nothing has been hosted, bought or put on the internet.*
 
@@ -126,7 +126,7 @@ Two ideas, in two places. Nothing in either is tuned to one computer.
 - **One number, `p` from 0 to 1, says how much of the quality ceiling is used while moving.** It sets the number of splats, then the picture size, then how far out each splat's soft edge is drawn.
 - **It goes by what is measured:** frames that come late, the graphics time where the browser gives it (`EXT_disjoint_timer_query_webgl2`), and how long the page was held up. The type of graphics card only sets the first guess. Where a computer settles is remembered per graphics card and level.
 - **The refresh rate is measured.** A computer too weak for every refresh draws every second or third one evenly.
-- **At rest the picture sharpens in steps.** On a weak computer the sharp picture is drawn once and left on the screen, with the light scan made ready behind it ("parked"), so the next move starts at full speed.
+- **At rest the picture sharpens in steps.** On a weak computer the sharp picture is made on the side, by the second splat renderer that also draws the shots' pictures (`sharpen`, `sideSharp`), and put on the screen once ("parked"). The view itself keeps its light scan all along, so the next move starts at full speed, also when you set off while the sharp picture is still being made. What the side renderer still had to copy is dropped at that moment (`gone` in `slices.js`).
 
 ### The splat library (`viewer.js`, `easeSpark`)
 
@@ -143,6 +143,23 @@ Spark 2.4.0 is not changed; its methods are wrapped. Left alone it reworks and r
 ### Storage
 
 1.0.3 has its own names (`techvis103…`). The first time it opens in a browser that has 1.0.2, it copies that build's projects with their versions, settings and file links. It only reads 1.0.2's storage. Copies of scans kept for quick reopening are not carried over.
+
+## 2b. What the 29 December update adds to 1.0.3
+
+| Module | Imports | Role |
+|---|---|---|
+| `outbox.js` | core | The one way out for exported files: the chosen folder, names that never write over a file, sharing, a ZIP writer, a PDF writer, the list of recent exports |
+| `handout.js` | none | Draws the storyboard pages and writes the web page. It is handed finished words and pictures |
+| `gizmo.js` | three | The move, turn and scale handles, drawn at one size on the screen. It replaces three's TransformControls |
+| `measure.js` | core; three | What a measurement is, its readings, and their words and CSV. No drawing |
+| `slices.js` | three | Large copies to and from the graphics card, a slice at a time |
+
+- **Files.** Every export calls `OUT.save(name, data, type)`. The folder handle is kept in IndexedDB beside the scan handles. The browser only asks for permission straight after a click, so long jobs call `OUT.ready()` before they start.
+- **Rendering to files.** `studio()` in `main.js` takes the view over, runs the work and always gives the app back. The video (`makeVideos`, a file per group of shots) and the picture of every shot both run in it.
+- **The web page** keeps the video as text and hands it to the player as a Blob, because phones do not play a video written into an address. Nothing in it is fetched.
+- **Sharing** is the browser's own `navigator.share` with files. Where a browser will not pass a file on, the window offers links with the message written. TechVis uploads nothing.
+- **Late frames in a big scan** came from three things: Spark sorting and choosing the level of detail with one whole-scan copy each way, waiting for the graphics card to answer, and uploading a whole texture at once. `slices.js` reads 1 MB and uploads 0.5 MB at a time, within a share of the frame that is measured, into a second texture that is swapped in when whole. Copies wait until the card is idle. Exports still do it all at once.
+- **Shot pictures** are drawn on the side while the view rests (`sidePicture` in `viewer.js`), so the screen does not change.
 
 ## 3. Target cloud architecture (not built)
 

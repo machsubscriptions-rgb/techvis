@@ -3,7 +3,7 @@
 // has one), and the picture is sent to a thin client that needs no 3D graphics of its own. The thin client's mouse and
 // keys are sent back and played into that browser, so everything the app does works from the thin client: moving the
 // camera, selecting and moving people and kit, the panels, saving. In a cloud deployment the same interface would run on
-// GPU instances.
+// GPU instances (see docs/research/render.md for the options and docs/COST_MODEL.md for what they cost).
 //
 // Pictures go out as JPEG frames pushed by Chrome's screencast (only when the picture changes), served to the client as
 // an MJPEG stream (multipart/x-mixed-replace), which an <img> shows with no script and no WebGL.
@@ -215,8 +215,8 @@ export function createRenderService({ baseUrl, log = console.log }) {
       if (c.cmd === 'screen') return s.page.evaluate((c) => {
         const T = window.__techvis, cam = T.VW.cam, r = T.VW.renderer.domElement.getBoundingClientRect(), V = cam.position.constructor;
         let v = null;
-        if (c.what === 'gizmo') { const o = T.IT.tc.object; if (o) v = o.getWorldPosition(new V()); }
-        else { const p = T.A.S.props.find((x) => x.name === c.what || x.id === c.what); if (p) v = new V(p.pos[0], p.pos[1] + (c.up || 0), p.pos[2]); }
+        if (c.what === 'gizmo') { const m = T.IT.gizmo.middle(); return m ? { x: Math.round(r.left + m.x), y: Math.round(r.top + m.y), inView: m.x >= 0 && m.y >= 0 && m.x <= r.width && m.y <= r.height } : null; }
+        { const p = T.A.S.props.find((x) => x.name === c.what || x.id === c.what); if (p) v = new V(p.pos[0], p.pos[1] + (c.up || 0), p.pos[2]); }
         if (!v) return null;
         v.project(cam);
         return { x: Math.round(r.left + (v.x * 0.5 + 0.5) * r.width), y: Math.round(r.top + (-v.y * 0.5 + 0.5) * r.height), inView: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 };

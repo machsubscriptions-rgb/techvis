@@ -25,6 +25,7 @@ export function createFx() {
   return {
     modifier,
     setLook({ clipOn, clipY }) { uLook.value.set(1, 1, clipY, clipOn ? 1 : 0); },
+    look: () => ({ clipOn: uLook.value.w > 0.5, clipY: uLook.value.z }),
   };
 }
 

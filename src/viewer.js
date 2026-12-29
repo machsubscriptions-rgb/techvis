@@ -6,6 +6,7 @@ import { inspectPly, guessUp, knownUp, rankUp, UPS, makePlyStream } from './ply.
 import { createFx } from './fx.js';
 import { createFinalPass } from './grade.js';
 import { createGlide, easeSpeed, createPacer, sizeFor, splatsFor } from './pacer.js';
+import { createSlices } from './slices.js';
 
 export const canvas = $('#gl');
 export const stage = $('#stage');
@@ -275,17 +276,19 @@ export async function forgetAllSaved() {
   for (const [id, cs] of cacheState) if (cs.state === 'saved') cacheState.set(id, { state: 'none', key: cs.key });
   viewerHooks.scansChanged();
 }
+// Off the screen, and everything the graphics card kept for it given back.
+export function freeScan(rt) { scene.remove(rt.root); slices.forget(rt.mesh.uuid); try { rt.mesh.dispose(); } catch { /* already gone */ } }
 // Load a scan again at another detail: the same entry, where it stands, from the file it came from.
 export async function reloadScan(sc, load, file) {
   const rt = RT.get(sc.id);
-  if (rt) { scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* already gone */ } RT.delete(sc.id); }
+  if (rt) { freeScan(rt); RT.delete(sc.id); }
   sc.load = { ...load }; invalidate();
   return loadScan(file, { target: sc.id, fp: sc.fp });
 }
 
 export function removeScan(id) {
   const rt = RT.get(id);
-  if (rt) { scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* already gone */ } RT.delete(id); }
+  if (rt) { freeScan(rt); RT.delete(id); }
   A.S.scans = A.S.scans.filter((s) => s.id !== id);
   invalidate();
 }
@@ -515,12 +518,18 @@ export function seenShare(from, pts, slack = 0.5) {
   return n / pts.length;
 }
 export function solidInfo(id) { const rt = RT.get(id); return rt && rt.solid ? { cell: rt.solid.cell, bricks: rt.solid.bits.size } : null; }
-export function pickAt(clientX, clientY) {
-  const r = canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-  cam.updateMatrixWorld();
-  raycaster.setFromCamera(ndc, cam);
-  return castRay(raycaster.ray.origin.clone(), raycaster.ray.direction.clone(), { clip: true });
+// A ray can slip between two splats of a floor that looks solid. Then the nearest of a few rays close beside it is taken: a
+// click on something you can see never says there is nothing there. It gives up after a tenth of a second (a click on the sky).
+const BESIDE = [[4, 0], [-4, 0], [0, 4], [0, -4], [6, 6], [-6, -6], [6, -6], [-6, 6], [11, 0], [-11, 0], [0, 11], [0, -11]];
+export function pickAt(clientX, clientY, { precise = true, beside = 12 } = {}) {
+  const r = canvas.getBoundingClientRect(), t0 = performance.now(); cam.updateMatrixWorld();
+  const cast = (x, y) => { raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam); return castRay(raycaster.ray.origin.clone(), raycaster.ray.direction.clone(), { precise, clip: true }); };
+  let hit = cast(clientX, clientY);
+  for (let i = 0; !hit && i < beside && performance.now() - t0 < 100; i += 4) { // four at a time, nearest first, and the nearest thing among them
+    for (const [dx, dy] of BESIDE.slice(i, i + 4)) { const h = cast(clientX + dx, clientY + dy); if (h && (!hit || h.distance < hit.distance)) hit = h; }
+    if (hit) { raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), cam); hit = { ...hit, point: raycaster.ray.at(hit.distance, new THREE.Vector3()) }; } // where the pointer is, at that depth
+  }
+  return hit;
 }
 const DOWN = new THREE.Vector3(0, -1, 0);
 // Floor lookup: sampled splat positions binned on a horizontal grid. Instant, so it can run
@@ -639,7 +648,7 @@ const glide = { yaw: createGlide(0.018), pitch: createGlide(0.018), x: createGli
 const glides = Object.values(glide);
 const dropGlide = () => { for (const g of glides) g.clear(); };
 
-export const navHooks = { moved: () => {}, moveEnd: () => {}, click: () => {}, dblclick: () => {}, blocked: () => false, zoomLens: () => {}, focusPull: () => {} };
+export const navHooks = { moved: () => {}, moveEnd: () => {}, click: () => {}, dblclick: () => {}, blocked: () => false, zoomLens: () => {}, focusPull: () => {}, dragging: () => false, tapped: () => false, tap: () => {} };
 let moveEndTimer = 0;
 function notifyMoved() {
   markMotion();
@@ -658,9 +667,20 @@ const typing = (e) => { const t = e.target; return t && ((t.tagName === 'INPUT' 
 const viewBusy = () => { const a = document.getElementById('app'); return !!(a && a.classList.contains('busy')); };
 const covered = () => { const m = document.getElementById('modal'), s = document.getElementById('sheet'); return !!((m && !m.hidden) || (s && !s.hidden)) || viewBusy(); };
 export const isKeyDown = (code) => keys.has(code);
-window.addEventListener('keydown', (e) => { if (typing(e) || e.metaKey || e.ctrlKey || covered()) { keys.clear(); return; } keys.add(e.code); });
-window.addEventListener('keyup', (e) => { keys.delete(e.code); });
-window.addEventListener('blur', () => keys.clear());
+// W and E also mean something when they are tapped (Move and Rotate, with a thing selected). Only then, with the view
+// standing still and no button held, does the flight wait the moment it takes to tell a tap from a hold.
+const taps = new Map(), TAP_MS = 130;
+const dropKeys = () => { keys.clear(); for (const t of taps.values()) clearTimeout(t); taps.clear(); };
+const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'];
+window.addEventListener('keydown', (e) => {
+  if (typing(e) || e.metaKey || e.ctrlKey || covered()) return dropKeys();
+  if (taps.has(e.code) || navHooks.dragging()) return; // a thing is being dragged by its handles: the view stays where it is
+  if ((e.code === 'KeyW' || e.code === 'KeyE') && !e.repeat && !keys.has(e.code) && !drag && !FLY.some((k) => keys.has(k)) && vel.lengthSq() < 1e-4 && navHooks.tapped()) { taps.set(e.code, setTimeout(() => { taps.delete(e.code); keys.add(e.code); invalidate(); }, TAP_MS)); return; }
+  for (const [k, t] of taps) { clearTimeout(t); taps.delete(k); keys.add(k); } // another key with it: this is flying
+  keys.add(e.code);
+});
+window.addEventListener('keyup', (e) => { const t = taps.get(e.code); if (t) { clearTimeout(t); taps.delete(e.code); navHooks.tap(e.code); } keys.delete(e.code); });
+window.addEventListener('blur', dropKeys);
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 const fingers = new Map(); // touch only: where each finger is
@@ -670,13 +690,14 @@ canvas.addEventListener('pointerdown', (e) => {
   // Leave a box being typed in first, so what it applies (and the gizmo redrawn for it) is in place before the press
   // is read: the gizmo then drags from where the item now is.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  let taken = null; // asked once: what answers may take hold of something as it does
   if (e.pointerType === 'touch') {
     if (e.isPrimary) { fingers.clear(); pinch = null; }
-    if (fingers.size || !navHooks.blocked(e)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size || !(taken = navHooks.blocked(e))) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) { canvas.setPointerCapture(e.pointerId); pinch = twoFingers(); drag = null; return; }
     if (fingers.size > 2) return;
   }
-  if (navHooks.blocked(e)) return;
+  if (taken ?? navHooks.blocked(e)) return;
   canvas.setPointerCapture(e.pointerId);
   const kind = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : e.altKey ? 'orbit' : 'look';
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, kind, moved: false, button: e.button };
@@ -884,6 +905,8 @@ const EDGE = Math.sqrt(8), EDGE_LEAST = 2.1; // in standard deviations; Spark's 
 const LEAST = 0.06, LEAST_SOFT = 0.01, REST_MOST = 250, REST_HELD = 100, REST_PICK = 350; // detail: the least while moving (about 150,000 splats; 25,000 where the processor does the drawing). And the most ms a sharp picture at rest may take, may hold the page up, and may take to pick its splats: a new move waits for whatever is under way
 let lastMotion = 0, still = false, sizeNow = 0, rest = 1, restDone = false, restSharp = false, restNext = 0, restMs = 0, restProbe = 0, restHeld = 0, measured = 0, curRatio = 0, curDetail = 0;
 export const markMotion = () => { lastMotion = performance.now(); };
+export const atRest = () => still;
+export const inMotion = () => performance.now() - lastMotion < 90; // the view itself is being moved this moment
 // Picture quality Auto (the default) takes its ceiling from what this computer's graphics look able to do.
 const SOFT = /swiftshader|llvmpipe|software|basic render/i;
 let autoQ = null, gpuName = null;
@@ -919,30 +942,29 @@ function keepPace() {
 // few frames later, without ever waiting for it. Where it does not, the pacer goes by frames that come late.
 const clock = (() => {
   const gl = renderer.getContext(); let ext = null; try { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { /* none */ }
-  const out = [], spare = []; let open = null;
+  const out = [], spare = []; let open = null, mine = null;
   return {
     ok: !!ext,
-    start() { if (!ext || out.length > 6 || gl.isContextLost()) return; open = spare.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); },
-    stop() { if (!open) return; gl.endQuery(ext.TIME_ELAPSED_EXT); out.push({ q: open, still, light, detail: still && settledAt(curDetail) ? curDetail : -1 }); open = null; },
+    start(sharp) { if (!ext || out.length > 6 || gl.isContextLost()) return; mine = sharp; open = spare.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); },
+    stop() { if (!open) return; gl.endQuery(ext.TIME_ELAPSED_EXT); out.push({ q: open, sharp: mine, still, light, detail: still && settledAt(curDetail) ? curDetail : -1 }); open = null; },
     read() {
       if (!out.length) return; const bad = gl.getParameter(ext.GPU_DISJOINT_EXT); // the graphics card changed speed or was reset: not a time to go by
       while (out.length && gl.getQueryParameter(out[0].q, gl.QUERY_RESULT_AVAILABLE)) {
         const o = out.shift(), ms = gl.getQueryParameter(o.q, gl.QUERY_RESULT) / 1e6; spare.push(o.q);
         if (bad || !(ms > 0)) continue;
-        if (o.still) { if (o.detail === curDetail) restMs = ms; } // of the detail there is now, not of what was on screen while it came in
+        if (o.sharp) o.sharp.ms = ms;
+         else if (o.still) { if (o.detail === curDetail) restMs = ms; } // of the detail there is now, not of what was on screen while it came in
          else if (!still && o.light) pacer.gpuTook(ms);
       }
     },
   };
 })();
-// Each sort of the splats hands millions of numbers from the graphics card to the page and back, and the page stands still
-// meanwhile. Those two calls are timed, and the sorts are spaced (minSortIntervalMs) so they take a small share of the time.
+// Each sort of the splats hands millions of numbers from the graphics card to the page and back. The copies are cut into
+// slices, a couple of milliseconds a frame (slices.js); what a whole one takes is timed, and the sorts are spaced by it.
 let sortCost = 0;
-{ const gl = renderer.getContext();
-  for (const name of ['getBufferSubData', 'texSubImage2D']) {
-    const was = gl[name]; if (typeof was !== 'function') continue;
-    gl[name] = function (...a) { const t = performance.now(), r = was.apply(gl, a), ms = performance.now() - t; if (ms > 0.25) { sortCost += (ms - sortCost) * 0.1; if (!still) { if (light) pacer.heldUp(ms); } else restHeld = Math.max(restHeld, ms); } return r; };
-  } }
+export const slices = createSlices(renderer, { rush: () => !!(hold || crop || A.U.recording || A.U.recRatio || viewBusy()),
+  patience: () => (softwareDrawn() ? 0 : light || still ? 250 : 40) }); // just set off with the detailed picture from the rest still up: the light one is wanted at once
+slices.attach(spark, { took: (ms) => { sortCost += (ms - sortCost) * 0.1; if (still) restHeld = Math.max(restHeld, ms); } });
 const _cp = new THREE.Vector3(), _cd = new THREE.Vector3(), _cq = new THREE.Quaternion();
 // Left alone, Spark works every splat of a scan out again, sorts, and picks its detail anew on every frame the camera moves
 // or turns at all: the scan's colour can depend on where it is seen from, so any change of the view marks all of it changed.
@@ -961,7 +983,7 @@ const sortedHere = () => spark.current.viewOrigin.distanceToSquared(_cp) < 1.2e-
 function easeSpark(now) {
   if (!spark.sortedCenter || !spark.current) return;
   cam.updateMatrixWorld(); cam.getWorldPosition(_cp); cam.getWorldQuaternion(_cq); cam.getWorldDirection(_cd);
-  const free = !now || still || A.U.recRatio || A.U.recording, gap = free ? 0 : clamp((sortCost * 2) / 0.14, 30, 350);
+  const free = !now || still || A.U.recRatio || A.U.recording, gap = free ? 0 : clamp((sortCost * 2) / 0.2, 30, 350);
   spark.minSortIntervalMs = gap * 0.5; // a sort for newly arrived detail may come a little sooner
   for (const rt of RT.values()) if (rt.mesh) calm(rt.mesh);
   const leaving = !still && !light && curDetail < 0.5 && now - turnedAt < 250; // just set off: the detailed picture from the rest is on its way out, and sorting it again would only hold the light one up
@@ -1014,38 +1036,52 @@ new ResizeObserver(resize).observe(stage);
 export const applyResolution = resize;
 
 // At rest the scan sharpens a step at a time for as long as a frame stays quick, so that setting off again is not held up
-// by a heavy one. Where that stops short of all the detail (a light computer), the sharp picture is drawn once and left on
-// the screen, and the light scan is put back behind it without drawing it (parked): the next move starts at full speed.
-const settledAt = (detail) => !spark.sorting && !spark.sortDirty && !spark.lodDirty && spark.display === spark.current && !!spark.lastLod && Math.abs(spark.lodSplatScale - detail) < 1e-6 && spark.currentLod === spark.lastLod;
+// by a heavy one. Where that stops short of all the detail (a light computer), the sharp picture is made on the side, by the
+// second renderer that also draws the shots' pictures, and put on the screen once (parked). The view itself keeps its light
+// scan all along: whenever you set off, even while the sharp one is being made, the first picture is a light one.
+const settledAt = (detail) => !slices.busy() && !spark.sorting && !spark.sortDirty && !spark.lodDirty && spark.display === spark.current && !!spark.lastLod && Math.abs(spark.lodSplatScale - detail) < 1e-6 && spark.currentLod === spark.lastLod;
 // How many times as much detail still fits. Without a graphics card every picture is slow, and the light one is too coarse
 // to work from, so there one slow sharp picture is worth it.
-const restRoom = () => { const k = softwareDrawn() ? 3 : 1; return Math.min((REST_MOST * k) / restMs, (REST_HELD * k * k) / Math.max(1, restHeld), (REST_PICK * k) / Math.max(1, spark.lastTraverseTime || 0)); };
+const roomFor = (ms, held, pick) => { const k = softwareDrawn() ? 3 : 1; return Math.min((REST_MOST * k) / ms, (REST_HELD * k * k) / Math.max(1, held), (REST_PICK * k) / Math.max(1, pick || 0)); };
+let sharpSoon = false, sharpFailed = 0; // waiting for the side renderer to be done with a shot's picture; and how often in a row it did not work out
+function sharpen(detail) {
+  const mine = restSharp = { detail, ready: false, at: 0, ms: 0, held: 0, again: !!restSharp }; parked = true; sharpSoon = false;
+  sideSharp(mine).catch((err) => { console.warn('Sharp picture:', err); return false; }).then((ok) => {
+    if (restSharp !== mine) return; // set off, or something changed, meanwhile
+    if (ok) { mine.ready = true; sharpFailed = 0; return; }
+    restSharp = false; if (mine.again) { restDone = true; return; } // the one before stays
+    parked = false; restNext = performance.now() + 500 * 2 ** Math.min(6, sharpFailed++);
+  });
+}
+function sharpStep(now, top) { // on the screen, then timed: splats that overlap cost less than twice as much for twice as many, so there may be room for more
+  const R = restSharp; if (!R.ready) return;
+  if (!R.at) { R.at = now; if (!drawSharp(R)) { restSharp = false; parked = false; restNext = now + 500; } return; }
+  if (!R.ms) { if (!clock.ok) R.ms = now - R.at; else if (now - R.at > 1500) R.ms = 1e6; else return; } // the browser never told: leave it at this
+  const more = Math.min(roomFor(R.ms, R.held, side && side.sr.lastTraverseTime), 4, top / R.detail);
+  if (more > 1.4 && side && !side.busy) sharpen(R.detail * more); else { restSharp = false; restDone = true; }
+}
 function restStep(now) {
   if (!RT.size || loadState.active) return;
-  if (parked) { if (!settledAt(curDetail)) { easeSpark(0); spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {}); } return; }
-  if (restDone || now < restNext) return;
-  if (!restMs) { if (settledAt(curDetail) && now - lastRender > 120) dirty = true; return; } // drawn again to be timed
   const mul = A.U.detailMul || 1, top = QUALITY[qualityNow()].stillDetail * mul;
+  if (parked) { if (!settledAt(curDetail)) { easeSpark(0); spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {}); } if (restSharp) sharpStep(now, top); return; }
+  if (restDone) { sharpSoon = false; return; } if (now < restNext) return;
+  if (!restMs) { if (settledAt(curDetail) && now - lastRender > 120) dirty = true; return; } // drawn again to be timed
   const q = QUALITY[qualityNow()], share = Math.min(1, (Math.min(window.devicePixelRatio || 1, 2) * q.moveRes * (sizeNow || 1)) / Math.max(0.01, curRatio)), moveMs = restMs * (0.25 + 0.75 * share * share); // what the same frame costs at the size used while moving: a part of it goes by the splats, however small the picture
   if (clock.ok && measured !== RT.size) { // a scan not moved round in yet: what a frame costs at rest tells what to start from, before the first move
     const over = moveMs / (0.6 * pacer.frameMs);
     if (over > 1 && pacer.p > 0) { pacer.p -= clamp(Math.log2(over) * 0.16, 0.05, 0.4); sizeNow = sizeFor(pacer.p, leastSize(), sizeNow); restMs = 0; restNext = now + 200; applyQuality(false); return; }
     measured = RT.size;
   }
-  if (restSharp) { // the sharp picture: once it is on the screen, park
-    if (dirty || !settledAt(curDetail) || lastRender < restSharp.at) { if (settledAt(curDetail) && lastRender < restSharp.at) dirty = true; return; }
-    if (now - lastMotion < 2500) return; // the heaviest step waits until you have really stopped
-    const more = Math.min(restRoom(), 4, top / curDetail); // splats that overlap cost less than twice as much for twice as many: see what it really took, and go on
-    if (more > 1.4) { rest *= more; restMs = restHeld = 0; restSharp.at = now + 60; applyQuality(false); return; }
-    parked = true; rest = restSharp.from; restDone = true; restSharp = false; applyQuality(false); dirty = false; return;
-  }
   if (curDetail >= top - 0.01) { restDone = true; return; }
   if (moveMs * 1.8 < 0.8 * pacer.frameMs) { rest *= 2; restMs = 0; restNext = now + 160; applyQuality(false); return; }
-  if (now - lastMotion < 700) return; // only a real stop
-  const more = clamp(restRoom(), 1, Math.min(4, top / curDetail));
+  if (now - lastMotion < 1400) return; // only a real stop: the graphics card may still be busy with the heavy picture when you set off again, so it is made late and in one go
+  const more = clamp(roomFor(restMs, restHeld, spark.lastTraverseTime), 1, Math.min(4, top / curDetail));
   if (more < 1.3) { restDone = true; return; }
-  restSharp = { from: rest, at: now + 60 }; rest *= more; restMs = restHeld = 0; applyQuality(false);
+  if (side && side.busy) { sharpSoon = true; return; }
+  sharpen(curDetail * more);
 }
+let shown = 0; // how many splats the picture on the screen was drawn with
+export const shownSplats = () => shown;
 let turnedAt = 0, light = false; // when it last stopped or set off; and, once moving, whether the light picture has replaced the one from the rest: only then do frames count for the pacer
 let last = performance.now(), lastRender = 0, lastDrawn = 0, drawGap = 0, fpsAcc = 0, fpsN = 0, fpsAt = 0;
 // A held picture: while a frame is drawn on its own (a saved frame, the video, the paused Cut monitor building its motion
@@ -1054,6 +1090,11 @@ let hold = null;
 export function holdView(fn) { hold = fn || null; if (!hold) invalidate(); }
 function loop(now) {
   requestAnimationFrame(loop);
+  const all = hold || crop || A.U.recording || A.U.recRatio, room = all ? 1e9 : still ? (softwareDrawn() ? 200 : 6) : clamp(Math.max(pacer.frameMs, drawGap) * 0.15, 1.5, 100); // the same share of a frame, however long the frames are here
+  let ms = slices.run(room, 'read'); frame(now); ms += slices.run(room, 'write');
+  if (ms > 0.25 && !still && light) pacer.heldUp(ms);
+}
+function frame(now) {
   const beat = now - last, dt = Math.min(0.1, beat / 1000); last = now;
   pacer.beat(beat); clock.read();
   if (hold) { const fn = hold; let keep = false; try { keep = fn(now); } catch (err) { console.warn(err); } if (keep) return; if (hold === fn) hold = null; dirty = true; if (hold) return; }
@@ -1062,7 +1103,7 @@ function loop(now) {
   const nowStill = !A.U.playing && now - lastMotion > Math.max(260, Math.min(1500, drawGap * 2.5)); // where a frame takes long, one slow frame is not a stop
   if (restProbe && now > restProbe) { if (!clock.ok) restMs = now - restProbe; restProbe = 0; }
   if (nowStill !== still) {
-    still = nowStill; rest = 1; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 120; lastDrawn = 0; parked = false; pacer.forget(still || !turnedAt ? 0 : now - turnedAt); turnedAt = now; light = false; lodDue = true;
+    still = nowStill; rest = 1; sharpSoon = false; sharpFailed = 0; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 120; lastDrawn = 0; parked = false; pacer.forget(still || !turnedAt ? 0 : now - turnedAt); turnedAt = now; light = false; lodDue = true;
     if (still) keepPace();
     applyQuality(false); dirty = true;
   } else if (still && !A.U.recRatio && !crop) restStep(now);
@@ -1076,7 +1117,7 @@ function loop(now) {
     cam.aspect = view.w / view.h;
     cam.updateProjectionMatrix();
     easeSpark(now);
-    clock.start(); try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { clock.stop(); }
+    clock.start(); try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { clock.stop(); } slices.drawn(); shown = spark.activeSplats;
     if (still) restProbe = settledAt(curDetail) ? now : 0;
     else if (RT.size && !loadState.active && !A.U.recording && !A.U.recRatio && !A.U.pbPreview && !viewBusy() && !document.hidden) { if (lastDrawn) { drawGap = now - lastDrawn; if (light && pacer.frame(drawGap)) applyQuality(false); } lastDrawn = now; }
     frameHooks.post();
@@ -1154,3 +1195,86 @@ export const blur = {
   show: () => finalPass.blurShow(frameHooks.picture()),
   free: () => finalPass.blurFree(),
 };
+
+// ---------- pictures drawn on the side ----------
+// A shot's picture without borrowing the view: a second, light splat renderer with a sort of its own draws the shot into a
+// small picture in the graphics card's memory. Nothing on the screen changes and nobody waits, so it runs whenever the view
+// rests. It shares the detail trees (and the worker that reads them) with the live one, so it costs little memory, and it
+// is put away after a while.
+let side = null, sideOff = 0;
+const sideCam = new THREE.PerspectiveCamera(50, 1, 0.05, 4000);
+function sideRenderer() {
+  clearTimeout(sideOff); sideOff = setTimeout(dropSide, 20000);
+  if (!side) {
+    const sr = new SparkRenderer({ renderer, accumExtSplats: true, autoUpdate: false, enableDriveLod: false, lodRaycast: 0, timer: spark.timer });
+    side = { sr, rt: null, busy: false, sharp: null }; const S = side;
+    side.copies = slices.attach(sr, { gone: () => !still || !!hold || !!crop || !!A.U.recording || !!A.U.recRatio, took: (ms) => { if (S.sharp) S.sharp.held = Math.max(S.sharp.held, ms); } }); // its copies are sliced too, and dropped when you set off
+  }
+  const sr = side.sr; sr.lodWorker = spark.ensureLodWorker(); sr.lodIds = spark.lodIds; sr.lodIdToSplats = spark.lodIdToSplats;
+  return side;
+}
+function dropSide() {
+  if (!side) return; if (side.busy) { sideOff = setTimeout(dropSide, 5000); return; }
+  const { sr, rt, copies } = side; side = null;
+  sr.lodWorker = null; sr.lodIds = new Map(); sr.lodIdToSplats = new Map(); // shared: they stay with the live view
+  copies.drop(); sr.dispose(); if (rt) rt.dispose();
+}
+// Only while the live view has settled and nothing else has the graphics card.
+export const sideReady = () => RT.size > 0 && !loadState.active && still && (softwareDrawn() || performance.now() - lastMotion > 1000) && !hold && !crop && !A.U.playing && !A.U.recRatio && !(side && side.busy) && !restSharp && !sharpSoon && !renderer.getContext().isContextLost() && (parked || (!spark.sorting && !spark.sortDirty));
+// The splats a view needs, worked out and sorted in the side renderer: ready to be drawn from there. False if it was called
+// off (off) or took too long. step(fn) runs the one moment that works the scan's colours out for that view.
+async function sideSplats({ sr, camera, w, h, count, off, step }) {
+  const until = async (ok, ms) => { const t0 = performance.now(); while (!ok()) { if (off() || performance.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 6)); } return !off(); };
+  const slow = softwareDrawn() ? 20000 : 6000, meshes = [...RT.values()].filter((rt) => rt.root.visible && rt.mesh).map((rt) => rt.mesh), lod = meshes.filter((m) => m.extSplats && m.extSplats.lodSplats);
+  if (!(await until(() => !sr.sorting && sr.currentLod === sr.lastLod, slow))) return false; // one that was called off half way ends first: its order is not for this view
+  sr.renderSize.set(w, h); sr.lodSplatCount = count;
+  if (lod.length) { // which splats this view needs
+    const pick = () => { if (sr.lodDirty) { sr.current.viewToWorld.copy(camera.matrixWorld); sr.driveLod({ visibleGenerators: lod, camera, scene }); } }; // asked again for as long as the live view has the worker
+    sr.lodDirty = true; pick();
+    if (!(await until(() => { pick(); return !sr.lodDirty && sr.lastLod && sr.currentLod === sr.lastLod && lod.every((m) => sr.lodInstances.has(m)); }, slow))) return false;
+  }
+  step(() => { sr.sortedCenter.set(1e9, 1e9, 1e9); sr.updateInternal({ scene, camera, autoUpdate: false }).catch(() => {}); });
+  for (const m of meshes) m.update({ renderer, time: spark.current.time || 0, deltaTime: 0, viewToWorld: seenFrom, camera: cam, renderSize: spark.renderSize, globalEdits: [], lodIndices: spark.lodInstances.get(m) }); // the scan answers clicks at the live view's detail again
+  return until(() => { if (sr.sortDirty && !sr.sorting) sr.driveSort().catch(() => {}); return !sr.sorting && !sr.sortDirty && sr.display === sr.current; }, slow);
+}
+function sideLook(sr) { for (const k of ['minPixelRadius', 'maxPixelRadius', 'minAlpha', 'preBlurAmount', 'blurAmount', 'falloff', 'clipXY', 'focalAdjustment', 'lodInflate']) sr[k] = spark[k]; sr.maxStdDev = EDGE; }
+// The view's own sharp picture (sharpen): its splats, then one drawing on the screen.
+async function sideSharp(mine) {
+  const S = sideRenderer(); S.busy = true; S.sharp = mine;
+  const step = (fn) => { const from = seenFrom.clone(); seenFrom.copy(cam.matrixWorld); try { return fn(); } finally { seenFrom.copy(from); } };
+  try { return await sideSplats({ sr: S.sr, camera: cam, w: spark.renderSize.x, h: spark.renderSize.y, count: Math.round(spark.defaultSplatTarget() * mine.detail), step, off: () => restSharp !== mine || !still || side !== S || renderer.getContext().isContextLost() }); }
+  finally { S.busy = false; S.sharp = null; }
+}
+function drawSharp(R) {
+  if (!side) return false; const { sr } = side; sideLook(sr); sr.focalDistance = spark.focalDistance; sr.apertureAngle = spark.apertureAngle;
+  clock.start(R); SparkRenderer.sparkOverride = sr; try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { SparkRenderer.sparkOverride = undefined; clock.stop(); }
+  slices.drawn(); shown = sr.activeSplats; frameHooks.post(); return true;
+}
+// pose: { pos, quat, fov (up and down, in degrees) }. borrow(fn) puts the people and rigs where that shot has them, runs fn
+// and puts everything back, all in one go. Gives { data, w, h } (rows from the bottom up), or null if it was called off.
+export async function sidePicture({ pose, w, h, borrow, abort }) {
+  if (!sideReady()) return null;
+  const S = sideRenderer(), sr = S.sr; S.busy = true;
+  const off = () => side !== S || renderer.getContext().isContextLost() || (abort && abort());
+  // One step in the middle of the live view's rest: what it was about to draw, and the place its colours are worked out for, are kept.
+  const step = (fn) => { const d = dirty, from = seenFrom.clone(), look = fx.look(); try { return borrow(() => { seenFrom.copy(sideCam.matrixWorld); fx.setLook({ clipOn: false, clipY: 0 }); return fn(); }); } finally { seenFrom.copy(from); fx.setLook(look); dirty = d; } };
+  try {
+    sideCam.position.copy(pose.pos); sideCam.quaternion.copy(pose.quat); sideCam.fov = pose.fov; sideCam.aspect = w / h; sideCam.updateProjectionMatrix(); sideCam.updateMatrixWorld(true);
+    const count = softwareDrawn() ? 150000 : Math.round(250000 + 650000 * pacer.p); // plenty for a picture 640 wide; fewer where the graphics chip is a light one, so that setting off never waits long for one
+    if (!(await sideSplats({ sr, camera: sideCam, w, h, count, off, step }))) return null;
+    if (!S.rt || S.rt.width !== w || S.rt.height !== h) {
+      if (S.rt) S.rt.dispose();
+      S.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true });
+      S.rt.texture.colorSpace = 'srgb'; S.rt.texture.internalFormat = 'RGBA8'; S.rt.isXRRenderTarget = true; // three's own switch for "write screen colours, as on the canvas"
+    }
+    sideLook(sr); sr.focalDistance = pose.focus || 0; sr.apertureAngle = pose.aperture || 0;
+    const data = new Uint8Array(w * h * 4); let got = null;
+    step(() => {
+      const was = renderer.getRenderTarget(); SparkRenderer.sparkOverride = sr;
+      try { renderer.setRenderTarget(S.rt); renderer.render(scene, sideCam); got = renderer.readRenderTargetPixelsAsync(S.rt, 0, 0, w, h, data); }
+      finally { SparkRenderer.sparkOverride = undefined; renderer.setRenderTarget(was); }
+    });
+    await got;
+    return off() ? null : { data, w, h };
+  } finally { S.busy = false; }
+}

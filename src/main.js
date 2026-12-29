@@ -9,8 +9,12 @@ import * as D from './data.js';
 import { inspectPly } from './ply.js';
 import * as VW from './viewer.js';
 import { cam, canvas, stage, view, RT, invalidate, spark } from './viewer.js';
-import { gradeUniforms } from './grade.js';
+import { gradeUniforms, paintPixels } from './grade.js';
 import * as IT from './items.js';
+import * as MS from './measure.js';
+import * as OUT from './outbox.js';
+import { fileSafe } from './outbox.js';
+import { storyboard, webPage } from './handout.js';
 import * as WK from './walks.js';
 import * as LK from './links.js';
 import * as TH from './thumbs.js';
@@ -48,6 +52,22 @@ const store = { repo: ST.browserRepo, server: null, me: null, base: null, page: 
 const newPid = () => 'p-' + Date.now().toString(36) + '-' + uid();
 store.pid = newPid();
 let inspLive = []; // callbacks that refresh inspector readouts without rebuilding inputs
+// While a camera or a thing is being moved the panel keeps up: the plain numbers (f.quick) on every frame, the ones that take
+// working out (the speed of the move, room for the rig) as often as this computer has time for.
+let inspMoving = false, inspSlowAt = 0, inspCost = 0;
+function inspFollow() {
+  inspMoving = true;
+  try {
+    for (const f of inspLive) if (f.quick) f();
+    const now = performance.now(); if (now - inspSlowAt < Math.max(140, inspCost * 15)) return;
+    inspSlowAt = now; for (const f of inspLive) if (!f.quick) f(); inspCost = performance.now() - now;
+  } finally { inspMoving = false; }
+}
+// A row of figures with a word under each: set(i, text) changes only what is different.
+function figures(...names) {
+  const b = names.map(() => h('b')), el = h('div', { class: 'readout' }, names.map((n, i) => h('div', null, b[i], h('span', null, n))));
+  return { el, set: (i, v) => { if (b[i].textContent !== v) b[i].textContent = v; } };
+}
 
 // ---------- small UI kit ----------
 // A message over the view. With `act` it carries one button (Undo, mostly) and stays a little longer.
@@ -61,7 +81,17 @@ function toast(msg, ms = 2600, act) {
 // it does nothing while a video is being made or a Playbook picture has the scene.
 // Over the Playbook, the pictures it was taking are of the scene before the Undo, so they are taken again.
 const undoToast = (msg) => { toast(msg, 7000, { label: 'Undo', fn: () => { if (!U.recording) afterPreview(() => { undo(); if (pbOpen && modalOpen() && $('#modal .pbx')) playbookMenu(pbOpen, true); }); } }); toast.undo = true; };
-const fileSafe = (name) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim() || 'techvis';
+// One way out for every exported file: named the same way, saved in the folder chosen in Export (or in Downloads), and said
+// the same way, with a Share button on the message.
+const namedFor = () => ({ version: ui.xp.names === 'version' ? Math.max(1, S().cut.version || 1) : 0, date: ui.xp.names === 'date' ? new Date().toLocaleDateString('sv-SE') : '' });
+const outName = (what, ext, o) => OUT.fileName(S().name, what, ext, { ...namedFor(), ...o });
+// What a file is, said when it is made: the project may be another one, or have more shots, by the time it is shared.
+const stamped = (f, said = '') => Object.assign(f, { of: S().name, said: said || f.name }), cutWords = () => `${pl(cutShots().length, 'shot')}, ${runFmt(cutRuntime())} long`;
+async function sendOut(name, data, type, what, more = '', ms = 5000) {
+  const f = stamped(await OUT.save(name, data, type));
+  toast(`${what} saved ${OUT.whereWords(f)}.${more ? ` ${more}` : ''}`, ms, { label: 'Share', fn: () => passOn([f]) });
+  return f;
+}
 function field(label, ...ctl) { return h('div', { class: 'f' }, h('label', null, label), h('div', { class: 'ctl' }, ...ctl)); }
 function live() { rebuildHelpers(); syncFx(); for (const f of inspLive) f(); invalidate(); }
 function done() { if (commit()) { renderLeft(); renderSeq(); } }
@@ -104,6 +134,16 @@ function numSelect(list, get, set, name = String) {
 function check(label, get, set, title) {
   const i = h('input', { type: 'checkbox', checked: get(), onchange: () => set(i.checked) });
   return h('label', { class: 'chk', title }, i, label);
+}
+// Where something is, as three boxes that keep up with a drag in the view: X and Y along the floor, Z up, in the colours of
+// the arrows. The world's own axes are x, z along the floor and y up, so the order here is 0, 2, 1.
+function xyzRow(pos, onset, label = 'Position') {
+  const boxes = [['x', 0], ['y', 2], ['z', 1]].map(([n, i]) => { const p = { get v() { return pos()[i]; }, set v(x) { pos()[i] = x; } }; return [n, num(p, 'v', { step: 0.05, onset }), i]; });
+  const f = () => { for (const [, el, i] of boxes) if (document.activeElement !== el) { const v = String(+pos()[i].toFixed(2)); if (el.value !== v) el.value = v; } }; f.quick = true; inspLive.push(f); f();
+  return h('div', { class: 'f xyz' }, h('label', null, label), h('div', { class: 'ctl' }, boxes.map(([n, el]) => h('label', { class: 'ax a' + n, title: { x: 'X, along the floor, in metres', y: 'Y, along the floor, in metres', z: 'Z, up, in metres' }[n] }, h('b', null, n.toUpperCase()), el))));
+}
+function turnRow(label, obj, onset) {
+  const s = slider(obj, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset }), f = () => s[0].sync(); f.quick = true; inspLive.push(f); return field(label, ...s);
 }
 function text(obj, key, { cls, placeholder, area, keep } = {}) {
   const el = h(area ? 'textarea' : 'input', { type: area ? null : 'text', class: cls, placeholder, value: obj[key] || '', spellcheck: !!area });
@@ -181,7 +221,7 @@ function select(t, id) {
 const NEEDS_SCAN = new Set(['note', 'measure', 'place', 'rig', 'path', 'focus', 'aimpick', 'scalepick']);
 function toolHint(tool) {
   const ed = tool === 'path' ? editWalk() : null, veh = ed && !PR.catEntry(ed.pr.kind).isPerson;
-  return ({ note: 'Click the scan to drop a note', measure: 'Click the first point', place: `Click the floor to place: ${U.placeKind ? PR.catEntry(U.placeKind).name : ''}. To place several, press Place another below, or Shift-click`, focus: 'Click the subject to set focus', aimpick: 'Click the point the camera should stay locked on', scalepick: 'Click the first of two points whose real distance you know', rig: `Click the floor to place: ${U.placeRig ? U.placeRig.name : 'rig'}`,
+  return ({ note: 'Click the scan to drop a note', measure: measHint(), place: `Click the floor to place: ${U.placeKind ? PR.catEntry(U.placeKind).name : ''}. To place several, press Place another below, or Shift-click`, focus: 'Click the subject to set focus', aimpick: 'Click the point the camera should stay locked on', scalepick: 'Click the first of two points whose real distance you know', rig: `Click the floor to place: ${U.placeRig ? U.placeRig.name : 'rig'}`,
     path: `Click the floor, point by point, to lay out the ${veh ? 'route' : 'walk'}. Drag a point to move it, right-click one to remove it. Enter when done` })[tool] || '';
 }
 function setTool(tool) {
@@ -189,9 +229,9 @@ function setTool(tool) {
   if (NEEDS_SCAN.has(tool) && !RT.size) { toast(S().scans.length ? 'Load the scan first.' : 'Add a scan first, then you can work in it.', 3500); tool = 'select'; }
   const leavingPath = U.tool === 'path' && tool !== 'path';
   U.tool = tool;
-  IT.setPendingA(null);
+  IT.setPendingA(null); measClear();
   canvas.classList.toggle('tooling', tool !== 'select');
-  IT.setGizmoEnabled(tool === 'select');
+  IT.setGizmoEnabled(tool === 'select'); renderGizmoBar(); renderMeasBar();
   const hint = $('#hint'), words = toolHint(tool); hint.hidden = !words; hint.textContent = words;
   renderTools(); renderFoot();
   if (leavingPath) finishPath();
@@ -210,7 +250,7 @@ function enterLook(id) {
 function exitLook() {
   if (!U.look) return;
   if (U.tool === 'focus' || U.tool === 'aimpick') setTool('select'); // a pick that belonged to this camera goes with it
-  if (U.t < 0.001) grabThumb();
+  scheduleThumb(900);
   U.look = null; U.playing = false; U.lock = false;
   { // step back a little so the camera you just left is visible, but never through a wall
     const back = new THREE.Vector3(0, 0.25, 1.4).applyQuaternion(cam.quaternion), len = back.length(), dir = back.clone().normalize();
@@ -281,7 +321,7 @@ function absorbNav() {
     if (Math.abs(pan - c.pan) > 0.01) put('pan', pan);
     if (Math.abs(tilt - c.tilt) > 0.01) put('tilt', tilt);
   }
-  if (changed) { U.poseDirty = true; seqTick(); }
+  if (changed) { U.poseDirty = true; seqTick(); inspFollow(); }
 }
 
 // ---------- creating things ----------
@@ -385,7 +425,7 @@ function newRigShot(type, point, variant) {
   if (U.look) { U.look = null; }
   U.sel = null; select('shot', shot.id);
   const label = (SH.VARIANTS[`${type}:${variant}`] || def).name;
-  toast(type === 'mount' ? `${SH.MOUNTS[shot.rig.p.kind].name} on ${LK.propById(shot.follow.id).name}. It rides and turns with it; pick another mount in the panel. Press Enter to look through.` : def.op ? `${label} placed with its operator. Drag the handle to move the camera, then press Enter to look through.` : type === 'free' ? `Camera placed, facing ${U.plan ? 'up the plan' : 'the way you are looking'}. Drag its handle to move it, then press Enter to look through and frame it.` : `${label} placed with its camera. Drag the handle to position it, then press Enter to look through.`, 6000);
+  toast(type === 'mount' ? `${SH.MOUNTS[shot.rig.p.kind].name} on ${LK.propById(shot.follow.id).name}. It rides and turns with it; pick another mount in the panel. Press Enter to look through.` : def.op ? `${label} placed with its operator. Drag the arrows to move the camera, then press Enter to look through.` : type === 'free' ? `Camera placed, facing ${U.plan ? 'up the plan' : 'the way you are looking'}. Drag its arrows to move it, then press Enter to look through and frame it.` : `${label} placed with its camera. Drag the arrows to position it, then press Enter to look through.`, 6000);
   return shot;
 }
 function clampToRig(shot) {
@@ -532,24 +572,25 @@ async function removeSel() {
   }
   if (t === 'prop' && U.tool === 'path') setTool('select');
   if (t === 'shot' && U.look === id) { U.look = null; }
+  MS.letGoOf(S().measures, t, id);
   A.S[t + 's'] = A.S[t + 's'].filter((x) => x.id !== id);
   if (t === 'shot') for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => w.shot !== id); // walks made for that shot go with it
   if (t === 'shot' || t === 'prop') LK.unlinkAll(t, id);
   U.sel = null; commit(); refresh();
   undoToast(`${it.name || it.title || 'Item'} deleted.`);
 }
-function duplicateSel() {
+function duplicateSel({ here } = {}) { // here: in the same place and not kept yet, for a copy that is being dragged away (Alt and a handle)
   const it = selected(); if (!it || !U.sel) return;
   const t = U.sel.t; if (t === 'scan' || t === 'measure') return;
   const c = JSON.parse(JSON.stringify(it)); c.id = uid(); c.name = c.name ? c.name + ' copy' : c.name; if (c.title) c.title += ' copy';
-  if (t === 'prop') { c.name = nextName(S().props.filter((x) => x.kind === it.kind), it.name.replace(/ \d+$/, '')); const sz = IT.propSize(it.id), dx = (sz ? Math.max(sz.x, 0.5) : 0.6) + 0.2; c.pos[0] += dx; for (const w of c.walks || []) { w.id = uid(); for (const q of w.pts) q[0] += dx; } }
-  if (t === 'note') c.pos[0] += 0.3;
+  if (t === 'prop') { c.name = nextName(S().props.filter((x) => x.kind === it.kind), it.name.replace(/ \d+$/, '')); const sz = IT.propSize(it.id), dx = here ? 0 : (sz ? Math.max(sz.x, 0.5) : 0.6) + 0.2; c.pos[0] += dx; for (const w of c.walks || []) { w.id = uid(); for (const q of w.pts) q[0] += dx; } }
+  if (t === 'note' && !here) c.pos[0] += 0.3;
   if (t === 'shot' && A.T[it.id]) A.T[c.id] = A.T[it.id];
-  if (t === 'shot') { let k = 2; while (S().shots.some((x) => x.name === c.name)) c.name = `${it.name} copy ${k++}`; c.color = D.SHOT_COLORS[S().shots.length % D.SHOT_COLORS.length]; if (!SH.isFree(c)) { const side = new THREE.Vector3(1.2, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(c.rig.rotY)); c.rig.pos[0] += side.x; c.rig.pos[2] += side.z; } }
+  if (t === 'shot') { let k = 2; while (S().shots.some((x) => x.name === c.name)) c.name = `${it.name} copy ${k++}`; c.color = D.SHOT_COLORS[S().shots.length % D.SHOT_COLORS.length]; if (!SH.isFree(c) && !here) { const side = new THREE.Vector3(1.2, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(c.rig.rotY)); c.rig.pos[0] += side.x; c.rig.pos[2] += side.z; } }
   A.S[t + 's'].push(c);
   if (t === 'shot') for (const pr of S().props) for (const w of [...WK.walksOf(pr)]) if (w.shot === it.id) pr.walks.push({ ...JSON.parse(JSON.stringify(w)), id: uid(), shot: c.id }); // same action, another angle
-  commit();
-  if (t === 'shot' && U.look) enterLook(c.id); else select(t, c.id);
+  if (!here) commit();
+  if (t === 'shot' && U.look && !here) enterLook(c.id); else select(t, c.id);
 }
 let travels = 0; // for the tutorial's Travel step
 function flyTo(point, dist = 3) {
@@ -562,7 +603,7 @@ function flyTo(point, dist = 3) {
   const roll = cam.rotation.z; cam.lookAt(point); cam.rotation.z = roll;
   invalidate();
 }
-function itemPos(t, it) { return t === 'shot' ? (IT.shotPosition(it.id) || SH.evalShot(it, 0).pos).clone() : t === 'prop' ? IT.livePos(it).clone().add(new THREE.Vector3(0, 0.9, 0)) : t === 'note' ? V3(it.pos) : t === 'measure' ? V3(it.a).lerp(V3(it.b), 0.5) : null; }
+function itemPos(t, it) { return t === 'shot' ? (IT.shotPosition(it.id) || SH.evalShot(it, 0).pos).clone() : t === 'prop' ? IT.livePos(it).clone().add(new THREE.Vector3(0, 0.9, 0)) : t === 'note' ? V3(it.pos) : t === 'measure' ? MS.ptsOf(it).reduce((s, p, i, l) => s.addScaledVector(p, 1 / l.length), new THREE.Vector3()) : null; }
 function goToSel() { const it = selected(); if (!it) return; if (U.sel.t === 'scan') { VW.frameScan(it); refresh(); } else { const p = itemPos(U.sel.t, it); if (p) flyTo(p, 4); } }
 
 // ---------- focus ----------
@@ -574,23 +615,72 @@ function setFocus(shot, dist, { final = true } = {}) { if (shot.focusOn && LK.pr
 // cards and the shot list share them). With long, a saved frame: as big as the picture drawn, up to `size` on its longer side.
 // ready: the canvas already holds the finished frame (a motion blur), so it is not drawn again.
 const THUMB_W = 640;
-function grabFrame(size = THUMB_W, type = 'image/jpeg', long = false, ready = false) {
+function grabFrame(size = THUMB_W, type = 'image/jpeg', long = false, ready = false, q = 0.82) {
   const g = view.gate; if (!g) return null;
   const cv = ready ? canvas : VW.renderNow(), cr = view.crop; // cropped: the canvas is the frame alone (VW.cropGate)
   const k = cv.width / (cr ? cr.w : view.w), sc = long ? Math.min(k * 1.01, size / Math.max(g.w, g.h)) : size / g.w; // 1%: the canvas is whole pixels, so 3840 is not missed by one
   const w = Math.round(g.w * sc), hh = Math.round(g.h * sc);
   const out = h('canvas', { width: w, height: hh });
   out.getContext('2d').drawImage(cv, cr ? 0 : g.x * k, cr ? 0 : g.y * k, cr ? cv.width : g.w * k, cr ? cv.height : g.h * k, 0, 0, w, hh);
-  return out.toDataURL(type, 0.82);
+  return out.toDataURL(type, q);
 }
-function grabThumb() {
-  const shot = lookShot(); if (!shot || !RT.size || U.pbPreview || U.recording || U.cutOpen || frameBusy) return; // never while the view is borrowed
-  applyView();
-  const url = grabFrame(THUMB_W);
-  if (url && url !== A.T[shot.id]) { A.T[shot.id] = url; const img = document.querySelector(`#left img[data-shot="${shot.id}"]`); if (img) img.src = url; else renderLeft(); saveLocal(); }
+// Every shot has a picture of its first frame, whether or not anyone has looked through it: the ones missing, or showing
+// how the shot used to be, are drawn on the side while the view rests (viewer.js sidePicture). The screen does not change
+// and nothing waits. thumbSig: what each picture shows; thumbKept: pictures that came with the project, taken as they are.
+const thumbSig = new Map(), thumbKept = new Set();
+let thumbTimer = 0, thumbBusy = false, thumbFails = 0, thumbAsked = 0;
+const thumbCalm = () => (VW.softwareDrawn() ? 2200 : 400); // no change for this long first; without a graphics card a picture takes the page a moment, so longer
+function scheduleThumb(ms = 700) { thumbAsked = performance.now(); clearTimeout(thumbTimer); thumbTimer = setTimeout(drawThumbs, Math.max(ms, thumbCalm())); }
+function thumbEl(sh) {
+  const through = (e) => { e.stopPropagation(); select('shot', sh.id); enterLook(sh.id); };
+  return A.T[sh.id] ? h('img', { src: A.T[sh.id], 'data-shot': sh.id, alt: '', title: 'Look through this camera', onclick: through }) : h('div', { class: 'noimg' + (RT.size ? ' soon' : ''), title: 'Look through this camera', onclick: through }, icon('camera'));
 }
-let thumbTimer = 0;
-function scheduleThumb(ms = 700) { clearTimeout(thumbTimer); thumbTimer = setTimeout(grabThumb, ms); }
+function setThumb(sh, url, sig) {
+  thumbSig.set(sh.id, sig); thumbKept.delete(sh.id); if (!url || url === A.T[sh.id]) return;
+  A.T[sh.id] = url; const row = document.querySelector(`#left [data-id="shot:${sh.id}"]`), old = row && row.querySelector('img, .noimg');
+  if (old) { if (old.tagName === 'IMG') old.src = url; else old.replaceWith(thumbEl(sh)); }
+}
+function thumbsDue() {
+  if (!RT.size || VW.loadState.active) return [];
+  const scene = sceneSig(), sel = U.sel && U.sel.t === 'shot' ? U.sel.id : U.look, due = [];
+  for (const id of [...thumbSig.keys()]) if (!find('shot', id)) thumbSig.delete(id);
+  for (const sh of S().shots) {
+    const sig = frameSig(sh, scene);
+    if (A.T[sh.id] && thumbKept.has(sh.id)) { thumbKept.delete(sh.id); thumbSig.set(sh.id, sig); }
+    if (!A.T[sh.id] || thumbSig.get(sh.id) !== sig) due.push({ sh, sig, first: (A.T[sh.id] ? 2 : 0) + (sh.id === sel ? 0 : 1) }); // the ones with none first, and the shot in hand before the rest
+  }
+  return due.sort((a, b) => a.first - b.first);
+}
+// Not while the view is in someone's hands, or borrowed (a Playbook picture, the Cut, a video, a saved frame).
+const thumbsWait = () => !VW.sideReady() || press.down || handsOff() || frameBusy || U.cutOpen || document.hidden;
+async function sideFrame(sh, W = THUMB_W, abort) {
+  const w = W, hh = Math.max(2, Math.round(W / sh.aspect)), p = SH.evalShot(sh, 0), o = optics(sh, p.lens), g = gradeOf(sh), fish = fisheyeOf(sh);
+  const got = await VW.sidePicture({ w, h: hh, borrow: (fn) => IT.asPictured(sh, fn), abort: abort || (() => press.down || !VW.atRest() || handsOff() || U.cutOpen || frameBusy),
+    pose: { pos: p.pos, quat: p.quat, fov: deg(o.vf), focus: p.focus, aperture: sh.dof && U.dofPreview ? 2 * Math.atan(((p.lens / sh.tstop) / 1000 / 2) / Math.max(0.05, p.focus)) : 0 } });
+  if (!got) return null;
+  let pic = fish || graded(g) ? gradeUniforms(g) : null;
+  if (fish) { const f = hh / 2 / Math.tan(o.vf / 2), R = Math.hypot(w, hh) / 2; pic.fish = { cx: w / 2, cy: hh / 2, f, R, fp: R / (2 * Math.sin(Math.atan(R / f) / 2)) }; }
+  const cv = h('canvas', { width: w, height: hh }), cx = cv.getContext('2d'), img = cx.createImageData(w, hh);
+  paintPixels(got.data, w, hh, pic, img.data); cx.putImageData(img, 0, 0);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.82)); if (!blob) return null;
+  return new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(blob); });
+}
+async function drawThumbs() {
+  if (thumbBusy) return; if (!thumbsDue().length) return;
+  if (thumbsWait() || performance.now() - thumbAsked < thumbCalm() - 50) return scheduleThumb(600);
+  thumbBusy = true; let drew = 0;
+  try {
+    for (let due = thumbsDue(); due.length && !thumbsWait() && performance.now() - thumbAsked >= thumbCalm() - 50; due = thumbsDue()) {
+      const { sh, sig } = due[0], url = await sideFrame(sh);
+      if (!url) { if (++thumbFails > 40) { console.warn('Shot pictures cannot be drawn on the side here'); return; } break; } // called off, or it cannot be done: tried again at the next rest
+      if (find('shot', sh.id) !== sh) continue;
+      thumbFails = 0; drew++; setThumb(sh, url, sig); // changed meanwhile: its sign no longer fits, so it is drawn again
+      await sleep(VW.softwareDrawn() ? 250 : 30);
+    }
+  } catch (err) { thumbFails += 10; console.warn('Shot picture:', err); }
+  finally { thumbBusy = false; if (drew) saveLocal(); }
+  if (thumbFails <= 40 && thumbsDue().length) scheduleThumb(700);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // keep rendering for a moment so the splat sort and detail catch up with a new view
 const settle = async (ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { invalidate(); await new Promise((r) => requestAnimationFrame(r)); } };
@@ -624,7 +714,7 @@ const TOOLS = [
   { id: 'place', name: 'Library', key: 'L', icon: 'shelf', tip: 'Cameras on rigs, stand-in people, vehicles, furniture, lights, grip and your own 3D models. C saves the view you are in as a camera', action: () => openLibrary() },
   { id: 'playbook', name: 'Playbook', key: 'T', icon: 'book', tip: `${PB.TECH.length} film techniques, scene coverage and starter sets. Pick one, or type the shot you want, and it is built for you`, action: () => playbookMenu() },
   { id: 'note', name: 'Note', key: 'N', icon: 'note', tip: 'Pin a note for the crew to a spot in the scan' },
-  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Measure between two points in the scan' },
+  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Distances, heights, paths and areas in the scan, to people and cameras too' },
 ];
 const toolOn = (t) => (t.id === 'place' ? U.tool === 'place' || U.tool === 'rig' : U.tool === t.id); // a camera, a person or kit being placed all came from the Library
 // p: the size or type picked on the library card. Each pick places one, unless Place another is pressed (or Shift-click).
@@ -1014,7 +1104,7 @@ function playbookMenu(openId, again) {
   if (U.pbPick) { U.pbPick = null; renderFoot(); } // opening it again ends a pick that was left hanging
   if (!openId && !again && !$('#modal').hidden && $('#modal .pbx')) return closeModal();
   closeMenu();
-  if (openId && !again) { pbOpen = openId; pbQ = ''; if (PB.tech(openId)) pbCat = PB.tech(openId).g; }
+  if (openId && !again) { pbOpen = openId; pbQ = ''; if (PB.tech(openId)) pbCat = (PB.buildable(openId) ? '' : 'learn:') + PB.tech(openId).g; }
   else if (openId) pbOpen = openId;
   if (!pbBusy) pbScene = pbSceneNow(); // pictures kept from before only count if the scene is still the same
   const sel = selected();
@@ -1146,14 +1236,33 @@ function playbookMenu(openId, again) {
       h('div', { class: 'pb-ids' }, ids.map((id) => h('button', { class: 'pb-id', title: 'Open this one on its own', onclick: () => { pbOpen = id; draw(); } }, techName(id)))),
       canGo ? h('button', { class: 'btn sm pb-go', title: 'Builds every shot in the set on the chosen person. One Undo takes them all away', onclick: () => playbookBuildMany(ids.map((id) => ({ id })), st.name) }, 'Build all') : null);
   };
+  // Every list on a page is a dropdown: its name, how many are in it and the first few by name. It stays the way it was left.
+  // Its cards are drawn when it is first opened, so a page of a hundred opens at once.
+  const pbFolds = ui.pbFold || (ui.pbFold = {});
+  const isOpen = (f) => (f.force ? true : pbFolds[f.key] != null ? pbFolds[f.key] : !!f.open);
+  const fold = (f) => {
+    const list = f.list, card = f.card || techCard, box = h('div', { class: 'libx-cards pb-cards', hidden: true }); let drawn = false;
+    const head = h('button', { class: 'pb-fold-h' }, icon('down'), h('b', null, f.name), h('i', null, list.length), h('span', null, list.slice(0, 6).map((t) => t.name).join(', ') + (list.length > 6 ? ' and more' : '')));
+    const el = h('section', { class: 'pb-fold' + (f.learn ? ' learn' : ''), 'data-fold': f.key }, head, f.learn ? h('p', { class: 'pb-fold-p' }, 'To read about. Nothing is built from these: they are choices for the edit, the sound or the grade, or a way of looking at a frame.') : null, box);
+    el.set = (on, keep) => { if (on && !drawn) { drawn = true; box.append(...list.map(card)); } box.hidden = !on; el.classList.toggle('open', on); head.setAttribute('aria-expanded', String(on)); if (keep) { pbFolds[f.key] = on; saveUi(); } };
+    head.addEventListener('click', () => { el.set(box.hidden, !f.force); all(); });
+    const all = () => { const b = el.parentNode && el.parentNode.querySelector('.pb-all'); if (b) b.say(); };
+    el.set(isOpen(f)); return el;
+  };
+  const folds = (list) => {
+    const els = list.filter((f) => f.list.length).map(fold); if (els.length < 2) return els;
+    const b = h('button', { class: 'btn sm ghost pb-all', onclick: () => { const on = els.some((e) => !e.classList.contains('open')); for (const e of els) e.set(on, true); b.say(); } });
+    b.say = () => { b.textContent = els.some((e) => !e.classList.contains('open')) ? 'Open all' : 'Close all'; }; b.say();
+    return [h('div', { class: 'pb-tools' }, b), ...els];
+  };
   const quickPage = () => {
     const techs = (list) => (list || []).map((id) => PB.tech(id)).filter(Boolean);
     const cover = techs(PB.COVER), most = techs(PB.MOST_USED), starters = (PB.STARTERS || []).filter((st) => (st.ids || []).some((id) => PB.buildable(id)));
     return [
       h('p', { class: 'pb-hint' }, h('b', null, 'Type the shot you want'), ' in the search box and press Enter, for example ', h('em', null, 'low angle close-up, slow push in on a dolly'), ' or ', h('em', null, 'wide shot from the left, crane up'), '. Put ; between shots to build several.'),
-      cover.length ? [h('h3', null, 'Cover a scene'), h('div', { class: 'libx-cards pb-cards' }, cover.map(techCard))] : null,
-      starters.length ? [h('h3', null, 'Starter sets: a whole scene in one click'), h('div', { class: 'libx-cards pb-cards' }, starters.map(starterCard))] : null,
-      most.length ? [h('h3', null, 'Most used'), h('div', { class: 'libx-cards pb-cards' }, most.map(techCard))] : null,
+      ...folds([
+        { key: 'q:cover', name: 'Cover a scene', list: cover }, { key: 'q:sets', name: 'Starter sets: a whole scene in one click', list: starters, card: starterCard },
+        { key: 'q:most', name: 'Most used shots', list: most, open: true }]),
     ].flat().filter(Boolean);
   };
   // What was typed, read as a shot: the words understood, the ones left out, and one Build.
@@ -1194,13 +1303,22 @@ function playbookMenu(openId, again) {
   const draw = () => {
     drawCast(); // a car technique asks for a car, the rest for a person
     const q = pbQ.trim().toLowerCase(), all = PB.TECH, learn = (t) => !PB.buildable(t.id);
-    const inCat = (t) => pbCat === 'all' || (pbCat === 'build' ? PB.buildable(t.id) : pbCat === 'learn' ? learn(t) : pbCat.startsWith('mood:') ? t.moods.includes(pbCat.slice(5)) : t.g === pbCat);
-    // the ones that build come first in every list; those that only explain follow them, marked Learn only
+    const inCat = (t) => pbCat === 'all' || (pbCat === 'build' ? !learn(t) : pbCat === 'learn' ? learn(t) : pbCat.startsWith('learn:') ? learn(t) && t.g === pbCat.slice(6) : pbCat.startsWith('mood:') ? t.moods.includes(pbCat.slice(5)) : t.g === pbCat);
+    // the ones that build come first in every list; those that only explain are in a dropdown of their own
     const show = all.filter((t) => (q ? (t.name + ' ' + t.abbr + ' ' + t.al.join(' ') + ' ' + t.line + ' ' + t.id).toLowerCase().includes(q) : inCat(t))).map((t, i) => [t, i]).sort((a, b) => learn(a[0]) - learn(b[0]) || a[1] - b[1]).map((x) => x[0]);
-    const nb = (v, name, n, cls) => h('button', { class: (!q && pbCat === v ? 'on' : '') + (cls ? ' ' + cls : ''), onclick: () => { pbCat = v; pbQ = ''; search.value = ''; pbOpen = null; draw(); } }, h('span', null, name), h('i', null, n));
-    nav.replaceChildren(nb('quick', 'Quick start', ''), nb('build', 'Builds in the scan', all.filter((t) => PB.buildable(t.id)).length), nb('all', 'Everything', all.length), nb('learn', 'Learn', all.filter(learn).length),
-      h('h5', null, 'By craft'), ...PB.GROUPS.map(([id, name]) => nb(id, name, all.filter((t) => t.g === id).length)),
-      h('h5', null, 'By feeling'), ...PB.MOODS.map(([id, name, hint]) => { const b = nb('mood:' + id, name, all.filter((t) => t.moods.includes(id)).length); b.title = hint; return b; }));
+    const go = (v) => { pbCat = v; pbQ = ''; search.value = ''; pbOpen = null; draw(); };
+    const nb = (v, name, n, cls) => h('button', { class: (!q && pbCat === v ? 'on' : '') + (cls ? ' ' + cls : ''), onclick: () => go(v) }, h('span', null, name), h('i', null, n));
+    // The side list: three dropdowns. Opening one also shows its page; closing it leaves the page alone.
+    const navFold = (key, name, n, page, kids, first) => {
+      const has = !q && (pbCat === key || kids.some((k) => k.classList.contains('on'))), on = pbFolds['nav:' + key] != null ? pbFolds['nav:' + key] || has && pbCat !== key : first || has;
+      return h('div', { class: 'pb-nav' + (on ? ' open' : '') }, h('button', { class: 'pb-nav-h' + (page && !q && pbCat === page ? ' on' : ''), 'aria-expanded': String(!!on), onclick: () => { pbFolds['nav:' + key] = !on; saveUi(); if (!on && page) go(page); else draw(); } }, icon('down'), h('span', null, name), h('i', null, n)), on ? h('div', { class: 'pb-nav-b' }, kids) : null);
+    };
+    const inG = (id, l) => all.filter((t) => t.g === id && learn(t) === l).length, builds = all.filter((t) => !learn(t)).length, keepNav = nav.scrollTop;
+    nav.replaceChildren(nb('quick', 'Quick start', ''), nb('all', 'Everything', all.length),
+      navFold('build', 'Build in the scan', builds, 'build', PB.GROUPS.filter(([id]) => inG(id, false)).map(([id, name]) => nb(id, name, inG(id, false))), true),
+      navFold('mood', 'By feeling', PB.MOODS.length, null, PB.MOODS.map(([id, name, hint]) => { const b = nb('mood:' + id, name, all.filter((t) => t.moods.includes(id)).length); b.title = hint; return b; })),
+      navFold('learn', 'Learn', all.length - builds, 'learn', PB.GROUPS.filter(([id]) => inG(id, true)).map(([id, name]) => nb('learn:' + id, name, inG(id, true)))));
+    nav.scrollTop = keepNav;
     const open = pbOpen && PB.tech(pbOpen);
     count.textContent = open ? '' : q ? `${show.length} for "${pbQ.trim()}"` : pbCat.startsWith('mood:') ? (PB.MOODS.find((x) => x[0] === pbCat.slice(5)) || [])[2] || '' : '';
     if (open) { typedNow = []; const keepY = body.querySelector('.pb-detail') ? body.scrollTop : 0; body.replaceChildren(detail(open)); body.scrollTop = keepY; rePreview(200); return; }
@@ -1210,11 +1328,12 @@ function playbookMenu(openId, again) {
     if (show.length && typedNow.length === 1 && !SHOT_KEYS.some((k) => k !== 'rig' && k !== 'build' && typedNow[0].spec[k])) typedNow = []; // "steadicam" or "cross coverage" alone: the technique card says it better
     if (typedNow.length) count.textContent = show.length ? `and ${show.length} ${show.length === 1 ? 'technique' : 'techniques'} by that name` : '';
     if (!q && pbCat === 'quick') { body.replaceChildren(...quickPage()); body.scrollTop = 0; return; }
-    const bySec = new Map(); for (const t of show) (bySec.get(t.g) || bySec.set(t.g, []).get(t.g)).push(t);
-    body.replaceChildren(...(typedNow.length ? [typedBox(typedNow)] : []), ...(show.length ? [...bySec].flatMap(([g, list]) => [
-      (q || pbCat === 'all' || pbCat === 'build' || pbCat === 'learn' || pbCat.startsWith('mood:')) ? h('h3', null, (PB.GROUPS.find((x) => x[0] === g) || [])[1]) : null,
-      h('div', { class: 'libx-cards pb-cards' }, list.map(techCard)),
-    ]).filter(Boolean) : typedNow.length ? [] : [h('p', { class: 'libx-none' }, 'Nothing by that name. Try another word, or describe the shot: low angle close-up, push in.')]));
+    const make = show.filter((t) => !learn(t)), read = show.filter(learn), craft = (list, pre) => PB.GROUPS.map(([id, name]) => ({ key: pre + id, name, list: list.filter((t) => t.g === id) })).filter((f) => f.list.length).map((f, i) => ({ ...f, open: !i })); // the first one open, to show what is in them
+    const said = (PB.GROUPS.find((x) => x[0] === pbCat.replace('learn:', '')) || PB.MOODS.find((x) => 'mood:' + x[0] === pbCat) || [])[1];
+    const list = q ? [{ key: 's:build', name: 'Build in the scan', list: make, force: true }, { key: 's:learn', name: 'Learn only', list: read, force: true, learn: true }]
+      : pbCat === 'learn' ? craft(read, 'l:') : pbCat.startsWith('learn:') ? [{ key: 'one', name: said, list: read, force: true }]
+        : [...(pbCat === 'build' || pbCat === 'all' ? craft(make, 'b:') : [{ key: 'one', name: said, list: make, force: true }]), { key: 'learn', name: 'Learn only', list: read, learn: true, open: !make.length }];
+    body.replaceChildren(...(typedNow.length ? [typedBox(typedNow)] : []), ...(show.length ? folds(list) : typedNow.length ? [] : [h('p', { class: 'libx-none' }, 'Nothing by that name. Try another word, or describe the shot: low angle close-up, push in.')]));
     body.scrollTop = 0;
   };
   search.addEventListener('input', () => { pbQ = search.value; pbOpen = null; draw(); });
@@ -1254,7 +1373,7 @@ function renderBarRight() {
 }
 // After a newer change, an undo or a redo, the Undo toast no longer names what its Undo would do: it goes.
 function dropUndoToast() { if (toast.undo) { toast.undo = false; $('#toast').hidden = true; } }
-hooks.history = () => {
+hooks.history = () => { scheduleThumb(900);
   const b = $('#barRight').children; if (b.length > 1 && !U.recording) { b[0].disabled = !canUndo(); b[1].disabled = !canRedo(); }
   dropUndoToast();
   tourSaw();
@@ -1342,35 +1461,188 @@ function errorsLine(m) {
     h('button', { class: 'linkbtn', onclick: () => { try { localStorage.removeItem(ERR_KEY); } catch { /* private window */ } if (settingsOpen()) drawSettings(m); } }, 'Clear'));
 }
 // Everything that leaves the app, in one place.
+let xpWhat = 'cut'; // which video: the whole cut, every shot, or one shot's id
 function exportDialog() {
   if (U.recording) return;
   if (U.cutOpen) { // playback pauses and the card drawing hands the monitor back, so "Current frame" is the frame it names
     if (U.cutPlaying) { U.cutPlaying = false; U.playing = false; U.cutHold = false; U.cutHoldUntil = 0; renderCut(); }
     cutSettle();
   }
-  const s = S(), n = cutShots().length, has = RT.size > 0, shot = lookShot() || (U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null);
+  const s = S(), seq = cutShots(), n = seq.length, someOut = n > 0 && n < s.shots.length, has = RT.size > 0, shot = lookShot() || (U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null);
   const go = (fn) => () => { closeModal(); fn(); };
-  const B = (label, fn, off, cls = '') => h('button', { class: 'btn ' + cls, disabled: !!off, onclick: go(fn) }, label);
+  const B = (label, fn, off, cls = '', title = '') => h('button', { class: 'btn ' + cls, disabled: !!off, title, onclick: go(fn) }, label);
   const card = (title, body, ctl, off, wide) => h('div', { class: 'xp-card' + (off ? ' off' : '') + (wide ? ' wide' : '') }, h('h3', null, title), h('p', null, body), h('div', { class: 'btns' }, ctl));
-  const size = selectEl([{ v: 1080, name: '1920 × 1080' }, { v: 720, name: '1280 × 720' }], s.cut.size, (v) => { s.cut.size = Number(v); commit(); });
-  size.title = 'Size of the video';
+  const group = (name) => h('h4', { class: 'xp-g' }, name);
   // Motion blur from each shot's shutter, for the video and saved frames. A browser without WebCodecs records the cut as it
   // plays, and that cannot draw it; nor can graphics without floating-point pictures (the check is then off and greyed).
   const canBlur = VW.blur.can(), liveRec = !window.VideoEncoder, blurText = (on) => (on ? ', with its motion blur' : '');
   const frameNote = h('span', null, blurText(canBlur && blurWanted()));
   const blurChk = check('Motion blur from each shot\'s shutter', () => canBlur && blurWanted(), (v) => { if (v) delete s.cut.blur; else s.cut.blur = false; commit(); frameNote.textContent = blurText(v); },
-    canBlur ? 'Each moving frame is drawn several times across the moment its shutter is open and blended, as a real camera blurs movement. Saved frames get it too.' : 'This computer\'s graphics cannot draw motion blur, so frames are sharp.');
+    canBlur ? 'Each moving frame is drawn 8 times across the moment its shutter is open and blended, as a real camera blurs movement. The video takes several times longer to make. Saved frames get it too.' : 'This computer\'s graphics cannot draw motion blur, so frames are sharp.');
   if (!canBlur) blurChk.querySelector('input').disabled = true;
-  modal(h('div', { class: 'dlg wide' }, xBtn(closeModal),
+  // ---- the video
+  if (xpWhat !== 'cut' && xpWhat !== 'each' && !seq.some((x) => x.id === xpWhat)) xpWhat = 'cut';
+  const about = h('span', { class: 'xp-about' });
+  const picked = () => (xpWhat === 'cut' || xpWhat === 'each' ? seq : seq.filter((x) => x.id === xpWhat));
+  const tell = () => { const g = picked(), secs = g.reduce((a, x) => a + screenDur(x), 0), z = videoFrame(xpWhat === 'each' ? g.slice(0, 1) : g); about.textContent = g.length ? `${xpWhat === 'each' ? `${pl(g.length, 'file')}, ${runFmt(secs)} in all` : `${runFmt(secs)} long`}, ${z.W} × ${z.H}, about ${fmtMB((videoBits() * secs) / 8)}.${(videoBits() * secs) / 8 > 1.2e9 ? ' That is very big: choose a smaller size or quality if it cannot be made.' : ''}` : ''; };
+  const pick = (label, el, title) => { el.title = title; return h('label', { class: 'xp-f' }, h('span', null, label), el); };
+  const setCut = (k, v) => { s.cut[k] = v; commit(); tell(); };
+  const mark = h('input', { type: 'text', value: s.cut.mark || '', placeholder: 'For example: Draft, not for sharing', maxLength: 60, hidden: !s.cut.mark, 'aria-label': 'Watermark text', onchange: (e) => setCut('mark', e.target.value.trim()) });
+  const markChk = check('Watermark', () => !!s.cut.mark, (v) => { mark.hidden = !v; if (v) { mark.value = mark.value || 'Draft'; setCut('mark', mark.value); mark.focus(); mark.select(); } else setCut('mark', ''); }, 'Faint words across the middle of the video');
+  const videoCtl = [h('div', { class: 'xp-set' },
+    liveRec ? null : pick('Which shots', selectEl([{ v: 'cut', name: n === 1 ? 'The whole cut' : `The whole cut, ${n} shots` }, ...(n > 1 ? [{ v: 'each', name: 'Every shot, a file each' }, ...seq.map((x) => ({ v: x.id, name: slated(x), g: 'Only one shot' }))] : [])], xpWhat, (v) => { xpWhat = v; tell(); }), 'The whole cut as one video, every shot as a file of its own, or one shot'),
+    pick('Size', selectEl(VIDEO_SIZES, videoTall(), (v) => setCut('size', Number(v))), 'Size of the video'),
+    pick('Quality', selectEl(VIDEO_QUALITY, s.cut.quality || 'good', (v) => setCut('quality', v)), 'Better quality makes a bigger file'),
+    pick('Frame', selectEl([{ v: 'wide', name: 'Wide, 16:9' }, { v: 'shot', name: 'The shot\'s own shape' }], s.cut.shape || 'wide', (v) => setCut('shape', v)), 'Wide has black bars where a shot is another shape. The shot\'s own shape has none: a 9:16 shot fills a phone')),
+  h('div', { class: 'xp-checks' }, check('Shot name, lens and timecode', () => s.cut.burn, (v) => { s.cut.burn = v; commit(); invalidate(); }, 'In the corners of the picture, on screen and in the video'), blurChk, markChk, mark),
+  h('div', { class: 'xp-go' }, B('Export video', () => exportCut({ what: xpWhat }), !n || !has, 'pri'), about)];
+  tell();
+  // ---- the pack
+  const packs = PACK.map((p) => { const can = p.can(), c = check(p.name, () => can && ui.xp.pack[p.id] !== false, (v) => { ui.xp.pack[p.id] = v; saveUi(); }, can ? p.about : p.not); if (!can) c.querySelector('input').disabled = true; return c; });
+  modal(h('div', { class: 'dlg wide export' }, xBtn(closeModal),
     h('span', { class: 'eyebrow' }, 'Export'), h('h2', null, 'Take it to the crew'),
-    h('p', { class: 'sub' }, `${s.name}: ${pl(s.shots.length, 'shot')}${n ? (n < s.shots.length ? `, ${n} of them in the cut (${runFmt(cutRuntime())})` : `, ${runFmt(cutRuntime())} in the cut`) : ''}. Files are saved to your Downloads folder.`),
+    h('p', { class: 'sub' }, `${s.name}: ${pl(s.shots.length, 'shot')}${n ? (n < s.shots.length ? `, ${n} of them in the cut (${runFmt(cutRuntime())})` : `, ${runFmt(cutRuntime())} in the cut`) : ''}.`),
+    saveToBar(),
     h('div', { class: 'xp' },
-      card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : `${n === 1 ? 'Your shot' : `All ${n} shots in order`} as one MP4, ${liveRec ? 'recorded as the cut plays' : 'rendered frame by frame'} at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion. ${liveRec ? 'This browser records the cut as it plays, so the video has no motion blur. Chrome renders it frame by frame, with motion blur.' : canBlur ? 'Motion blur draws each moving frame 8 times, so the video takes several times longer to make.' : ''}`, [size, blurChk, B('Export video', exportCut, !n || !has, 'pri')], !n || !has, true),
-      card('Shot list', 'A frame of every shot with its slate, lens, frame rate, height, rig and move, then the floor plan, the kit list and your notes.', [B('Print or save as PDF', () => openSheet().then(() => { if (sheetOpen()) setTimeout(() => window.print(), 400); }), false, 'pri'), B('Spreadsheet (CSV)', exportCsv, !s.shots.length)]),
-      card('Shooting day', n ? `The ${n === 1 ? 'setup' : `${countSetups()} setups`} in the order to shoot them, on the clock from the call to the wrap, with the sun at each. A call sheet to print, a spreadsheet, or a calendar.` : 'Add a camera first: every shot in the cut is a setup on the day.', [B('Plan the day', dayDialog, false, 'pri'), B('Calendar (.ics)', saveDayIcs, !n)]),
-      card('For the editor', n ? `The cut as an edit list for Premiere, Resolve, Avid or Final Cut, lined up with the previs video at 24 frames a second, each shot's camera details as notes.` : 'Add a camera first. The edit list follows the shots in the Cut.', [B('EDL', () => saveEditorial('edl'), !n), B('Final Cut XML', () => saveEditorial('fcpxml'), !n), B('Camera notes', () => saveEditorial('notes'), !n)], !n),
+      card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : liveRec ? 'The cut as one video, recorded as it plays, so it has no motion blur. Chrome and Edge render it frame by frame, with motion blur.' : 'Your shots as MP4 video, rendered frame by frame at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion.', videoCtl, !n || !has, true),
+      group('To show people'),
+      card('Web page for stakeholders', has && n ? `One file with ${window.VideoEncoder ? 'the video, ' : ''}every shot${someOut ? ' in the cut' : ''} and the floor plan inside it. It opens in any browser, on a phone too. Nobody needs TechVis.${window.VideoEncoder ? '' : ' This browser cannot put the video in it: Chrome and Edge can.'}` : 'Load the scan and add a camera first.', [B('Make the web page', tried('The web page', saveWebPage), !n || !has, '', 'An HTML file to send, or to put on a drive')], !n || !has),
+      card('Storyboard', s.shots.length ? `${someOut ? `The ${pl(n, 'shot')} in the cut` : 'Every shot'} on paper, six to a page: the picture, the lens, the move and your notes. A PDF to print or send.` : 'Add a camera first.', [B('Save as PDF', tried('The storyboard', saveBoard), !s.shots.length || !has)], !s.shots.length || !has),
+      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has), B('Copy picture', () => saveFramePng(true), !shot || !has, '', 'To paste into a message, a mail or a document'), store.server && store.rev && !store.readOnly ? B('Draw it on the server', () => serverStill(shot), !shot, '') : null], !shot || !has),
+      card('A picture of every shot', has && n ? `How each shot${someOut ? ' in the cut' : ''} starts, and how it ends where something moves. 3840 pixels on the longer side, together in a ZIP.` : 'Load the scan and add a camera first.', [B('Save the pictures', tried('The pictures', saveStills), !n || !has || liveRec)], !n || !has),
+      group('For the shooting day'),
+      card('Shot list', 'A frame of every shot with its slate, lens, frame rate, height, rig and move, then the floor plan, the kit list and your notes.', [B('Print or save as PDF', () => openSheet().then(() => { if (sheetOpen()) setTimeout(() => window.print(), 400); })), B('Spreadsheet (CSV)', exportCsv, !s.shots.length)]),
+      card('Shooting day', n ? `The ${n === 1 ? 'setup' : `${countSetups()} setups`} in the order to shoot them, on the clock from the call to the wrap, with the sun at each. A call sheet to print, a spreadsheet, or a calendar.` : 'Add a camera first: every shot in the cut is a setup on the day.', [B('Plan the day', dayDialog), B('Calendar (.ics)', saveDayIcs, !n)]),
       card('Floor plan', has ? 'The scan from straight above, with every camera, person and note labelled.' : 'Load the scan to draw the floor plan.', [B('Save as PNG', savePlanPng, !has)], !has),
-      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has), store.server && store.rev && !store.readOnly ? B('Draw it on the server', () => serverStill(shot), !shot, '') : null], !shot || !has))), { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
+      card('Measurements', s.measures.length ? `${pl(s.measures.length, 'measurement')} with the distance, the rise and the slope of each.` : 'Measure something first: the Measure tool, or M.', [B('Spreadsheet (CSV)', saveMeasures, !s.measures.length), B('Copy as text', () => measCopy(s.measures), !s.measures.length)], !s.measures.length),
+      group('For the edit, and to keep'),
+      card('For the editor', n ? `The cut as an edit list for Premiere, Resolve, Avid or Final Cut, lined up with the previs video at 24 frames a second, each shot's camera details as notes.` : 'Add a camera first. The edit list follows the shots in the Cut.', [B('EDL', () => saveEditorial('edl'), !n), B('Final Cut XML', () => saveEditorial('fcpxml'), !n), B('Camera notes', () => saveEditorial('notes'), !n)], !n),
+      card('Project file', 'The whole project, to open in TechVis on another computer. The scan is a file of its own: send it along.', [B('Save a copy', () => saveProject(true))]),
+      group('All of it at once'),
+      h('div', { class: 'xp-card wide' }, h('h3', null, 'Crew pack'), h('p', null, 'One ZIP with what you tick, ready to send or to put on a drive.'), h('div', { class: 'xp-pack' }, packs), h('div', { class: 'btns' }, B('Make the crew pack', tried('The crew pack', crewPack)))),
+      OUT.recent.length ? [group('Exported since you opened TechVis'), h('div', { class: 'xp-card wide xp-recent' }, OUT.recent.map((f) => h('div', { class: 'xp-was' }, h('b', null, f.name), h('span', null, `${fmtMB(f.size)}, ${f.folder || 'Downloads'}, ${new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`), h('button', { class: 'btn sm', onclick: () => passOn([f]) }, 'Share'), h('button', { class: 'btn sm', title: 'Save another copy, anywhere', onclick: () => keepCopy(f) }, 'Save as…'))))] : null)),
+  { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
+}
+// Where the files go and what they are called, at the top of Export. It redraws itself, the window stays as it is.
+function saveToBar() {
+  const el = h('div', { class: 'xp-to' });
+  const draw = () => {
+    const dir = OUT.folderName(), v = Math.max(1, S().cut.version || 1);
+    const choose = async () => { try { if (await OUT.pickFolder()) draw(); } catch (err) { toast(`That folder cannot be used: ${err.message}`, 6000); } };
+    const names = selectEl([{ v: 'plain', name: 'Project and what it is' }, { v: 'date', name: 'With today\'s date' }, { v: 'version', name: 'With a version number' }], ui.xp.names, (x) => { ui.xp.names = x; saveUi(); draw(); });
+    names.title = 'How exported files are named';
+    el.replaceChildren(
+      h('div', { class: 'xp-where' }, icon('folder'), h('div', null, h('span', null, 'Files are saved to'), h('b', null, dir || 'Your Downloads folder')),
+        OUT.canFolder() ? btn(dir ? 'Change…' : 'Choose a folder…', choose, '', 'Every export goes there from now on, until you change it') : null,
+        dir ? btn('Use Downloads', async () => { await OUT.useDownloads(); draw(); }, 'ghost') : null,
+        OUT.canFolder() ? null : h('em', null, 'To choose another folder, open TechVis in Chrome or Edge.')),
+      h('div', { class: 'xp-where' }, h('div', null, h('span', null, 'File names'), h('b', null, outName('previs', 'mp4'))), names,
+        ui.xp.names === 'version' ? h('input', { type: 'number', min: 1, max: 999, step: 1, value: v, title: 'The version of this project', 'aria-label': 'Version number', onchange: (e) => { S().cut.version = clamp(Math.round(+e.target.value) || 1, 1, 999); commit(); draw(); } }) : null));
+  };
+  draw(); OUT.loadFolder().then((d) => { if (d) draw(); });
+  return el;
+}
+// ---------- after a file is made: look at it, share it, save another copy ----------
+async function keepCopy(f) { try { const to = await OUT.saveAs(f); if (to) toast(`Another copy saved: ${to}.`, 4000); } catch (err) { toast(`It could not be saved there: ${err.message}`, 6000); } }
+const shareWords = (files) => `${files[0].of || S().name}: ${files.length > 1 ? `${pl(files.length, 'video')}, one for each shot` : files[0].said || files[0].name}.`;
+// Straight to the computer's own share window where the browser can pass the file on; else the window with the other ways.
+async function passOn(files) {
+  if (OUT.canShare(files)) { const did = await OUT.share(files, { title: files[0].of || S().name, text: shareWords(files) }); if (did !== 'refused') return; }
+  madeWindow(files, { title: 'Pass it on' });
+}
+function madeWindow(files, { title, note = '' }) {
+  const can = OUT.canShare(files), urls = [], url = (f) => { const u = URL.createObjectURL(f.blob); urls.push(u); return u; }, one = files[0];
+  const words = h('textarea', { rows: 2, value: shareWords(files), 'aria-label': 'Message' });
+  const link = (label, make, tip) => h('a', { class: 'btn', target: '_blank', rel: 'noopener', title: tip, href: make(), onclick: (e) => { e.currentTarget.href = make(); } }, label); // the words as they are when it is clicked
+  const video = files.find((f) => /^video\//.test(f.blob.type)), pic = !video && files.find((f) => /^image\//.test(f.blob.type));
+  const play = video ? h('video', { src: url(video), controls: true, muted: true, loop: true, autoplay: true, playsInline: true }) : null;
+  const row = (f) => h('div', { class: 'xp-was' }, h('b', null, f.name), h('span', null, [f.secs ? `${runFmt(f.secs)} long` : '', f.W ? `${f.W} × ${f.H}` : '', fmtMB(f.size)].filter(Boolean).join(', ')),
+    play && files.length > 1 ? h('button', { class: 'btn sm', onclick: () => { play.src = url(f); play.play().catch(() => {}); } }, 'Play') : null, h('button', { class: 'btn sm', title: 'Save another copy, anywhere', onclick: () => keepCopy(f) }, 'Save as…'));
+  modal(h('div', { class: 'dlg made' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Export'), h('h2', null, title),
+    h('p', { class: 'sub' }, `Saved ${OUT.whereWords(one)}.${note ? ` ${note}` : ''}`),
+    play || (pic ? h('img', { src: url(pic), alt: '' }) : null),
+    h('div', { class: 'xp-recent' }, files.map(row)),
+    h('label', { class: 'xp-msg' }, h('span', null, 'Message to go with it'), words),
+    h('div', { class: 'btns' },
+      can ? btn('Share…', async () => { if ((await OUT.share(files, { title: one.of || S().name, text: words.value })) === 'refused') toast(`This browser would not pass ${files.length > 1 ? 'them' : 'it'} on. Attach ${files.length > 1 ? 'the files' : 'the file'} in the app instead.`, 6000); }, 'pri', 'Opens this computer\'s share window: WhatsApp, Mail, Teams, nearby devices and whatever else is installed') : null,
+      link('WhatsApp', () => OUT.whatsappLink(words.value), 'Opens WhatsApp with the message written'), link('Email', () => OUT.mailLink(one.of || S().name, words.value), 'Opens your mail app with the message written'),
+      btn('Copy message', async () => toast((await copyText(words.value)) ? 'Message copied.' : 'This browser would not copy it.', 2500))),
+    h('p', { class: 'tip' }, `${can ? 'Share… passes the file on by itself. ' : ''}WhatsApp and Email open with the message written: attach ${files.length > 1 ? 'the files' : one.name} there from ${one.folder ? `the folder ${one.folder}` : 'your Downloads folder'}.`)),
+  { onClose: () => { if (play) { play.pause(); play.removeAttribute('src'); } for (const u of urls) URL.revokeObjectURL(u); if (U.cutOpen && !U.recording) scheduleFrames(800); } });
+}
+const videoDone = (files, note) => madeWindow(files, { title: files.length > 1 ? `${files.length} videos are ready` : 'Your video is ready', note });
+// ---------- the makers: each gives finished files, for the card of its own and for the crew pack ----------
+// The view is borrowed for a moment to draw what is missing; nothing is pressed meanwhile.
+async function borrowed(fn) {
+  sheetBusy = true; $('#app').classList.add('busy');
+  try { return await outsideCut(fn); } finally { sheetBusy = false; if (!U.recording) $('#app').classList.remove('busy'); renderFoot(); }
+}
+const shotWords = (r) => [`${r.lens}, ${r.tstop}, ${r.frame}, ${r.height} high`, r.move && r.move[0].toUpperCase() + r.move.slice(1), r.action].filter(Boolean);
+async function makeBoard() {
+  if (U.tool !== 'select') setTool('select');
+  await borrowed(ensureThumbs);
+  const list = cutShots().length ? cutShots() : S().shots, pages = await storyboard({ title: S().name, sub: `Storyboard, scene ${sceneNo()}. ${pl(list.length, 'shot')}, ${runFmt(cutRuntime())}. ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+    cards: list.map((sh) => { const r = shotRow(sh); return { picture: A.T[sh.id], slate: r.slate, name: r.name, lines: shotWords(r), note: r.notes }; }) });
+  const jpegs = await Promise.all(pages.map(async (cv) => ({ w: cv.width, h: cv.height, jpeg: new Uint8Array(await (await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer()) })));
+  return OUT.pdf(jpegs, { title: `${S().name} storyboard` });
+}
+async function makeStills() { // null when it was cancelled or could not be done
+  const seq = cutShots(), files = [], add = async (shot, tn, end) => { if (!(await shutterFrame(shot, tn, blurWanted() && VW.blur.can() ? BLUR_N.frame : 1, { wait: 1000, abort: () => !!U.stopRec }))) return; const url = grabFrame(FRAME_PX, 'image/jpeg', true, true, 0.92); VW.freezeShow(); if (url) files.push({ name: `${fileSafe(`${slated(shot)}${end}`)}.jpg`, blob: await picBlob(url) }); };
+  const { err, stopped } = await studio(seq[0], async () => {
+    rec = { offline: true, what: 'the pictures' };
+    for (let i = 0; i < seq.length && !U.stopRec; i++) {
+      studioAt(i / seq.length); await studioShot(seq[i], FRAME_PX, FRAME_PX); await add(seq[i], 0, '');
+      if (!U.stopRec && shotMoves(seq[i])) { U.t = 1; poseAt(1); await VW.settleView(900, () => U.stopRec); await add(seq[i], 1, ', end'); }
+    }
+  });
+  if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return null; }
+  if (err || files.length < seq.length) { console.warn('Pictures:', err); toast('The pictures could not be drawn. Try again.', 6000); return null; }
+  return files;
+}
+let pageMovie = null; // the small video in the web page, kept until something changes
+async function makeWebPage() {
+  const seq = cutShots(), split = frameSplit(seq, 24); let at = 0;
+  const now = JSON.stringify([store.pid, S(), [...RT.keys()]]); // the project itself, not a count of edits: an earlier version, or someone else's save, is another video
+  if (!pageMovie || pageMovie.now !== now) {
+    const made = window.VideoEncoder ? await makeVideos([seq], { size: 720, quality: 'small' }) : false;
+    if (made === null) return null;
+    pageMovie = { now, blob: made ? made[0].blob : null };
+  }
+  await borrowed(ensureThumbs);
+  const plan = await capturePlan();
+  return webPage({ title: S().name, sub: `Scene ${sceneNo()}. ${pl(seq.length, 'shot')}, ${runFmt(cutRuntime())}. ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`, video: pageMovie.blob, plan, foot: 'Made with TechVis. A preview for planning: check measurements on site.',
+    shots: seq.map((sh, i) => { const r = shotRow(sh), o = { picture: A.T[sh.id], slate: r.slate, name: r.name, lines: shotWords(r), note: r.notes, at: at / 24 }; at += split[i]; return o; }) });
+}
+const canStudio = () => !U.recording && !planBusy && !sheetBusy && !frameBusy && !VW.loadState.active;
+const tried = (what, fn) => async () => { try { await fn(); } catch (err) { console.warn(what, err); toast(`${what} could not be made: ${err.message}`, 7000); } };
+async function saveBoard() { if (!canStudio()) return; await OUT.ready(); toast('Drawing the storyboard…', 8000); await sendOut(outName('storyboard', 'pdf'), await makeBoard(), 'application/pdf', 'The storyboard'); }
+async function saveStills() { if (!canStudio()) return; await OUT.ready(); const files = await makeStills(); if (files) madeWindow([stamped(await OUT.save(outName('frames', 'zip'), await OUT.zip(files)), 'a picture of every shot')], { title: `${pl(files.length, 'picture')} saved` }); }
+async function saveWebPage() { if (!canStudio()) return; await OUT.ready(); const page = await makeWebPage(); if (page) { const film = !!pageMovie.blob; $('#toast').hidden = true; madeWindow([stamped(await OUT.save(outName('web page', 'html'), page), film ? `the previs as a web page, ${cutWords()}` : `the shots as a web page, ${pl(cutShots().length, 'shot')}`)], { title: 'Your web page is ready', note: `${film ? '' : 'There is no video in it: this browser could not make one. Chrome and Edge can. '}Open it to see what they will see.` }); } }
+async function saveMeasures() { await OUT.ready(); await sendOut(outName('measurements', 'csv'), MS.csv(S().measures), 'text/csv;charset=utf-8', 'The measurements', 'It opens in Excel, Numbers or Google Sheets.'); }
+// The crew pack: what can go in it. make gives [{ name, blob }], or null to stop (cancelled, and it has said so).
+const inCut = () => cutShots().length > 0, asFile = (name, data, type) => ({ name, blob: data instanceof Blob ? data : new Blob([data], { type }) });
+const PACK = [
+  { id: 'video', name: 'Previs video', about: 'With the settings above', not: 'Needs the scan and a camera, in Chrome or Edge', can: () => inCut() && RT.size > 0 && !!window.VideoEncoder, make: async () => { const m = await makeVideosFit([cutShots()]); if (m === false) return []; if (!m) return null; const name = outName('previs', 'mp4'); lastMovie = { pid: store.pid, name }; return [asFile(name, m[0].blob)]; } },
+  { id: 'board', name: 'Storyboard', about: 'A PDF, six shots to a page', not: 'Needs the scan and a camera', can: () => S().shots.length > 0 && RT.size > 0, make: async () => [asFile(outName('storyboard', 'pdf'), await makeBoard())] },
+  { id: 'frames', name: 'A picture of every shot', about: '3840 pixels on the longer side', not: 'Needs the scan and a camera', can: () => inCut() && RT.size > 0, make: async () => { const f = await makeStills(); return f && f.map((x) => ({ ...x, name: `Frames/${x.name}` })); } },
+  { id: 'list', name: 'Shot list', about: 'A spreadsheet', not: 'Add a camera first', can: () => S().shots.length > 0, make: () => [asFile(outName('shot list', 'csv'), shotCsv(), 'text/csv;charset=utf-8')] },
+  { id: 'day', name: 'Shooting day', about: 'A spreadsheet and a calendar', not: 'Add a camera first', can: inCut, make: () => { const p = dayPlan(); return p.day.length ? [asFile(dayFile(p, 'csv'), dayCsv(p), 'text/csv;charset=utf-8'), asFile(dayFile(p, 'ics'), dayIcs(p), 'text/calendar;charset=utf-8')] : []; } },
+  { id: 'plan', name: 'Floor plan', about: 'A picture from above', not: 'Load the scan first', can: () => RT.size > 0, make: async () => { const u = await capturePlan('image/png'); return u ? [asFile(outName('floor plan', 'png'), await picBlob(u))] : []; } },
+  { id: 'measures', name: 'Measurements', about: 'A spreadsheet', not: 'Measure something first', can: () => S().measures.length > 0, make: () => [asFile(outName('measurements', 'csv'), MS.csv(S().measures), 'text/csv;charset=utf-8')] },
+  { id: 'editor', name: 'For the editor', about: 'EDL, Final Cut XML and camera notes', not: 'Add a camera first', can: inCut, make: () => { const c = cutForEditor(); return Object.values(EDITORIAL).map((k) => asFile(outName(k.what, k.ext), k.make(c), k.type)); } },
+  { id: 'project', name: 'Project file', about: 'To open in TechVis. The scan is not in it', not: '', can: () => true, make: () => [asFile(`${fileSafe(S().name)}.techvis.json`, projectJson(true), 'application/json')] },
+];
+async function crewPack() {
+  if (!canStudio()) return;
+  const want = PACK.filter((p) => p.can() && ui.xp.pack[p.id] !== false), files = [], left = [];
+  if (!want.length) return toast('Tick what should go in the pack first.', 3500);
+  await OUT.ready();
+  if (U.tool !== 'select') setTool('select');
+  for (const p of want) { toast(`Crew pack: ${p.name.toLowerCase()}…`, 60000); const got = await p.make(); if (!got) return; if (!got.length) left.push(p.name.toLowerCase()); files.push(...got); }
+  const someOut = inCut() && cutShots().length < S().shots.length, has = (re) => files.some((f) => re.test(f.name)), lines = [[/\.mp4$/, 'previs .mp4: the shots in order, as they will be cut'], [/storyboard/, `storyboard .pdf: every shot${someOut ? ' in the cut' : ''} on paper`], [/^Frames\//, `Frames: a picture of every shot${someOut ? ' in the cut' : ''}`], [/shot list/, `shot list .csv: every shot with its camera${someOut ? ', also those left out of the cut' : ''}, for Excel, Numbers or Google Sheets`], [/shooting day.*csv/, 'shooting day .csv and .ics: the order of the day, as a spreadsheet and for a calendar'], [/floor plan/, 'floor plan .png: the location from above'], [/measurements/, 'measurements .csv: distances and heights read from the scan'], [/\.edl$/, 'cut .edl, .fcpxml and camera notes .json: for the editor'], [/techvis\.json$/, '.techvis.json: the project, to open in TechVis (the scan is a separate file)']].filter(([re]) => has(re)).map(([, t]) => `- ${t}`);
+  files.push(asFile('Read me.txt', [S().name, `Scene ${sceneNo()}, ${new Date().toLocaleString()}`, '', 'In this pack:', ...lines, '', 'Heights and distances are read from the scan. Verify critical clearances on site.', ''].join('\r\n'), 'text/plain;charset=utf-8'));
+  $('#toast').hidden = true;
+  madeWindow([stamped(await OUT.save(outName('crew pack', 'zip'), await OUT.zip(files)), 'the crew pack')], { title: 'The crew pack is ready', note: `${pl(files.length, 'file')} in one ZIP.${left.length ? ` Not in it, because it could not be made here: ${left.join(', ')}.` : ''}` });
 }
 $('#projName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
@@ -1399,12 +1671,11 @@ function renderLeft() {
   });
   const shots = s.shots.map((sh) => {
     const sel = U.sel && U.sel.t === 'shot' && U.sel.id === sh.id;
-    const through = (e) => { e.stopPropagation(); select('shot', sh.id); enterLook(sh.id); };
     // Show only this camera, as a button you can see (Alt-click on the eye still does it). Pressed again, they all come back.
     const solo = s.shots.length > 1 && !sh.hidden && s.shots.every((x) => x === sh || x.hidden);
     const soloBtn = s.shots.length > 1 ? h('button', { class: 'ic cam-solo' + (solo ? ' keep' : ''), 'aria-label': solo ? 'Show every camera' : 'Show only this camera', title: solo ? 'Show every camera again' : 'Show only this camera in the scan. The others hide; their shots stay.', onclick: (e) => { e.stopPropagation(); for (const x of s.shots) x.hidden = solo ? false : x !== sh; commit(); refresh(); invalidate(); } }, 'Only') : null;
     return h('div', { class: `row shot${sel ? ' sel' : ''}${U.look === sh.id ? ' live' : ''}${sh.hidden ? ' off' : ''}`, 'data-id': 'shot:' + sh.id, onclick: () => select('shot', sh.id), ondblclick: () => enterLook(sh.id), title: 'Click the picture, or double-click, to look through' },
-      A.T[sh.id] ? h('img', { src: A.T[sh.id], 'data-shot': sh.id, alt: '', title: 'Look through this camera', onclick: through }) : h('div', { class: 'noimg', title: 'Look through this camera', onclick: through }, icon('camera')),
+      thumbEl(sh),
       h('div', { class: 'two' }, h('span', { class: 'nm' }, sh.name), h('span', { class: 'meta' }, `${Math.round(SH.chan(sh, 'lens', 0))}mm  ${SH.rigOf(sh).short}${SH.animated(sh).length ? ', keyed' : ''}  ${sh.dur}s`)),
       soloBtn,
       h('button', { class: 'ic cam-eye' + (sh.hidden ? ' keep' : ''), title: sh.hidden ? 'Show this camera in the scan' : 'Hide this camera in the scan. The shot stays. Alt-click: show only this one.', onclick: (e) => { e.stopPropagation(); if (e.altKey) { for (const x of s.shots) x.hidden = x !== sh; } else sh.hidden = !sh.hidden; commit(); refresh(); invalidate(); } }, icon(sh.hidden ? 'eyeoff' : 'eye')),
@@ -1416,7 +1687,8 @@ function renderLeft() {
   const people = s.props.filter((x) => PR.catEntry(x.kind).isPerson).map(propRow);
   const gear = s.props.filter((x) => !PR.catEntry(x.kind).isPerson).map(propRow);
   const notes = s.notes.map((n) => rowEl('note', n, { label: n.title || 'Note', meta: D.catById(n.cat).name, color: D.catById(n.cat).color, dbl: () => flyTo(V3(n.pos)) }));
-  const meas = s.measures.map((m) => rowEl('measure', m, { label: m.name, meta: fmtLen(V3(m.a).distanceTo(V3(m.b))), dbl: () => flyTo(itemPos('measure', m)) }));
+  const meas = s.measures.map((m) => rowEl('measure', m, { label: m.name, meta: MS.headline(MS.read(m)), cls: m.hidden ? 'off ' : '', extra: eyeBtn(!m.hidden, () => { m.hidden = !m.hidden; if (!m.hidden) delete m.hidden; commit(); renderLeft(); invalidate(); }), dbl: () => flyTo(itemPos('measure', m)) }));
+  const measBtn = s.measures.length ? [h('button', { class: 'ic', title: 'Copy them all, to paste in a message', onclick: () => measCopy(s.measures) }, icon('copy')), h('button', { class: 'ic' + (IT.measShow.on ? '' : ' keep'), title: IT.measShow.on ? 'Hide every measurement in the view' : 'Show the measurements in the view', onclick: () => { IT.measShow.on = !IT.measShow.on; ui.measShow = IT.measShow.on; saveUi(); renderLeft(); invalidate(); } }, icon(IT.measShow.on ? 'eye' : 'eyeoff'))] : null;
   // Only what the project has: an empty People or Notes heading is one more thing to read.
   $('#left').replaceChildren(...[
     section('Scans', '', () => pickFile('scan'), scans, 'No scan yet. Drop a .ply file anywhere in this window.', 'Add a scan'),
@@ -1425,7 +1697,7 @@ function renderLeft() {
     people.length || RT.size ? section('People', people.length || '', () => armPlace('person'), people, 'No one yet. + adds a stand-in: click the floor where they stand.', 'Add a person, then click the floor') : null,
     gear.length ? section('Set and kit', gear.length, () => openLibrary(libCat === 'Cameras on rigs' || libCat === 'People' ? 'all' : null), gear, '', 'Open the library (L): vehicles, furniture, lights, grip, your own models') : null,
     notes.length ? section('Notes', s.notes.length, () => setTool('note'), notes, '', 'Add a note (N)') : null,
-    meas.length ? section('Measurements', s.measures.length, () => setTool('measure'), meas, '', 'Measure (M)') : null,
+    meas.length ? section('Measurements', s.measures.length, () => setTool('measure'), meas, '', 'Measure (M)', measBtn) : null,
   ].filter(Boolean));
 }
 
@@ -1453,6 +1725,7 @@ function renderRight() {
 const UI_KEY = 'techvis103.ui';
 const ui = (() => { try { return JSON.parse(readOld(UI_KEY, 'techvis102.ui', 'techvis.ui')) || {}; } catch { return {}; } })();
 ui.fold = ui.fold || {};
+ui.xp = { names: 'plain', ...(ui.xp || {}) }; ui.xp.pack = ui.xp.pack || {}; // Export: how files are named, and what goes in the crew pack
 for (const k of ['stick', 'guides', 'labels']) if (ui[k] != null) U[k] = ui[k]; // how you like to work is remembered between visits
 document.documentElement.classList.toggle('big', !!ui.big);
 if (ui.quality) U.quality = ui.quality; // picture quality belongs to this computer, not to the project: Auto until chosen
@@ -1489,6 +1762,9 @@ function footButtons(...extra) {
 const paceWord = (v) => (v < 0.4 ? 'a slow creep' : v < 1.1 ? 'a stroll' : v < 1.8 ? 'walking pace' : v < 2.6 ? 'a brisk walk' : v < 4 ? 'a jog' : v < 7 ? 'a run' : v < 14 ? 'bicycle speed' : 'vehicle speed');
 function heightOf(pos) { const g = VW.groundBelow(V3(pos)); return g == null ? null : pos[1] - g; }
 // Lens height is measured from the floor the rig stands on, whichever level that is.
+// The same while the camera moves, off the floor map alone (a ray into a big scan takes too long for every frame): past the
+// edge of the floor the last ground seen holds until the camera stops.
+function lensHeightNow(shot, pose, last) { if (!SH.isFree(shot) && shot.rig.type !== 'cable' && shot.rig.type !== 'spidercam') return lensHeight(shot, pose); const g = VW.floorBelow(pose.pos.x, pose.pos.z, pose.pos.y - 0.15); if (g != null) last.g = g; return last.g == null ? null : pose.pos.y - last.g; }
 function lensHeight(shot, pose) { return !SH.isFree(shot) && shot.rig.type !== 'cable' && shot.rig.type !== 'spidercam' ? pose.pos.y - shot.rig.pos[1] : heightOf(pose.pos.toArray()); }
 
 // The ring marks the project's lens kit. With a set of primes a drag steps from one lens in the set to the next; with a
@@ -1676,11 +1952,11 @@ function shotPanel(shot) {
   const looking = U.look === shot.id, rig = SH.rigOf(shot);
   const lensNow = () => SH.chan(shot, 'lens', tSec(shot)), focusNow = () => SH.chan(shot, 'focus', tSec(shot));
   const mmIn = h('input', { type: 'number', min: 8, max: 400, step: 1, value: +lensNow().toFixed(1) });
-  const fovEl = h('div', { class: 'fov' });
+  const fovEl = h('div', { class: 'fov' }), txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   const ring = lensRing(lensNow, (f) => setCh(shot, 'lens', f, { final: false }), endEdit);
   mmIn.addEventListener('input', () => { const v = parseFloat(mmIn.value); if (v >= 8 && v <= 400) setCh(shot, 'lens', v, { final: false }); });
   mmIn.addEventListener('change', endEdit);
-  const ro = h('div', { class: 'readout' }), dofRo = h('div', { class: 'readout' }), fitEl = h('p', { class: 'tip' }), speedEl = h('p', { class: 'tip' }), checkEl = h('p', { class: 'tip' });
+  const ro = figures('lens height', 'tilt', 'heading'), dofRo = figures('near', 'far', 'in focus'), fovA = h('div'), fovB = h('div'), fitEl = h('p', { class: 'tip' }), speedEl = h('p', { class: 'tip' }), checkEl = h('p', { class: 'tip' });
   // Drones: the highest the move goes above the ground under it, checked along the whole move, once per change.
   let airSig = '', airPk = null;
   const airPeak = () => {
@@ -1743,28 +2019,24 @@ function shotPanel(shot) {
     if (document.activeElement !== rollIn) rollIn.value = v;
     rollVal.textContent = `${v.toFixed(1)}°`; if (rollKb.className !== cls) rollKb.className = cls;
   };
-  drawRoll(); inspLive.push(drawRoll);
-  const cache = { h: undefined, at: '' };
+  drawRoll.quick = true; drawRoll(); inspLive.push(drawRoll);
+  const cache = { h: undefined, at: '', g: null, lens: 0 };
+  fovEl.append(fovA, fovB);
   function drawOptics() {
     const pose = IT.poseOf(shot), o = optics(shot, pose.lens);
-    fovEl.replaceChildren(h('div', null, `H ${deg(o.hf).toFixed(1)}°  V ${deg(o.vf).toFixed(1)}°`), h('div', null, `uses ${o.uw.toFixed(1)} × ${o.uh.toFixed(1)} mm`));
-    const sig = pose.pos.toArray().map((v) => v.toFixed(2)).join();
-    if (cache.at !== sig) { cache.at = sig; cache.h = lensHeight(shot, pose); }
+    txt(fovA, `H ${deg(o.hf).toFixed(1)}°  V ${deg(o.vf).toFixed(1)}°`); txt(fovB, `uses ${o.uw.toFixed(1)} × ${o.uh.toFixed(1)} mm`);
+    if (inspMoving) { cache.at = ''; cache.h = lensHeightNow(shot, pose, cache); }
+    else { const sig = pose.pos.toArray().map((v) => v.toFixed(2)).join(); if (cache.at !== sig) { cache.at = sig; cache.h = lensHeight(shot, pose); cache.g = cache.h == null ? null : pose.pos.y - cache.h; } }
     const a = tiltPanRoll(pose.quat.toArray());
-    ro.replaceChildren(
-      h('div', null, h('b', null, cache.h == null ? 'n/a' : fmtLen(cache.h)), h('span', null, 'lens height')),
-      h('div', null, h('b', null, `${a.tilt >= 0 ? '+' : ''}${a.tilt.toFixed(0)}°`), h('span', null, 'tilt')),
-      h('div', null, h('b', null, `${a.pan.toFixed(0)}°`), h('span', null, 'heading')));
-    const dl = dofLimits(shot, pose.lens, pose.focus);
-    dofRo.replaceChildren(
-      h('div', null, h('b', null, fmtLen(dl.near)), h('span', null, 'near')),
-      h('div', null, h('b', null, Number.isFinite(dl.far) ? fmtLen(dl.far) : '∞'), h('span', null, 'far')),
-      h('div', null, h('b', null, Number.isFinite(dl.far) ? fmtLen(dl.far - dl.near) : '∞'), h('span', null, 'in focus')));
-    if (document.activeElement !== mmIn) mmIn.value = +pose.lens.toFixed(1);
-    ring.draw();
-    focusVal.textContent = fmtLen(pose.focus);
-    if (document.activeElement !== focusSl) focusSl.value = toS(pose.focus);
+    ro.set(0, cache.h == null ? 'n/a' : fmtLen(cache.h)); ro.set(1, `${a.tilt >= 0 ? '+' : ''}${a.tilt.toFixed(1)}°`); ro.set(2, `${(a.pan % 360).toFixed(1)}°`);
+    const dl = dofLimits(shot, pose.lens, pose.focus), inf = !Number.isFinite(dl.far);
+    dofRo.set(0, fmtLen(dl.near)); dofRo.set(1, inf ? '∞' : fmtLen(dl.far)); dofRo.set(2, inf ? '∞' : fmtLen(dl.far - dl.near));
+    if (document.activeElement !== mmIn && +mmIn.value !== +pose.lens.toFixed(1)) mmIn.value = +pose.lens.toFixed(1);
+    if (cache.lens !== pose.lens) { cache.lens = pose.lens; ring.draw(); }
+    txt(focusVal, fmtLen(pose.focus));
+    if (document.activeElement !== focusSl) { const v = toS(pose.focus); if (Math.abs(focusSl.value - v) > 5e-4) focusSl.value = v; }
   }
+  drawOptics.quick = true;
   function drawFit() {
     if (shot.rig.type === 'free' || shot.rig.type === 'mount') { fitEl.hidden = true; return; }
     const fit = RT.size ? IT.rigFit(shot) : null;
@@ -1808,7 +2080,7 @@ function shotPanel(shot) {
         S().shots.length > 1 ? check('Show other cameras in this frame', othersOn, setOthers, OTHERS_TIP) : null) : null,
       h('div', { class: 'lensline' }, mmIn, h('span', { class: 'unit' }, 'mm'), fovEl),
       ring.el,
-      ro,
+      ro.el,
       h('div', { class: 'f stack' }, h('label', null, 'Frame guides', h('kbd', { title: 'G steps through them' }, 'G')), h('div', { class: 'ctl' }, seg(IT.GUIDES.map((g) => ({ ...g, title: GUIDE_TIPS[g.v] })), () => IT.guideOf(shot), (v) => setGuide(shot, v))))),
     adjustGroup(shot),
     h('div', { class: 'grp' }, h('h4', null, 'Rig'),
@@ -1821,7 +2093,7 @@ function shotPanel(shot) {
           return selectEl(opts.map(([v, name]) => ({ v, name })), known ? shot.rig.p[k] : crane ? 'custom' : '', (v) => { if (v === '') return; shot.rig.p[k] = v; if (d.set) d.set(shot.rig.p, v, shot); clampToRig(shot); commit(); refresh(); });
         })())
         : field(d.label, ...slider(shot.rig.p, k, { min: d.min, max: d.max, step: d.step, fmt: (v) => (d.unit === 'm' ? fmtLen(v) : `${+v.toFixed(1)}${d.unit}`), onset: floorEdit(k) }))),
-      !SH.isFree(shot) ? field('Turn the rig', ...slider(shot.rig, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset: rigEdit })) : null,
+      !SH.isFree(shot) ? [xyzRow(() => shot.rig.pos, rigEdit, 'Rig stands at'), turnRow('Turn the rig', shot.rig, rigEdit)] : null,
       rig.hgt && rig.hgt[1] < 100 ? h('p', { class: 'tip', style: { margin: '0 0 4px' } }, (() => { const l = SH.heightLimits(shot); return `Lens works from ${fmtLen(l[0])} to ${fmtLen(l[1])} over the floor it is on.`; })()) : null,
       fitEl, speedEl, checkEl,
       field('Aim', seg([{ v: 'keys', name: 'By hand', title: 'The operator pans and tilts the head: key it, or use the quick moves' }, { v: 'target', name: 'Point', title: 'Locked on one point in the location, wherever the camera goes' }, { v: 'prop', name: 'Follow', title: 'The operator keeps someone, or something, in frame as they move' }], aimMode, setAim)),
@@ -1831,12 +2103,12 @@ function shotPanel(shot) {
       SH.isFree(shot) ? field(rig.mount ? 'Mounted on' : 'Travels with', selectEl([{ v: '', name: rig.mount ? 'Choose a vehicle' : 'Nobody' }, ...subjects().filter((x) => !rig.mount || (LK.canMove(x) && !LK.isPerson(x))).map((x) => ({ v: x.id, name: x.name }))], shot.follow && LK.propById(shot.follow.id) ? shot.follow.id : '', (v) => { if (v) shot.follow = { id: v, turn: !!rig.mount }; else delete shot.follow; commit(); refresh(); scheduleThumb(600); })) : null,
       SH.isFree(shot) && shot.follow && LK.propById(shot.follow.id) ? h('p', { class: 'tip' }, rig.mount ? `The camera is fixed to ${LK.propById(shot.follow.id).name}: it goes where it goes and turns when it turns. Give the vehicle a path and the shot drives itself.` : `The camera keeps its distance from ${LK.propById(shot.follow.id).name} as they go. Your own keyframes add on top.`) : null,
       shot.rig.type === 'free' && SH.moves(shot) ? h('div', { class: 'btns' }, btn('Lay track under the move', () => layTrack(shot), 'sm')) : null,
-      !SH.isFree(shot) && !looking ? h('p', { class: 'tip' }, 'Drag the handle in the view to place the rig. The camera rides on it.') : null),
+      !SH.isFree(shot) && !looking ? h('p', { class: 'tip' }, 'Drag the arrows in the view to place the rig: the camera rides on it. Snap to ground, over the view, keeps it on the floor as it moves.') : null),
     h('div', { class: 'grp' }, h('h4', null, 'Focus'),
       field('Focus on', selectEl([{ v: '', name: 'Set by hand' }, ...subjects().map((x) => ({ v: x.id, name: `Hold on ${x.name}` }))], shot.focusOn && LK.propById(shot.focusOn) ? shot.focusOn : '', (v) => { if (v) { shot.focusOn = v; } else { const d = IT.poseOf(shot).focus; delete shot.focusOn; if (!SH.keysOf(shot, 'focus').length) shot.base.focus = +d.toFixed(2); } commit(); refresh(); scheduleThumb(600); })),
       h('div', { class: 'focusline' }, focusBar, btn('Pick in frame', () => { if (!looking) enterLook(shot.id); setTool('focus'); }, 'sm', 'Then click the subject in the view. Double-clicking the subject does the same.')),
       field('T-stop', numSelect(D.TSTOPS, () => shot.tstop, (v) => { shot.tstop = v; live(); done(); renderRight(); scheduleThumb(); }, (v) => `T${v}`)),
-      dofRo,
+      dofRo.el,
       h('div', { style: { marginTop: '8px' } }, check('Show depth of field in the frame', () => shot.dof, (v) => { shot.dof = v; done(); invalidate(); scheduleThumb(); renderRight(); })),
       shot.dof ? h('p', { class: 'tip' }, 'Only the scan goes soft. Stand-ins and kit stay sharp: check them against the near and far distances above.') : null),
     h('div', { class: 'grp' }, h('h4', null, 'Camera'),
@@ -1863,7 +2135,7 @@ function shotPanel(shot) {
       })())),
     store.server && (store.rev || store.review) ? reviewGroup(shot) : null,
     h('div', { class: 'grp', 'data-open': shot.notes ? '1' : null }, h('h4', null, 'Notes for this shot'), text(shot, 'notes', { area: true, placeholder: 'Blocking, rigging, lens swaps, time of day' })),
-    footButtons(btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // A quick move keys from the playhead to the end of the shot, then plays it.
@@ -1871,7 +2143,7 @@ function runPreset(shot, p, amount) {
   const t0 = SH.applyPreset(shot, p.id, amount, tSec(shot));
   if (t0 == null) return toast(p.id === 'dzIn' ? 'Too close to the subject for a dolly zoom. Focus on something further away first.' : `${p.name} cannot move any further here.`, 5000);
   U.keySel = null; U.seqGuard = performance.now(); commit(); refresh();
-  U.t = t0 / shot.dur; grabThumb(); U.playing = true; renderSeq(); // the picture is the first frame, taken before it plays
+  U.t = t0 / shot.dur; U.playing = true; renderSeq();
 }
 function quickMenu(anchor, shot) {
   menu(anchor, (m) => {
@@ -1927,16 +2199,18 @@ function propPanel(pr) {
     LK.canMove(pr) ? walkGroup(pr) : null,
     linkGroup(pr),
     h('div', { class: 'grp' }, h('h4', null, 'Position'),
+      xyzRow(() => pr.pos, () => { setupGizmo(); reb(); }),
       IT.onWalk(pr) ? h('p', { class: 'tip', style: { margin: '0 0 6px' } }, pr.link && !WK.walkFor(pr, activeShot()) ? 'Being carried along right now. The position below is where it starts from: go to the start of the shot to move it.' : 'On a path in this shot. Edit the path to change where it goes; the position below is where it stands in shots without one.') : null,
-      field('Facing', ...slider(pr, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset: () => { setupGizmo(); reb(); } })),
+      turnRow('Facing', pr, () => { setupGizmo(); reb(); }),
       (() => { // height is read off the floor under it, whichever level that is
-        const floor = RT.size ? VW.groundBelow(V3(pr.pos).add(new THREE.Vector3(0, 0.7, 0))) : null, g0 = floor == null ? 0 : floor;
-        const lift = { get v() { return pr.pos[1] - g0; }, set v(x) { pr.pos[1] = +(g0 + x).toFixed(3); } };
-        return field(floor == null ? 'Height' : 'Off the floor', num(lift, 'v', { min: -50, max: 200, step: 0.05, onset: () => { setupGizmo(); reb(); } }), h('span', { class: 'unit' }, 'm'),
-          floor != null && Math.abs(pr.pos[1] - floor) > 0.005 ? btn('Drop to floor', () => { pr.pos[1] = floor; commit(); refresh(); }, 'sm') : null);
+        const under = () => (RT.size ? VW.groundBelow(V3(pr.pos).add(new THREE.Vector3(0, 0.7, 0))) : null), floor = under(); let g0 = floor == null ? 0 : floor;
+        const lift = { get v() { return pr.pos[1] - g0; }, set v(x) { pr.pos[1] = +(g0 + x).toFixed(3); } }, box = num(lift, 'v', { min: -50, max: 200, step: 0.05, onset: () => { setupGizmo(); reb(); } });
+        const drop = floor != null ? btn('Drop to ground', dropGround, 'sm', `Put it down on the ground under it${activeShot() ? '' : ' (End)'}`) : null; const see = () => { if (floor != null) { const g = under(); if (g != null) g0 = g; } if (document.activeElement !== box) box.value = +lift.v.toFixed(2); if (drop) drop.disabled = Math.abs(lift.v) < 0.005; };
+        see(); inspLive.push(see);
+        return field(floor == null ? 'Height' : 'Off the ground', box, h('span', { class: 'unit' }, 'm'), drop);
       })(),
-      h('p', { class: 'tip' }, 'Dragged around, it rides the floor and keeps this height off it. The up arrow lifts it.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
+      h('p', { class: 'tip' }, 'Drag the arrows in the view, or type here. It goes exactly where you put it: turn on Snap to ground, over the view, to keep it on the floor as it moves.')),
+    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // One click, one shot: the same build as the Playbook's, on this person, with the nearest other person (within 8 m) as the second one.
@@ -2120,21 +2394,28 @@ function notePanel(n) {
       field('Department', selectEl(D.NOTE_CATS.map((c) => ({ v: c.id, name: c.name })), n.cat, (v) => { n.cat = v; U.lastCat = v; commit(); refresh(); })),
       h('div', { class: 'f col' }, text(n, 'text', { area: true, placeholder: 'What the crew needs to know about this spot' })),
       h('p', { class: 'tip' }, 'Notes show in the view, on the floor plan and in the shot list.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 function measurePanel(m) {
-  const a = V3(m.a), b = V3(m.b);
-  const horiz = Math.hypot(b.x - a.x, b.z - a.z);
+  const kind = MS.kindOf(m), big = h('b'), ro = kind === 'line' ? figures('along floor', 'rise', 'angle') : kind === 'path' ? figures('length', m.closed ? 'area' : 'end to end', 'climb') : null, note = h('p', { class: 'tip', style: { margin: '8px 0 0' } }), legs = h('div', { class: 'legs' }), ends = h('div');
+  const draw = () => {
+    const r = MS.read(m), t = MS.headline(r); if (big.textContent !== t) big.textContent = t;
+    if (kind === 'line') { ro.set(0, fmtLen(r.level)); ro.set(1, fmtLen(Math.abs(r.rise))); ro.set(2, MS.fmtAngle(r.angle)); }
+    if (kind === 'path') { ro.set(0, fmtLen(r.total)); ro.set(1, r.closed ? MS.fmtArea(r.area) : fmtLen(r.ahead)); ro.set(2, fmtLen(r.climb)); const w = r.legs.map((v, i) => `${i + 1}  ${fmtLen(v)}`).join('|'); if (legs.dataset.w !== w) { legs.dataset.w = w; legs.replaceChildren(...r.legs.map((v, i) => h('span', null, h('i', null, i + 1), fmtLen(v)))); } }
+    const s = kind === 'line' ? MS.slopeWord(r) : kind === 'height' ? 'Straight up from the floor.' : ''; if (note.textContent !== s) note.textContent = s; note.hidden = !s;
+  };
+  draw(); draw.quick = true; inspLive.push(draw);
+  if (kind === 'line') for (const [k, word] of [['a', 'From'], ['b', 'To']]) { const on = MS.holds(m, k); if (on) ends.append(field(word, h('span', { class: 'holds' }, find(on.t, on.id).name), btn('Let go', () => { m[k] = MS.endAt(m, k).toArray(); delete m.on[k]; if (!m.on.a && !m.on.b) delete m.on; commit(); refresh(); }, 'sm', 'This end stays where it is now, and no longer goes with them'))); }
   return [
-    head('Measure', m),
+    head(MS.kindInfo(kind).name === 'Path' && m.closed ? 'Area' : MS.kindInfo(kind).name, m),
     h('div', { class: 'grp' },
-      h('div', { class: 'readout', style: { marginTop: 0 } },
-        h('div', null, h('b', null, fmtLen(a.distanceTo(b))), h('span', null, 'distance')),
-        h('div', null, h('b', null, fmtLen(horiz)), h('span', null, 'along floor')),
-        h('div', null, h('b', null, fmtLen(Math.abs(b.y - a.y))), h('span', null, 'rise'))),
-      h('p', { class: 'tip keep' }, 'Accuracy follows the scan. Check critical clearances on site.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it')),
+      h('div', { class: 'bignum' }, big, btn([icon('copy'), 'Copy'], () => measCopy([m]), 'sm', 'Copy it in words, to paste in a message')),
+      ro ? ro.el : null, kind === 'path' ? legs : null, note, ends,
+      kind === 'path' && m.pts && m.pts.length > 2 ? h('div', { class: 'opts' }, check('Back to the start, for the area inside', () => !!m.closed, (v) => { if (v) m.closed = true; else delete m.closed; commit(); refresh(); })) : null,
+      h('div', { class: 'opts' }, check('Show it in the view', () => !m.hidden, (v) => { if (v) delete m.hidden; else m.hidden = true; commit(); renderLeft(); invalidate(); })),
+      h('p', { class: 'tip keep' }, `Drag ${kind === 'path' ? 'its points' : 'its ends'} in the view to change it${kind === 'line' ? '. An end put on someone goes where they go' : ''}. Accuracy follows the scan: check critical clearances on site.`)),
+    footButtons(btn('Measure another', () => setTool('measure'), '', 'Measure (M)'), btn('Go to', goToSel, '', 'Fly the view to it')),
   ];
 }
 function scanPanel(sc) {
@@ -2207,15 +2488,14 @@ async function convertOnServer(sc, kind, fraction) {
 async function serverStill(shot) {
   if (!store.server || !shot) return;
   try {
-    await flush();
+    await OUT.ready(); await flush();
     let j = await sendJson('POST', 'api/jobs', { type: 'render-still', project: store.pid, shot: shot.id, t: U.t });
     if (!j.id) throw new Error(j.error || 'The server did not take the job.');
     toast(`The server is drawing ${slated(shot)}…`, 120000);
     while (j.state === 'queued' || j.state === 'running') { await sleep(1000); const r = await fetch(`api/jobs/${j.id}`, { cache: 'no-store', credentials: 'same-origin' }); j = await r.json(); if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`); }
     if (j.state !== 'done') throw new Error(j.error || 'The job did not finish.');
     const r = await fetch(`api/jobs/${j.id}/result`, { credentials: 'same-origin' }); if (!r.ok) throw new Error(`The server said ${r.status}.`);
-    download(j.result.name || `${fileSafe(`${S().name} ${slated(shot)}`)}.png`, await r.blob());
-    toast(`Frame of ${slated(shot)}, drawn on the server${j.result.gl ? ` (${j.result.gl})` : ''}, saved to your Downloads folder.`, 5000);
+    await sendOut(j.result.name || outName(slated(shot), 'png'), await r.blob(), 'image/png', `Frame of ${slated(shot)}, drawn on the server${j.result.gl ? ` (${j.result.gl})` : ''},`);
   } catch (err) { toast(`The server did not draw the frame: ${err.message}`, 7000); }
 }
 async function loadConverted(a) {
@@ -2318,7 +2598,7 @@ function applyScale(sc, a, k, withItems) {
       for (const w of pr.walks || []) if (Array.isArray(w.pts)) w.pts = w.pts.map(map);
     }
     for (const nt of S().notes) if (onIt(nt.pos[0], nt.pos[2])) nt.pos = map(nt.pos);
-    for (const m of S().measures) if (onIt(m.a[0], m.a[2]) && onIt(m.b[0], m.b[2])) { m.a = map(m.a); m.b = map(m.b); }
+    for (const m of S().measures) if (onIt(m.a[0], m.a[2]) && onIt(m.b[0], m.b[2])) { m.a = map(m.a); m.b = map(m.b); if (Array.isArray(m.pts)) m.pts = m.pts.map(map); }
   }
   sc.pos = map(sc.pos);
   VW.applyScan(sc); VW.refreshStats(); if (withItems) { for (const pr of S().props) IT.invalidateProp(pr.id); rebuildHelpers(); } commit(); refresh();
@@ -2481,7 +2761,7 @@ function keyDiamond(shot, ch, k) {
 }
 
 // ---------- curve view: one channel drawn as value over time ----------
-const XYZ = ['X', 'Y', 'Z'];
+const XYZ = ['X', 'Z', 'Y'], XYZ_C = [0, 2, 1]; // kept as x, up, z; shown as the arrows in the view are: X red, Y green, Z blue and up
 function curveChannel(shot) {
   const ok = SH.keyable(shot);
   if (ok.includes(U.curveCh)) return U.curveCh;
@@ -2512,13 +2792,13 @@ function curveGraph(shot, H) {
   }
   const el = h('div', { class: 'seq-graph', style: { height: H + 'px' }, 'data-ch': ch }, svg);
   const comps = def.vec ? [0, 1, 2] : [-1];
-  for (const cI of comps) svg.append(h('path', { class: 'cur' + (cI >= 0 ? ' c' + cI : ''), d: line(ch, (v) => (cI >= 0 ? v[cI] : v), r) }));
+  for (const cI of comps) svg.append(h('path', { class: 'cur' + (cI >= 0 ? ' c' + XYZ_C[cI] : ''), d: line(ch, (v) => (cI >= 0 ? v[cI] : v), r) }));
   const fmt = (fv) => `${+r.inv(fv).toFixed(def.digits ?? 2)}${def.unit === '°' ? '°' : ' ' + (def.unit || 'm')}`;
   for (const gv of grid) el.append(h('span', { class: 'cv-lab', style: { top: Y(gv) - 7 + 'px' } }, fmt(gv)));
-  el.append(h('span', { class: 'cv-name' }, def.name, def.vec ? XYZ.map((n, i) => h('b', { class: 'c' + i }, n)) : null));
+  el.append(h('span', { class: 'cv-name' }, def.name, def.vec ? ['X', 'Y', 'Z'].map((n, i) => h('b', { class: 'c' + i }, n)) : null));
   for (const k of SH.keysOf(shot, ch)) for (const cI of comps) {
     const v = cI >= 0 ? k.v[cI] : k.v;
-    const dot = h('button', { class: 'ck' + (cI >= 0 ? ' c' + cI : '') + (isKeySel(k) ? ' sel' : '') + (k.e && k.e !== 'auto' ? ' ' + k.e : ''), style: { left: SX(k.t / dur), top: Y(r.f(v)) + 'px' }, title: `${def.name}${cI >= 0 ? ' ' + XYZ[cI] : ''} ${+v.toFixed(def.digits ?? 2)} at ${k.t.toFixed(2)} s. Drag sideways to retime, up and down to change the value` });
+    const dot = h('button', { class: 'ck' + (cI >= 0 ? ' c' + XYZ_C[cI] : '') + (isKeySel(k) ? ' sel' : '') + (k.e && k.e !== 'auto' ? ' ' + k.e : ''), style: { left: SX(k.t / dur), top: Y(r.f(v)) + 'px' }, title: `${def.name}${cI >= 0 ? ' ' + XYZ[cI] : ''} ${+v.toFixed(def.digits ?? 2)} at ${k.t.toFixed(2)} s. Drag sideways to retime, up and down to change the value` });
     dot._key = { ch, k };
     dot.addEventListener('pointerdown', (e) => keyPointer(e, shot, ch, k, cI));
     dot.addEventListener('contextmenu', (e) => keyMenu(e, shot, ch, k));
@@ -2719,7 +2999,7 @@ function seqTick() {
     const v = r.locked ? (r.ch === 'focus' ? ev.focus : r.ch === 'pos' ? ev.pos.toArray() : r.ch === 'pan' ? pose.pan : pose.tilt) /* a mounted camera's position rides with the vehicle */ : SH.chan(shot, r.ch, t), n = SH.keysOf(shot, r.ch).length;
     const cls = 'kb' + (SH.keyAt(shot, r.ch, t) >= 0 ? ' on' : '') + (n ? ' some' : '');
     if (r.kb.className !== cls) r.kb.className = cls;
-    if (r.def.vec) r.inp.textContent = v.map((x) => x.toFixed(2)).join('  ');
+    if (r.def.vec) r.inp.textContent = [v[0], v[2], v[1]].map((x) => x.toFixed(2)).join('  ');
     else if (document.activeElement !== r.inp) r.inp.value = +v.toFixed(r.def.digits);
   }
 }
@@ -3004,7 +3284,7 @@ async function buildCutFrames() {
       out[tn ? 'b' : 'a'] = grabFrame(THUMB_W); // thumbnail width: a shot that has no thumbnail yet takes this one (below)
     }
     cutFrames.set(sh.id, out);
-    if (out.a && !A.T[sh.id]) A.T[sh.id] = out.a; // the outline and the shot list get a frame too
+    if (out.a && !A.T[sh.id]) setThumb(sh, out.a, out.sig); // the outline and the shot list get a frame too
     U.framing.n++;
     renderCut(); renderViewTag();
   }
@@ -3111,7 +3391,7 @@ function renderCut() {
     check('Burn-in', () => S().cut.burn, (v) => { S().cut.burn = v; commit(); invalidate(); }, 'Slate and shot name, lens, timecode and project name in the corners, on screen and in the video'),
     check('Show other cameras', othersOn, setOthers, OTHERS_TIP),
     h('button', { class: 'btn' + (ui.cutSide !== false ? ' on' : ''), title: 'Colour and frame rate of the shot on the monitor, and the colour of every shot', onclick: () => setCutSide(ui.cutSide === false) }, 'Colour and frame rate'),
-    (() => { const s = selectEl([{ v: 1080, name: '1920 × 1080' }, { v: 720, name: '1280 × 720' }], S().cut.size, (v) => { S().cut.size = Number(v); commit(); }); s.title = 'Size of the exported video'; return s; })());
+    (() => { const s = selectEl(VIDEO_SIZES, videoTall(), (v) => { S().cut.size = Number(v); commit(); }); s.title = 'Size of the exported video'; return s; })());
   const noShots = () => h('div', { class: 'none' }, 'No shots yet. Go to the Scene tab and add a camera: every shot you make lines up here.');
   const strip = h('div', { class: 'cut-strip' }, U.cutBoard ? null : cards.length ? cards : noShots());
   if (U.cutBoard) { const sc = boardEl.scrollTop; boardEl.replaceChildren(...(cards.length ? cards : [noShots()])); boardEl.scrollTop = sc; el.replaceChildren(...(seq.length ? [bar, tl] : [bar])); }
@@ -3282,8 +3562,14 @@ function drawRec(shot, tSec) {
   const dx = (W - dw) / 2, dy = (H - dh) / 2;
   if (view.crop) ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, dx, dy, dw, dh); // the canvas is the frame alone (VW.cropGate)
   else ctx.drawImage(canvas, g.x * k, g.y * k, g.w * k, g.h * k, dx, dy, dw, dh);
+  const mark = (S().cut.mark || '').trim();
+  if (mark) { // across the middle, faint, so the picture still reads
+    ctx.save(); ctx.translate(dx + dw / 2, dy + dh / 2); ctx.rotate(-Math.atan2(dh, dw) * 0.6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let ms = Math.min(dw, dh) / 7; ctx.font = `700 ${ms}px Inter, "Segoe UI", system-ui, sans-serif`; const wide = ctx.measureText(mark).width, room = Math.min(dw, dh * 1.6) * 0.86; if (wide > room) { ms *= room / wide; ctx.font = `700 ${ms}px Inter, "Segoe UI", system-ui, sans-serif`; }
+    ctx.lineWidth = Math.max(1, ms / 30); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.strokeText(mark, 0, 0); ctx.fillText(mark, 0, 0); ctx.restore();
+  }
   if (!S().cut.burn) return;
-  const fs = Math.round(H / 36), pad = fs * 0.8;
+  const fs = Math.round(Math.min(H, W * 0.75) / 36), pad = fs * 0.8;
   ctx.font = `600 ${fs}px Inter, "Segoe UI", system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 6; ctx.fillStyle = '#EEF1F3';
   const lens = IT.getLiveLens();
   ctx.textAlign = 'left'; ctx.fillText(slateName(shot), dx + pad, dy + pad);
@@ -3301,78 +3587,138 @@ function recFrame() { // real-time fallback path
 }
 // Renders the cut frame by frame at 24 fps and encodes it to MP4, so the file runs exactly as
 // long as the cut whatever the speed of the machine. Falls back to live capture without WebCodecs.
-async function exportCut() {
+// Sizes are the longer side of a wide frame; quality is how much room the picture gets, in megabits a second.
+const VIDEO_SIZES = [{ v: 2160, name: '4K, 3840 × 2160' }, { v: 1080, name: 'Full HD, 1920 × 1080' }, { v: 720, name: 'HD, 1280 × 720' }];
+const VIDEO_MBITS = { 2160: { small: 18, good: 45, best: 80 }, 1080: { small: 5, good: 14, best: 24 }, 720: { small: 2.5, good: 8, best: 14 } };
+const VIDEO_QUALITY = [{ v: 'small', name: 'Small, for messages' }, { v: 'good', name: 'Good' }, { v: 'best', name: 'Best, for a big screen' }];
+const videoTall = (o = S().cut) => (VIDEO_MBITS[o.size] ? o.size : 1080);
+const videoBits = (o = S().cut) => Math.round((VIDEO_MBITS[videoTall(o)][o.quality] || VIDEO_MBITS[videoTall(o)].good) * 1e6);
+// The frame: 16:9 with bars, or the first shot's own shape (Export, "The shot's own shape"), so a tall 9:16 cut fills a phone.
+function videoFrame(seq, o) {
+  const H = videoTall(o), W = Math.round((H * 16) / 9), a = seq.length ? seq[0].aspect : 16 / 9, even = (v) => Math.max(2, Math.round(v / 2) * 2);
+  if (S().cut.shape !== 'shot') return { W, H };
+  return a >= 1 ? { W, H: even(W / a) } : { W: even(W * a), H: W };
+}
+async function videoConfig({ W, H }, o) {
+  const cfg = { width: W, height: H, bitrate: videoBits(o), framerate: 24 };
+  for (const codec of ['avc1.640028', 'avc1.640033', 'vp09.00.40.08', 'vp09.00.51.08']) { // plays everywhere first; the second of each allows bigger pictures
+    const sup = await VideoEncoder.isConfigSupported({ ...cfg, codec }).catch(() => null);
+    if (sup && sup.supported) return { cfg: { ...cfg, codec }, mux: codec.startsWith('avc') ? 'avc' : 'vp9' };
+  }
+  return null;
+}
+// The view stands aside while frames are drawn into files (the video, a picture of every shot): nothing else can be
+// pressed, each shot is drawn alone at the size it is wanted, and whatever happens the app comes back whole.
+async function studio(first, work, back = true) { // back: to the tab it was started from; the video itself ends on the Cut
+  const was = document.title, inCutNow = U.cutOpen; let err = null, stopped = false, awake = null;
+  if (!U.cutOpen) openCut();
+  cutSettle();
+  U.recording = true; U.stopRec = false; U.cutOpen = false; U.recProgress = 0; U.recFrom = performance.now(); $('#toast').hidden = true; // an Undo toast must not be pressed while the frames are drawn
+  $('#app').classList.remove('clean'); $('#app').classList.add('busy'); // nothing else can be pressed while the frames are drawn
+  IT.setGizmoEnabled(false);
+  VW.holdView(() => true); // every frame is drawn here, the frame loop stands aside
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (U.recording) awake = w; else w.release(); }, () => {}); } catch { /* the computer may sleep, as before */ }
+  try {
+    letGo(); cutLook(first.id); // the Cut strip goes (now, not after a box just ticked) and the view grows taller: the view takes
+    VW.applyResolution(); applyView(); // its new size before the frozen picture is taken, or that picture would be stretched and each new frame drawn in the wrong place
+    updateBurn(); // the paused monitor's slate and timecode leave the screen now: the held frame loop would not clear them
+    U.recRatio = 1; // the scan's full detail, as for a still frame; the size is the frame's own (below)
+    U.cutPlaying = true; U.playing = true; U.cutHold = true; U.cutHoldUntil = Infinity;
+    await work();
+    stopped = !!U.stopRec;
+  } catch (e) { err = e; stopped = !!U.stopRec; }
+  finally { // whatever happened, the app comes back whole, on the Cut tab, at the first shot
+    U.recording = false; U.recRatio = 0; rec = null; U.stopRec = false; if (!VW.uncrop()) VW.applyQualityNow(); VW.holdView(null); VW.blur.free(); IT.setGizmoEnabled(true);
+    $('#app').classList.remove('busy'); document.title = was; if (awake) awake.release().catch(() => {});
+    U.cutOpen = true; U.cutBoard = false;
+    const top = cutShots()[0]; if (top) { U.cutIdx = 0; U.look = top.id; U.sel = { t: 'shot', id: top.id }; U.t = 0; }
+    stopCut(); if (back && !inCutNow) closeCut();
+  }
+  return { err, stopped };
+}
+// The studio turns to a shot. Only the frame is drawn, at the size it is wanted: a tall shot is not drawn as a wide picture many times its size.
+async function studioShot(shot, W, H) {
+  U.cutIdx = Math.max(0, cutShots().indexOf(shot)); cutLook(shot.id); U.t = 0; poseAt(0);
+  let dw = W, dh = W / shot.aspect; if (dh > H) { dh = H; dw = H * shot.aspect; }
+  const g = view.gate, px = Math.round(Math.max(dw, dh));
+  VW.cropGate(U.maxRecRatio && g ? Math.min(px, Math.round(Math.max(g.w, g.h) * U.maxRecRatio)) : px);
+  await VW.settleView(1400, () => U.stopRec); // detail settles on the new angle
+}
+function studioAt(k) { U.recProgress = k; renderViewTag(); document.title = `${Math.round(k * 100)}%, ${S().name}`; } // the tab says how far it is
+// Renders groups of shots frame by frame at 24 fps, one MP4 a group, so each file runs exactly as long as the shots do
+// whatever the speed of the machine. Gives [{ blob, n, W, H }], or null after saying what happened.
+async function makeVideos(groups, o, back = true) {
+  const FPS = 24, sizes = groups.map((g) => videoFrame(g, o)), cfgs = []; let encErr = null, done = 0, enc = null; const made = [];
+  for (const z of sizes) { const c = await videoConfig(z, o); if (!c) return false; cfgs.push(c); }
+  if (U.recording) return null; // a second press while the encoder was being checked
+  const splits = groups.map((seq) => frameSplit(seq, FPS)), total = splits.flat().reduce((a, b) => a + b, 0);
+  const { err, stopped } = await studio(groups[0][0], async () => {
+    const blurN = blurWanted() && VW.blur.can() ? BLUR_N.video : 1; // motion blur from each shot's shutter (the Export dialog's check)
+    for (let k = 0; k < groups.length && !U.stopRec && !encErr; k++) {
+      const { W, H } = sizes[k], out = h('canvas', { width: W, height: H });
+      const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: cfgs[k].mux, width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+      enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
+      enc.configure(cfgs[k].cfg);
+      rec = { ctx: out.getContext('2d'), W, H, done: 0, offline: true };
+      let n = 0;
+      for (let i = 0; i < groups[k].length && !U.stopRec && !encErr; i++) {
+        const shot = groups[k][i], frames = splits[k][i]; // slow motion: more frames for the same action
+        await studioShot(shot, W, H);
+        for (let f = 0; f < frames && !U.stopRec && !encErr; f++) {
+          const tn = frames > 1 ? f / (frames - 1) : 0; U.t = tn;
+          if (!(await shutterFrame(shot, tn, blurN, { abort: () => !!U.stopRec }))) break; // waits for the splat sort, as every frame does
+          drawRec(shot, n / FPS); VW.freezeShow();
+          const vf = new VideoFrame(out, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+          enc.encode(vf, { keyFrame: n % (FPS * 2) === 0 }); vf.close();
+          n++; done++;
+          if (done % 6 === 0) studioAt(done / total);
+          await sleep(0); // Esc and the progress get their turn
+          while (enc.encodeQueueSize > 6) await nextFrame();
+        }
+      }
+      if (!U.stopRec && !encErr) { await enc.flush(); muxer.finalize(); made.push({ blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), n, W, H }); }
+      enc.close(); enc = null;
+    }
+  }, back);
+  try { if (enc) enc.close(); } catch { /* already closed */ }
+  if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return null; }
+  if (err || encErr || made.length < groups.length || made.some((m) => !m.blob.size)) { console.warn('Video:', err || encErr); toast('The video could not be made on this computer. Try HD, 1280 × 720 in Export.', 7000); return null; }
+  return made;
+}
+// At the size asked for, or the biggest below it this computer can make (a square 4K frame is too big for most): made.note
+// then says so. Gives false when it can make none, null when it was cancelled or went wrong.
+async function makeVideosFit(groups, back) {
+  let made = await makeVideos(groups, undefined, back);
+  for (const z of VIDEO_SIZES.filter((x) => x.v < videoTall())) {
+    if (made !== false) break;
+    made = await makeVideos(groups, { size: z.v, quality: S().cut.quality }, back);
+    if (made) made.note = `This computer cannot make it at ${VIDEO_SIZES.find((x) => x.v === videoTall()).name.split(',')[0]} in this shape, so it is ${z.name.split(',')[0]}.`;
+  }
+  return made;
+}
+// Export, Previs video: the whole cut, one shot of it, or every shot as a file of its own. Gives the first video's blob.
+async function exportCut({ what = 'cut' } = {}) {
   const seq = cutShots();
   if (!seq.length) return toast('No shots in the cut yet. Add a camera first.', 3500);
   if (!RT.size) return toast('Load the scan first.');
   if (U.recording || VW.loadState.active) return;
   closeModal(); closeMenu();
   if (U.tool !== 'select') setTool('select');
-  const FPS = 24, H = S().cut.size === 720 ? 720 : 1080, W = Math.round((H * 16) / 9);
+  await OUT.ready(); // may ask about the folder: only possible straight after the click, not when the video is done
   if (!window.VideoEncoder) return exportCutLive();
-  let cfg = { codec: 'avc1.640028', width: W, height: H, bitrate: H === 720 ? 8e6 : 14e6, framerate: FPS }, muxCodec = 'avc';
-  let sup = await VideoEncoder.isConfigSupported(cfg).catch(() => null);
-  if (!sup || !sup.supported) { cfg = { ...cfg, codec: 'vp09.00.40.08' }; muxCodec = 'vp9'; sup = await VideoEncoder.isConfigSupported(cfg).catch(() => null); }
-  if (!sup || !sup.supported) return exportCutLive();
-  if (U.recording) return; // a second press while the encoder was being checked
-  const out = h('canvas', { width: W, height: H });
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: muxCodec, width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
-  let encErr = null, n = 0, blob = null, stopped = false;
-  const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
-  enc.configure(cfg);
-  rec = { ctx: out.getContext('2d'), W, H, done: 0, offline: true };
-  if (!U.cutOpen) openCut();
-  cutSettle();
-  U.recording = true; U.stopRec = false; U.cutOpen = false; U.recProgress = 0; $('#toast').hidden = true; // an Undo toast must not be pressed while the frames are drawn
-  $('#app').classList.remove('clean'); $('#app').classList.add('busy'); // nothing else can be pressed while the frames are drawn
-  IT.setGizmoEnabled(false);
-  VW.holdView(() => true); // every frame is drawn here, the frame loop stands aside
-  try {
-    letGo(); cutLook(seq[0].id); // the Cut strip goes (now, not after a box just ticked) and the view grows taller: the view takes
-    VW.applyResolution(); applyView(); // its new size before the frozen picture is taken, or that picture would be stretched and each new frame drawn in the wrong place
-    updateBurn(); // the paused monitor's slate and timecode leave the screen now: the held frame loop would not clear them
-    const blurN = blurWanted() && VW.blur.can() ? BLUR_N.video : 1; // motion blur from each shot's shutter (the Export dialog's check)
-    U.recRatio = 1; // the scan's full detail, as for a still frame; the size is the frame's own (below)
-    U.cutPlaying = true; U.playing = true; U.cutHold = true; U.cutHoldUntil = Infinity;
-    const split = frameSplit(seq, FPS), total = split.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < seq.length && !U.stopRec && !encErr; i++) {
-      const shot = seq[i];
-      U.cutIdx = i; cutLook(shot.id); U.t = 0; poseAt(0);
-      // Only the frame is drawn, at the size it has in the video: a tall shot is not drawn as a wide picture many times its size.
-      let dw = W, dh = W / shot.aspect; if (dh > H) { dh = H; dw = H * shot.aspect; }
-      const g = view.gate, px = Math.round(Math.max(dw, dh));
-      VW.cropGate(U.maxRecRatio && g ? Math.min(px, Math.round(Math.max(g.w, g.h) * U.maxRecRatio)) : px);
-      await VW.settleView(1400, () => U.stopRec); // detail settles on the new angle
-      const frames = split[i]; // slow motion: more frames for the same action
-      for (let f = 0; f < frames && !U.stopRec && !encErr; f++) {
-        const tn = frames > 1 ? f / (frames - 1) : 0; U.t = tn;
-        if (!(await shutterFrame(shot, tn, blurN, { abort: () => !!U.stopRec }))) break; // waits for the splat sort, as every frame does
-        drawRec(shot, n / FPS); VW.freezeShow();
-        const vf = new VideoFrame(out, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
-        enc.encode(vf, { keyFrame: n % (FPS * 2) === 0 }); vf.close();
-        n++;
-        if (n % 6 === 0) { U.recProgress = n / total; renderViewTag(); }
-        await sleep(0); // Esc and the progress get their turn
-        while (enc.encodeQueueSize > 6) await nextFrame();
-      }
-    }
-    stopped = !!U.stopRec;
-    if (!stopped && !encErr) { await enc.flush(); muxer.finalize(); blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }); }
-  } catch (e) { encErr = encErr || e; }
-  finally { // whatever happened, the app comes back whole, on the Cut tab, at the first shot
-    try { enc.close(); } catch { /* already closed */ }
-    U.recording = false; U.recRatio = 0; rec = null; U.stopRec = false; if (!VW.uncrop()) VW.applyQualityNow(); VW.holdView(null); VW.blur.free(); IT.setGizmoEnabled(true);
-    $('#app').classList.remove('busy');
-    U.cutOpen = true; U.cutBoard = false;
-    const first = cutShots()[0]; if (first) { U.cutIdx = 0; U.look = first.id; U.sel = { t: 'shot', id: first.id }; U.t = 0; }
-    stopCut();
-  }
-  if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return null; }
-  if (encErr || !blob || !blob.size) { toast('The video could not be made on this computer. Try 1280 × 720 in Export.', 7000); return null; }
-  download(`${fileSafe(S().name)} previs.mp4`, blob);
-  toast(`Video saved to your Downloads folder: ${runFmt(n / FPS)} long, ${(blob.size / 1e6).toFixed(1)} MB.`, 6000);
-  return blob;
+  const groups = what === 'each' ? seq.map((x) => [x]) : seq.some((x) => x.id === what) ? [seq.filter((x) => x.id === what)] : [seq];
+  const names = groups.map((g) => outName(what === 'cut' || groups[0].length > 1 ? 'previs' : slated(g[0]), 'mp4'));
+  const made = await makeVideosFit(groups, false);
+  if (made === false && what !== 'cut') { toast('This browser can only make a video of the whole cut. Chrome and Edge can make one of each shot.', 7000); return null; }
+  if (made === false) return exportCutLive();
+  if (!made) return null;
+  const files = [];
+  for (let i = 0; i < made.length; i++) files.push(Object.assign(stamped(await OUT.save(names[i], made[i].blob, 'video/mp4'), groups[i].length === 1 && what !== 'cut' ? `${slated(groups[i][0])}, ${runFmt(made[i].n / 24)} long` : `the previs, ${cutWords()}`), { secs: made[i].n / 24, W: made[i].W, H: made[i].H }));
+  if (what === 'cut') lastMovie = { pid: store.pid, name: files[0].name };
+  videoDone(files, made.note);
+  return made[0].blob;
 }
+let lastMovie = null; // the previs last made of this project: the edit list points at it by name
 // How many video frames each shot of the cut gets. The cuts fall on the frame nearest to where each shot ends on the
 // running clock, so the rounding never adds up: four 0.5 s shots shot at 25 fps (0.52 s each on screen at 24 fps) make
 // 13, 12, 13 and 12 frames, 50 in all, 2.083 s as the cut runs, not 4 × 13 = 52 (TV-08). Every shot keeps one frame at least.
@@ -3384,12 +3730,12 @@ function frameSplit(seq, fps) {
 function exportCutLive() {
   const seq = cutShots();
   if (!window.MediaRecorder) return toast('This browser cannot record video. Use Chrome.');
-  const H = S().cut.size === 720 ? 720 : 1080, W = Math.round((H * 16) / 9);
+  const { W, H } = videoFrame(seq);
   const out = h('canvas', { width: W, height: H });
   const ctx = out.getContext('2d');
   const stream = out.captureStream(0);
   const mime = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-  const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: H === 720 ? 8e6 : 14e6 });
+  const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: videoBits() });
   const chunks = []; mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   return new Promise((resolve) => {
     rec = { ctx, W, H, done: 0, track: stream.getVideoTracks()[0], mr, mime, chunks, resolve, started: false, ending: false };
@@ -3418,7 +3764,7 @@ function finishRec() {
     const ext = r.mime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(r.chunks, { type: r.mime.split(';')[0] });
     if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return r.resolve(null); }
-    if (blob.size) { download(`${fileSafe(S().name)} previs.${ext}`, blob); toast(`Video saved to your Downloads folder as ${ext.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB.${blurWanted() ? ' It was recorded as the cut played, so it has no motion blur.' : ''}`, 6000); } // this browser cannot draw the video frame by frame
+    if (blob.size) OUT.save(outName('previs', ext), blob).then((f) => videoDone([{ ...stamped(f, `the previs, ${cutWords()}`), secs: cutRuntime(), W: r.W, H: r.H }], blurWanted() ? 'It was recorded as the cut played, so it has no motion blur.' : '')); // this browser cannot draw the video frame by frame
     else toast('Nothing was recorded.');
     r.resolve(blob);
   };
@@ -3468,13 +3814,14 @@ async function capturePlan(type = 'image/jpeg') {
   }
   return url;
 }
+const picBlob = async (dataUrl) => (await fetch(dataUrl)).blob();
 async function savePlanPng() {
   if (!RT.size) return toast('Load the scan first.');
   if (planBusy) return;
   toast('Drawing the floor plan…', 5000);
+  await OUT.ready();
   const url = await capturePlan('image/png'); if (!url) return;
-  download(`${fileSafe(S().name)} floor plan.png`, await (await fetch(url)).blob());
-  toast('Floor plan saved to your Downloads folder.', 4000);
+  await sendOut(outName('floor plan', 'png'), await picBlob(url), 'image/png', 'Floor plan');
 }
 function kitList() {
   const m = new Map();
@@ -3550,10 +3897,155 @@ function layTrack(shot) {
   }
 }
 
+// ---------- the bar over the view: move, rotate, scale, and what snaps ----------
+// Laid out as Unreal's is. It is there while something that can be moved is selected. Everything on it has a word or a
+// tip, and nothing snaps until it is switched on here.
+Object.assign(IT.gizmoSet, ui.gizmo || {});
+IT.gizmo.mode = ui.gizmoMode === 'turn' ? 'turn' : 'move';
+const gizBar = h('div', { id: 'gizbar', role: 'toolbar', 'aria-label': 'Move, rotate and scale', hidden: true }), gizRead = h('div', { id: 'gizread', 'aria-hidden': 'true', hidden: true }, h('b'), h('span'));
+stage.append(gizBar, gizRead);
+const GRID_M = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5], GRID_FT = [1 / 12, 0.25, 0.5, 1, 2, 5, 10].map((v) => v * 0.3048), ANGLES = [1, 5, 10, 15, 30, 45, 90], SIZES = [0.1, 0.25, 0.5];
+const gridWord = (v) => (S().units === 'ft' ? (v < 0.3 ? `${Math.round(v / 0.0254)} in` : `${+(v / 0.3048).toFixed(1)} ft`) : v < 1 ? `${Math.round(v * 100)} cm` : `${v} m`);
+function setGizmo(o) { Object.assign(IT.gizmoSet, o); ui.gizmo = { ...IT.gizmoSet }; saveUi(); setupGizmo(); renderGizmoBar(); }
+function gizmoMode(m) {
+  const held = IT.gizmoHeld(); if (!held) return;
+  if (m === 'size' && !held.can.size) return toast('Only your own 3D models can be resized here. Everything else is its real size: change it in the panel on the right.', 4500);
+  if (m === 'turn' && !held.can.turn) return toast('This one has nothing to turn.', 2500);
+  IT.gizmo.mode = m; if (m !== 'size') { ui.gizmoMode = m; saveUi(); } renderGizmoBar(); invalidate();
+}
+function dropGround() { const d = IT.dropToGround(); if (d == null) return toast('There is no floor under it in the scan.', 3000); toast(Math.abs(d) < 0.005 ? 'It is on the ground already.' : `${d > 0 ? 'Down' : 'Up'} ${fmtLen(Math.abs(d))}, onto the ground.`, 2500); }
+let gizSig = '';
+function renderGizmoBar() {
+  const held = !U.cutOpen && !U.recording && !U.pbPreview ? IT.gizmoHeld() : null, s = IT.gizmoSet, sig = held ? JSON.stringify([held.mode, held.can, held.t, IT.canGround(), s, S().units, !!activeShot()]) : '';
+  if (sig === gizSig) return; gizSig = sig; gizBar.hidden = !held; if (!held) return;
+  const b = (ic, label, on, go, title, cls = '') => h('button', { class: `gb${on ? ' on' : ''} ${cls}`, 'aria-pressed': on == null ? null : String(!!on), title, 'aria-label': label, onclick: go }, icon(ic), h('span', { class: 'lb' }, label));
+  const mode = (m, ic, name, key, tip, can = true) => b(ic, name, held.mode === m, () => gizmoMode(m), `${name} (${key}). ${tip}`, can ? '' : 'off');
+  const step = (ic, name, on, word, list, words, put, tip) => h('div', { class: 'gsplit' + (on ? ' on' : '') }, b(ic, name, on, () => put({ on: !on }), `${tip} ${on ? 'On' : 'Off'}: click to turn it ${on ? 'off' : 'on'}. Hold Ctrl in a drag to do the opposite for a moment`),
+    h('button', { class: 'gb gv', title: `${name}: how far each step is`, 'data-menu': 'giz' + ic, onclick: (e) => { const a = e.currentTarget; if (menu.close) return closeMenu(); menu(a, (m) => { for (const v of list) mitem(m, words(v), () => put({ on: true, v }), Math.abs(v - word) < 1e-6 ? 'check' : null); mitem(m, 'Off', () => put({ on: false }), on ? null : 'check'); }); } }, words(word), icon('down')));
+  const grid = S().units === 'ft' ? GRID_FT : GRID_M;
+  gizBar.replaceChildren(...[
+    h('div', { class: 'gg' }, mode('move', 'move', 'Move', 'W', 'Drag an arrow, a square between two arrows, or the ball in the middle'), mode('turn', 'rotate', 'Rotate', 'E', 'Drag an arc to turn it', held.can.turn), mode('size', 'scale', 'Scale', 'R', held.can.size ? 'Drag to make it bigger or smaller' : 'For your own 3D models only: everything else is its real size', held.can.size)),
+    h('div', { class: 'gg' }, b(s.space === 'local' ? 'box' : 'globe', s.space === 'local' ? 'Local' : 'World', null, () => setGizmo({ space: s.space === 'local' ? 'world' : 'local' }), s.space === 'local' ? 'Local: the arrows follow the way it faces. Click for World' : 'World: the arrows follow the scan. Click for Local, the way it faces')),
+    h('div', { class: 'gg' },
+      step('grid', 'Grid', s.gridOn, s.grid, grid, gridWord, (o) => setGizmo({ gridOn: o.on, ...(o.v ? { grid: o.v } : {}) }), 'Move in even steps.'),
+      step('angle', 'Angle', s.angleOn, s.angle, ANGLES, (v) => `${v}°`, (o) => setGizmo({ angleOn: o.on, ...(o.v ? { angle: o.v } : {}) }), 'Turn in even steps.'),
+      held.can.size ? step('scale', 'Size', s.scaleOn, s.scale, SIZES, (v) => `${v}×`, (o) => setGizmo({ scaleOn: o.on, ...(o.v ? { scale: o.v } : {}) }), 'Resize in even steps.') : null),
+    IT.canGround() ? h('div', { class: 'gg' },
+      b('ground', 'Snap to ground', s.ground, () => { setGizmo({ ground: !s.ground }); }, `Snap to ground: ${s.ground ? 'on. It stays standing on the floor as you move it, up ramps and steps. Click to turn it off' : 'off. It goes exactly where you drag it. Click to keep it standing on the floor as it moves'}`),
+      b('drop', 'Drop to ground', null, dropGround, `Put it down on the ground under it, once${activeShot() ? '' : ' (End)'}`)) : null].filter(Boolean));
+}
+// The numbers of the drag, beside the handles.
+IT.gizmoHooks.readout = (o) => { gizRead.hidden = !o; if (!o) return; gizRead.className = o.axis ? 'r' + o.axis : ''; const [a, c] = gizRead.children; if (a.textContent !== o.big) a.textContent = o.big; if (c.textContent !== o.small) c.textContent = o.small; };
+function placeRead() { if (gizRead.hidden) return; const m = IT.gizmo.middle(); if (!m) return; gizRead.style.transform = `translate(${Math.round(clamp(m.x + 26, 8, view.w - 190))}px, ${Math.round(clamp(m.y + 22, 8, view.h - 60))}px)`; }
+IT.gizmoHooks.duplicate = () => { const t = U.t, shot = U.sel && U.sel.t === 'shot'; duplicateSel({ here: true }); if (shot && U.t !== t) { U.t = t; refresh(); } }; // the playhead stays: the copy goes from where the camera is now
+IT.gizmoHooks.undup = (id, t, from) => { A.S[t + 's'] = A.S[t + 's'].filter((x) => x.id !== id); if (t === 'shot') for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => w.shot !== id); U.sel = { t, id: from }; };
+
+// ---------- measuring ----------
+// Distance, Height, or a path with its area (measure.js). The number shows while the pointer moves, before the second
+// click. An end put on a person, a thing or a camera stays with it. Shift, or Straight, keeps it level or straight up.
+const MD = IT.measuring; MD.on = []; MD.straight = false; MD.kind = MS.KINDS.some((k) => k.id === ui.measKind) ? ui.measKind : 'line';
+IT.measShow.on = ui.measShow !== false;
+let measAsk = null, measNext = 0; // where the pointer last was, and when it may be looked up again
+const measBarEl = h('div', { id: 'measbar', class: 'viewbar', role: 'toolbar', 'aria-label': 'Measure', hidden: true }); stage.append(measBarEl);
+const measHint = () => { const k = MS.kindInfo(MD.kind), n = MD.pts.length; return k.hint[Math.min(n, k.hint.length - 1)]; };
+function measWords() { const el = $('#hint'); if (U.tool !== 'measure') return; el.hidden = false; el.textContent = measHint(); }
+function measClear() { measAsk = null; MD.pts = []; MD.on = []; MD.hover = null; MD.words = ''; invalidate(); }
+function measKind(k) { MD.kind = k; ui.measKind = k; saveUi(); measClear(); renderMeasBar(); measWords(); if (U.tool !== 'measure') setTool('measure'); }
+function renderMeasBar() {
+  canvas.classList.toggle('naming', U.tool === 'measure' && MD.kind !== 'path'); // the names of people, things and cameras can be clicked then
+  const on = U.tool === 'measure' && RT.size > 0; measBarEl.hidden = !on; if (!on) return;
+  const b = (ic, label, is, go, title) => h('button', { class: 'gb' + (is ? ' on' : ''), 'aria-pressed': is == null ? null : String(!!is), title, 'aria-label': label, onclick: go }, ic ? icon(ic) : null, h('span', { class: 'lb' }, label));
+  measBarEl.replaceChildren(
+    h('div', { class: 'gg' }, MS.KINDS.map((k) => b(k.icon, k.name, MD.kind === k.id, () => measKind(k.id), k.tip))),
+    h('div', { class: 'gg' }, b('ground', 'Straight', MD.straight, () => { MD.straight = !MD.straight; renderMeasBar(); }, 'Keeps the line level, or straight up, whichever is nearer. Holding Shift does the same')),
+    h('div', { class: 'gg' }, b(null, S().units === 'ft' ? 'Feet' : 'Metres', null, () => { S().units = S().units === 'ft' ? 'm' : 'ft'; commit(); refresh(); renderMeasBar(); }, 'Metres or feet and inches, for the whole project')),
+    h('div', { class: 'gg' }, b('check', 'Done', null, () => setTool('select'), 'Stop measuring (Esc)')));
+}
+// What is under the pointer: a person, a thing or a rig if it is nearer than the scan, else the scan. quick: while the
+// pointer moves, from a sample of the scan; a click asks all of it.
+function measUnder(e, quick) {
+  const it = IT.pickItem(e.clientX, e.clientY), hit = VW.pickAt(e.clientX, e.clientY, { precise: !quick, beside: quick ? 4 : 12 });
+  if (it && (!hit || it.distance <= hit.distance + 0.05)) return { p: it.point, on: { t: it.t, id: it.id } };
+  return hit ? { p: hit.point.clone(), on: null } : null;
+}
+const straightNow = (e) => MD.straight || !!(e && e.shiftKey);
+// How high something is off the floor under it; or, clicked on the floor itself, how much room there is above it.
+function measHeight(p) {
+  const near = VW.floorNear(p.x, p.z, p.y);
+  if (near != null && Math.abs(near - p.y) < 0.12) { const up = VW.castRay(new THREE.Vector3(p.x, near + 0.25, p.z), new THREE.Vector3(0, 1, 0), { far: 200 }); return up ? { a: new THREE.Vector3(p.x, near, p.z), b: up.point.clone().setX(p.x).setZ(p.z) } : null; }
+  const g = VW.groundBelow(p.clone()); return g == null ? null : { a: new THREE.Vector3(p.x, g, p.z), b: p.clone() };
+}
+function measKeep(m) { // made: kept, selected, and ready for the next one
+  S().measures.push(m); measClear(); commit(); select('measure', m.id); measWords();
+}
+function measTake(w, e) { // a point, from a click on the view or on a name in it
+  const kind = MD.kind; let p = w.p.clone();
+  if (kind === 'height') { const r = measHeight(p); if (!r) return toast('Nothing above or below that spot to measure to.', 3000); return measKeep({ id: uid(), name: nextName(S().measures, 'Height'), kind, a: r.a.toArray(), b: r.b.toArray() }); }
+  if (MD.pts.length && straightNow(e)) p = MS.straighten(MD.pts[MD.pts.length - 1], p);
+  if (kind === 'path') {
+    if (MD.pts.length > 2 && e && nearPx(MD.pts[0], e, 16)) return measPath(true);
+    MD.pts.push(p); MD.hover = null; measWords(); invalidate(); renderFoot(); return;
+  }
+  MD.on.push(w.on && !(MD.pts.length && straightNow(e)) ? { ...w.on, off: MS.offsetFrom(w.on.t, w.on.id, p) } : null); MD.pts.push(p); MD.hover = null; measWords(); invalidate(); renderFoot();
+  if (MD.pts.length < 2) return;
+  const [a, b] = MD.pts, m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: b.toArray() }, on = {}; if (MD.on[0]) on.a = MD.on[0]; if (MD.on[1]) on.b = MD.on[1]; if (on.a || on.b) m.on = on;
+  if (on.a && on.b && on.a.t === on.b.t && on.a.id === on.b.id) delete m.on; // both on the same thing: its own size
+  measKeep(m);
+}
+function measPath(closed) { // Enter, a double click, or a click on the first point
+  if (MD.pts.length < 2) return measClear();
+  const p = MD.pts.map((v) => v.toArray()); measKeep({ id: uid(), name: nextName(S().measures, closed ? 'Area' : 'Path'), kind: 'path', a: p[0], b: p[p.length - 1], pts: p, ...(closed ? { closed: true } : {}) });
+}
+const nearPx = (v, e, px) => { const r = canvas.getBoundingClientRect(), q = v.clone().project(cam); return q.z < 1 && Math.hypot(r.left + (q.x * 0.5 + 0.5) * r.width - e.clientX, r.top + (-q.y * 0.5 + 0.5) * r.height - e.clientY) < px; };
+// While the pointer moves: the line to where it is, as often as this computer can look into the scan without the view waiting for it.
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (U.tool === 'measure') { if (!e.buttons) measAsk = e; } else if (U.sel && U.sel.t === 'measure' && !e.buttons) { const g = !!IT.measEndAt(e.clientX, e.clientY); if (g !== !!measHot) { measHot = g; canvas.style.cursor = g ? 'grab' : ''; } } });
+canvas.addEventListener('pointerleave', () => { measAsk = null; if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } });
+let measHot = false;
+function measFollow() { // every frame
+  if (!measAsk || U.tool !== 'measure') return; const now = performance.now(); if (now < measNext || VW.inMotion()) return;
+  const e = measAsk; measAsk = null; const w = measUnder(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400);
+  if (!w) { if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } return; }
+  let p = w.p; if (MD.pts.length && straightNow(e)) p = MS.straighten(MD.pts[MD.pts.length - 1], p);
+  MD.hover = p; MD.words = ''; if (!MD.pts.length) { const g = VW.floorNear(p.x, p.z, p.y), f = g != null && Math.abs(g - p.y) < 0.12 ? 0 : (() => { const q = VW.floorBelow(p.x, p.z, p.y - 0.05); return q == null ? null : p.y - q; })(); MD.words = w.on ? find(w.on.t, w.on.id).name : f == null ? '' : f === 0 ? 'Floor' : `${fmtLen(f)} up`; }
+  invalidate();
+}
+// The ends of the selected measurement are dragged to where they should be.
+function measGrab(e) {
+  if (!e || e.button > 0 || !(U.tool === 'select' || U.tool === 'measure') || MD.pts.length) return false;
+  const g = IT.measEndAt(e.clientX, e.clientY, e.pointerType === 'touch' ? 26 : 14); if (!g) return false;
+  const m = g.m, i = g.i, k = i === 0 ? 'a' : 'b', kind = MS.kindOf(m), was = JSON.stringify(m); let last = e, due = true, raf = 0, moved = false;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic press */ } canvas.style.cursor = 'grabbing';
+  const put = (quick) => {
+    const pts = MS.ptsOf(m), other = pts[kind === 'path' ? (i ? i - 1 : 1) : 1 - i]; let p = null, on = null;
+    if (kind === 'height') { // up and down its own line
+      const r = canvas.getBoundingClientRect(), o = cam.position, d = new THREE.Vector3(((last.clientX - r.left) / r.width) * 2 - 1, -((last.clientY - r.top) / r.height) * 2 + 1, 0.5).unproject(cam).sub(o).normalize(), w = pts[i].clone().sub(o), den = 1 - d.y * d.y; if (den < 1e-3) return;
+      p = pts[i].clone(); p.y += (d.y * w.dot(d) - w.y) / den;
+    } else { const w = measUnder(last, quick); if (!w) return; p = straightNow(last) && other ? MS.straighten(other, w.p) : w.p.clone(); on = straightNow(last) ? null : w.on; }
+    if (kind === 'path') { m.pts[i] = p.toArray(); m.a = m.pts[0]; m.b = m.pts[m.pts.length - 1]; }
+    else { m[k] = p.toArray(); if (m.on) { delete m.on[k]; if (!m.on.a && !m.on.b) delete m.on; } if (on && kind === 'line') m.on = { ...(m.on || {}), [k]: { ...on, off: MS.offsetFrom(on.t, on.id, p) } }; }
+    for (const f of inspLive) f(); invalidate();
+  };
+  const step = () => { raf = 0; if (!due) return; due = false; const t = performance.now(); put(true); measNext = performance.now() + (performance.now() - t) * 3; };
+  const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; last = ev; if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return; moved = true; due = true; if (!raf && performance.now() >= measNext) raf = requestAnimationFrame(step); };
+  const up = (ev) => {
+    if (ev.pointerId !== e.pointerId) return; for (const [n, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) canvas.removeEventListener(n, f); cancelAnimationFrame(raf); canvas.style.cursor = ''; if (!moved && ev.type === 'pointerup') { if (U.tool === 'measure') measTake({ p: MS.ptsOf(m)[i], on: (m.on && m.on[k]) || null }, ev); return; } // only clicked: the next one begins at that very point
+    if (ev.type === 'pointercancel') { for (const x of Object.keys(m)) delete m[x]; Object.assign(m, JSON.parse(was)); } else if (moved) { last = ev; put(false); }
+    commit(); renderLeft(); renderRight(); invalidate();
+  };
+  canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  return true;
+}
+const copyText = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { const a = h('textarea', { style: { position: 'fixed', opacity: 0 } }); a.value = t; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed */ } a.remove(); return ok; } };
+async function measCopy(list) { toast(await copyText(list.map(MS.inWords).join('\n')) ? (list.length > 1 ? `${list.length} measurements copied. Paste them anywhere.` : 'Copied. Paste it anywhere.') : 'This browser would not copy it.', 2500); }
+
 // ---------- overlays ----------
+function timeLeft() { // from how long it took so far
+  const k = U.recProgress || 0, s = k ? ((performance.now() - U.recFrom) / 1000 / k) * (1 - k) : 0;
+  return s < 50 ? `about ${Math.max(5, Math.ceil(s / 5) * 5)} seconds left` : `about ${pl(Math.max(1, Math.round(s / 60)), 'minute')} left`;
+}
 function renderViewTag() {
   const el = $('#viewTag'), shot = lookShot(), kids = [];
-  if (U.recording) { const pct = Math.round((U.recProgress || 0) * 100), off = rec && rec.offline; kids.push(h('span', { class: 'vtag live' }, h('i', { class: 'dot' }), h('b', null, off ? `Making the video  ${pct}%` : 'Recording the video'), off ? h('i', { class: 'meter' }, h('i', { style: { width: pct + '%' } })) : null)); }
+  if (U.recording) { const pct = Math.round((U.recProgress || 0) * 100), off = rec && rec.offline; kids.push(h('span', { class: 'vtag live' }, h('i', { class: 'dot' }), h('b', null, off ? `Making ${rec.what || 'the video'}  ${pct}%` : 'Recording the video'), off ? h('i', { class: 'meter' }, h('i', { style: { width: pct + '%' } })) : null, off && pct >= 3 ? h('span', null, timeLeft()) : null)); }
   else if (U.cutOpen) {
     const f = framingNow(), b = cutBlur.job;
     if (f) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Drawing the cards'), h('span', null, `${Math.min(f.of, f.n + 1)} of ${f.of}`)));
@@ -3562,8 +4054,7 @@ function renderViewTag() {
   else if (U.plan && !shot) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Plan')),
     // the same Cut away the roof setting as in the Scene panel: one switch, one height
     h('button', { class: 'btn' + (S().look.roofOn !== false ? ' on' : ''), title: 'Cut away the roof so you can see inside. Its height is under Roof in the panel on the right, with nothing selected', onclick: () => { S().look.roofOn = S().look.roofOn === false; commit(); refresh(); } }, S().look.roofOn !== false ? `Roof off at ${fmtLen(VW.roofHeight(), undefined, 1)}${(U.planLevel ?? VW.planFloor()) - VW.planFloor() > 1.2 ? ', upper level' : ''}` : 'Roof on'));
-  // The handle on the selected thing shows its arrows (move) and its ring (turn) together, so there is no mode to pick here.
-  el.replaceChildren(...kids);
+  el.replaceChildren(...kids); renderGizmoBar();
 }
 // The Plan's scale bar, bottom left: a round length (1, 2 or 5 times a power of ten; feet and inches when Units are feet)
 // about 80 to 160 pixels long. The plan camera looks straight down, so at the floor of the level the plan is of, one
@@ -3623,7 +4114,7 @@ function updateBurn() {
 }
 // ---------- footer: where you stand, and the one thing to do next ----------
 let statusT = 0, statEls = null, footSig = '';
-const TOOL_WORDS = { note: 'Adding a note: click the spot it is about.', measure: 'Measuring: click two points. Esc when you are done.', focus: 'Setting the focus: click what should be sharp.', aimpick: 'Click what the camera should stay on.', path: 'Drawing a path: click the floor, point by point.', scalepick: 'Setting the scale: click two points whose real distance you know.' };
+const TOOL_WORDS = { note: 'Adding a note: click the spot it is about.', measure: 'Measuring. The number shows as you move; click to keep it. Esc when you are done.', focus: 'Setting the focus: click what should be sharp.', aimpick: 'Click what the camera should stay on.', path: 'Drawing a path: click the floor, point by point.', scalepick: 'Setting the scale: click two points whose real distance you know.' };
 const ADD_TIP = 'Saves the view you are standing in as a camera (C). Then pick its rig (tripod, dolly, crane and more) under Camera on, or start from the Library (L).';
 // One click makes a camera of the view you are in. From the plan there is no such view, so the rig picker opens instead.
 const addCamAct = (act, cls) => (U.plan ? act('Add a camera', cameraMenu, cls, 'Pick a rig, then click where it stands') : act('Add a camera here', newShot, cls, ADD_TIP));
@@ -3631,7 +4122,7 @@ function cancelPick() { if (!U.pbPick) return; const back = U.pbPick.open; U.pbP
 function footState() {
   const s = S(), shot = lookShot();
   const act = (label, fn, cls = '', title = '', off = false) => ({ label, fn, cls, title, off });
-  if (U.recording) return { dot: 'live', msg: 'Making the video. Keep this tab in front until it is done.', acts: [act('Cancel', () => { U.stopRec = true; }, '', 'Stop, and save nothing (Esc)')] };
+  if (U.recording) return { dot: 'live', msg: `Making ${(rec && rec.what) || 'the video'}. Keep this tab in front until it is done.`, acts: [act('Cancel', () => { U.stopRec = true; }, '', 'Stop, and save nothing (Esc)')] };
   if (planBusy || sheetBusy) return { dot: 'go', msg: planBusy ? 'Drawing the floor plan…' : 'Getting the shot list ready…', acts: [] }; // hands off: the view is borrowed
   if (VW.loadState.active) return { dot: 'go', msg: 'Loading the scan. A big one can take a minute or two.', acts: [] };
   if (U.pbPick) return { dot: 'go', msg: U.pbPick.car ? 'Click the vehicle to build on.' : 'Click the character this shot is for.', acts: [act('Cancel', cancelPick, '', 'Back to the Playbook (Esc)')] };
@@ -3645,14 +4136,14 @@ function footState() {
     const n = cutShots().length, fr = framingNow(), id = fr ? fr.look : U.look;
     return { dot: n ? 'ok' : '', msg: !n ? 'No shots in the cut yet.' : U.cutPlaying ? 'Playing the cut.' : 'Space plays the cut. Drag the timeline to scrub. Drag a card to move it in the cut, double-click it to edit the shot.',
       acts: [id && find('shot', id) ? act('Edit this shot', () => { const f = framingNow(), cur = f ? f.look : U.look; if (cur) closeCut(cur); }, '', 'Back to the Scene, looking through this shot (Enter)') : null,
-        act('Export video', exportCut, 'pri', `Render the cut to an MP4 video${blurWanted() && window.VideoEncoder && VW.blur.can() ? ', with each shot\'s motion blur' : ''}`, !n || !RT.size)] };
+        act('Export video', () => exportCut(), 'pri', `Render the cut to an MP4 video${blurWanted() && window.VideoEncoder && VW.blur.can() ? ', with each shot\'s motion blur' : ''}`, !n || !RT.size)] };
   }
   if (!RT.size) return { dot: '', msg: s.scans.length ? 'Load the scan to carry on.' : 'Add a scan to begin.', acts: [] };
   if (shot) return { dot: 'live', msg: U.lock ? `Looking through ${shot.name}. The framing is locked.` : `Looking through ${shot.name}. Move as usual to reframe it.`,
     acts: [act(U.lock ? 'Unlock framing' : 'Lock framing', () => { U.lock = !U.lock; renderFoot(); renderRight(); }, U.lock ? 'on' : '', U.lock ? 'Moving around moves the camera again' : 'Moving around the view leaves this camera where it is'),
       act('Save frame', saveFramePng, '', 'Save what this camera sees as a PNG'), act('Exit camera', exitLook, 'pri', 'Back to the free view (Esc)')] };
   const sel = U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null;
-  if (sel) return { dot: 'ok', msg: `${sel.name} is selected. Drag its handle to move it.`,
+  if (sel) return { dot: 'ok', msg: `${sel.name} is selected. Drag its arrows to move it, or turn it with Rotate, over the view.`,
     acts: [addCamAct(act, ''), act('Look through', () => { const x = U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null; if (x) enterLook(x.id); }, 'pri', 'See what this camera sees (Enter)')] };
   const msg = U.plan ? 'Plan: the scene from straight above. Drag to slide it, scroll to zoom.' : s.shots.length ? 'W A S D to move, drag to look, double-click to travel there.' : 'Scan loaded. Move around with W A S D and drag to look, then add your first camera.';
   return { dot: 'ok', msg, acts: [addCamAct(act, 'pri')] };
@@ -3733,7 +4224,7 @@ function showHelp() {
   const G = [
     ['Getting around', [['W A S D', 'Move'], ['Q  E', 'Down, up'], ['Drag', 'Look around'], ['Right-drag or Shift-drag', 'Slide sideways and up'], ['Alt-drag', 'Orbit the point under the pointer'], ['Scroll', 'Push in and out'], ['Shift, Alt', 'Faster, slower'], ['[  ]', 'Change speed'], ['Double-click the scan', 'Travel to that spot'], ['P', 'Plan: the scene from above'], ['F', 'Go to the selected item'], ['H', 'Hide or show the panels']]],
     ['Cameras', [['C', 'Save the view you are in as a camera'], ['Click a camera, person or item', 'Select it'], ['Double-click a camera', 'Look through it'], ['Enter', 'Look through the selected camera'], ['Esc', 'Step out of the camera, or cancel a tool'], [',  .', 'Previous, next shot'], [`${MOD} + scroll`, 'Zoom the lens, while in a camera'], ['Alt + scroll', 'Pull focus, while in a camera'], ['F, or double-click the subject', 'Focus on it, while in a camera'], ['G', 'Frame guides: off, thirds, centre, golden, diagonals']]],
-    ['Tools', [['V', 'Look around and select'], ['L', 'Library'], ['T', 'Playbook: pick a technique, or type the shot you want'], ['N', 'Note'], ['M', 'Measure'], ['Delete', 'Delete the selected item'], [`${MOD} + D`, 'Duplicate it'], [`${MOD} + Z`, 'Undo'], [`${MOD} + Shift + Z`, 'Redo'], [`${MOD} + S`, 'Save the project file']]],
+    ['Tools', [['V', 'Look around and select'], ['L', 'Library'], ['T', 'Playbook: pick a technique, or type the shot you want'], ['N', 'Note'], ['M', 'Measure: a distance, a height, or a path and its area. Shift keeps it straight, Backspace takes back a point'], ['W  E  R', 'With something selected, a tap: Move, Rotate, Scale (or 1, 2, 3). Held, W and E still fly'], ['Alt-drag an arrow', 'Drag a copy away'], ['Ctrl while dragging', 'Snap for a moment, or stop snapping'], ['End', 'Drop the selected item to the ground'], ['F', 'Go to the selected item'], ['Delete', 'Delete the selected item'], [`${MOD} + D`, 'Duplicate it'], [`${MOD} + Z`, 'Undo'], [`${MOD} + Shift + Z`, 'Redo'], [`${MOD} + S`, 'Save the project file']]],
     ['Timeline', [['K', 'Add a keyframe at the playhead'], ['Space', 'Play the shot'], ['←  →', 'Step one frame (Shift: jump to the next keyframe)'], ['Home  End', 'Start and end of the shot'], ['Double-click a row', 'Add a keyframe there'], ['Shift-click, or drag a box', 'Select several keyframes'], [`${MOD} + C  X  V`, 'Copy, cut and paste keyframes'], [`${MOD} + A`, 'Select every keyframe'], ['Alt + ←  →', 'Slide the selected keyframes one frame'], ['Right-click a keyframe', 'Smooth, linear or hold, copy, paste, delete'], ['Delete', 'Delete the selected keyframes']]],
     ['Cut', [['X', 'Open the Cut, and leave it'], ['Space', 'Play or pause'], ['←  →', 'Step a frame'], [',  .', 'Previous, next shot'], ['B', 'Board: every shot at once'], ['Enter', 'Edit the shot on the monitor']]],
   ];
@@ -3750,7 +4241,7 @@ function refresh() {
   sunSync();
   rebuildHelpers(); syncFx(); setupGizmo();
   renderTabs(); renderTools(); renderBarRight(); renderLeft(); renderRight(); renderSeq(); renderCut(); renderViewTag(); renderEmpty(); renderStatus();
-  invalidate();
+  invalidate(); scheduleThumb(900);
 }
 // ---------- redraws that would pull a control out from under the user ----------
 // A box's change fires on the press that leaves it, or in the middle of a Tab. Redrawing the panels right then
@@ -3871,13 +4362,24 @@ VW.viewerHooks.scansChanged = () => {
   else refresh();
 };
 VW.viewerHooks.error = (m) => toast(m, 12000);
-IT.gizmoHooks.changed = (end) => { for (const f of inspLive) f(); if (U.seqMode === 'curves') U.seqStale = true; seqTick(); if (end) { renderLeft(); renderRight(); renderSeq(); } };
+IT.gizmoHooks.changed = (end) => { if (end) for (const f of inspLive) f(); else inspFollow(); if (U.seqMode === 'curves') U.seqStale = true; seqTick(); if (end) { renderLeft(); renderRight(); renderSeq(); } };
 const handsOff = () => planBusy || sheetBusy || U.pbPreview || U.recording; // the view is borrowed: labels in it are not buttons
-IT.labelHooks.click = (w) => { if (!handsOff()) select(w.t, w.id); };
+const measSpot = (w) => { const it = find(w.t, w.id); return w.t === 'shot' ? IT.shotPosition(w.id).clone() : IT.livePos(it).clone().add(new THREE.Vector3(0, PR.catEntry(it.kind).isPerson ? PR.eyeHeight(it.p) : ((IT.propSize(it.id) || { y: 1 }).y) / 2, 0)); };
+IT.labelHooks.over = (w) => { if (handsOff() || U.tool !== 'measure' || !(w.t === 'prop' || w.t === 'shot') || MD.kind === 'path') return; measAsk = null; MD.hover = measSpot(w); MD.words = MD.pts.length ? '' : find(w.t, w.id).name; invalidate(); };
+IT.labelHooks.click = (w) => {
+  if (handsOff() || w.id === 'new') return;
+  if (U.tool === 'measure' && (w.t === 'prop' || w.t === 'shot') && MD.kind !== 'path') { // measured from or to them: a camera's lens, a person's eyes, the middle of a thing
+    return measTake({ p: measSpot(w), on: { t: w.t, id: w.id } });
+  }
+  select(w.t, w.id);
+};
 IT.labelHooks.dbl = (w) => { if (handsOff()) return; if (w.t === 'shot') enterLook(w.id); else { const it = find(w.t, w.id); if (it) flyTo(itemPos(w.t, it)); } };
 
 // ---------- navigation hooks ----------
-VW.navHooks.blocked = (e) => (e ? IT.gizmoAt(e) : IT.gizmoBusy()) || pathGrab(e);
+VW.navHooks.blocked = (e) => (e ? IT.gizmoAt(e) : IT.gizmoBusy()) || pathGrab(e) || measGrab(e);
+VW.navHooks.dragging = () => IT.gizmo.busy; // the keys wait until it is let go
+VW.navHooks.tapped = () => !!IT.gizmoHeld(); // W and E mean Move and Rotate when tapped with something selected, as in Unreal
+VW.navHooks.tap = (code) => gizmoMode(code === 'KeyW' ? 'move' : 'turn');
 VW.navHooks.moved = absorbNav;
 hooks.settle = VW.endMove;
 VW.navHooks.moveEnd = () => {
@@ -3917,6 +4419,7 @@ VW.navHooks.click = (e) => {
     if (shot) { setFocus(shot, d); toast(`Focus pulled to ${fmtLen(d)}`); }
     setTool('select'); refresh(); return;
   }
+  if (tool === 'measure') { const w = measUnder(e, false); return w ? measTake(w, e) : toast('Nothing there. Click on the scan.'); }
   const hit = VW.pickAt(e.clientX, e.clientY);
   if (!hit) return toast('Nothing there. Click on the scan.');
   if (tool === 'path') {
@@ -3927,14 +4430,6 @@ VW.navHooks.click = (e) => {
   else if (tool === 'rig') { if (newRigShot(U.placeRig.type, onFloor(hit.point), U.placeRig.variant)) setTool('select'); } // a miss keeps the tool, to try again
   else if (tool === 'aimpick') { const sh = activeShot(); if (sh) { sh.aim = { mode: 'target', target: hit.point.toArray() }; delete sh.tracks.pan; delete sh.tracks.tilt; commit(); scheduleThumb(600); } setTool('select'); refresh(); }
   else if (tool === 'scalepick') scalePick(hit.point); // the scan's scale from a known distance
-  else if (tool === 'measure') {
-    const a = IT.getPendingA();
-    if (!a) { IT.setPendingA(hit.point); $('#hint').textContent = 'Click the second point'; }
-    else {
-      const m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: hit.point.toArray() };
-      S().measures.push(m); IT.setPendingA(null); commit(); select('measure', m.id); $('#hint').textContent = 'Click the first point';
-    }
-  }
 };
 VW.navHooks.dblclick = (e) => {
   if (U.tool === 'path') { // double-click lands the last point and finishes
@@ -3942,6 +4437,7 @@ VW.navHooks.dblclick = (e) => {
     if (p && p.length > 2 && Math.hypot(p[p.length - 1][0] - p[p.length - 2][0], p[p.length - 1][2] - p[p.length - 2][2]) < 0.25) p.pop();
     return setTool('select');
   }
+  if (U.tool === 'measure' && MD.kind === 'path' && MD.pts.length > 1) { const p = MD.pts, n = p.length; if (n > 2 && p[n - 1].distanceTo(p[n - 2]) < 0.15) p.pop(); return measPath(false); }
   if (U.tool !== 'select' || U.cutOpen || U.recording || U.pbPick) return;
   const { it, hit } = pickUnder(e), shot = lookShot();
   if (shot) { // inside a camera: focus on what was clicked
@@ -3989,14 +4485,15 @@ VW.frameHooks.pre = (dt) => {
   IT.updateRigs();
   IT.updatePeople();
   IT.syncGizmo();
+  measFollow(); // here, not after a picture is drawn: a view at rest draws none
 };
 VW.frameHooks.post = () => {
   if (U.recording) recFrame();
-  updateLabels();
+  updateLabels(); placeRead();
   if (U.look) updateBurn();
   updateScaleBar(); // the Plan's scale follows its zoom; out of the Plan it hides
   const now = performance.now();
-  if (now - statusT > 250) { statusT = now; renderStatus(); }
+  if (now - statusT > 250) { statusT = now; renderStatus(); renderGizmoBar(); } // the bar goes when whoever is selected sets off on a path
 };
 
 // ---------- keyboard ----------
@@ -4011,6 +4508,7 @@ window.addEventListener('keydown', (e) => {
     if (!typing && !mod && !e.altKey && e.key && e.key.length === 1 && e.key !== ' ') { const q = $('#modal input[type=search]'); if (q) q.focus(); }
     return;
   }
+  if (IT.gizmo.busy) { if (e.code === 'Escape' || (mod && e.code === 'KeyZ')) { e.preventDefault(); IT.gizmo.cancel(); } else if (!mod) e.preventDefault(); return; } // in the middle of a drag only Esc means anything: it puts the thing back
   if (U.recording) { if (e.code === 'Escape') U.stopRec = true; if (e.code === 'Space' || (mod && /^Key[ZYSDA]$/.test(e.code))) e.preventDefault(); return; } // only Cancel while the video is made
   if (U.pbPreview || planBusy || sheetBusy || frameBusy) { if (mod || e.code === 'Space') e.preventDefault(); return; } // a Playbook picture, the floor plan, the shot list or a saved frame has the view: a moment
   if (mod && (e.code === 'KeyZ' || e.code === 'KeyY')) { e.preventDefault(); if (typing) t.blur(); const back = e.code === 'KeyZ' && !e.shiftKey; if (!(back ? undo() : redo())) toast(back ? 'Nothing to undo.' : 'Nothing to redo.', 1500); return; }
@@ -4028,6 +4526,7 @@ window.addEventListener('keydown', (e) => {
     if (U.pbPick) return cancelPick();
     if (U.cutPlaying) return stopCut();
     if (U.cutOpen) return closeCut();
+    if (U.tool === 'measure' && MD.pts.length) { measClear(); measWords(); return renderFoot(); } // first the one being made, then the tool
     if (U.tool !== 'select') return setTool('select');
     if (U.keySel) { U.keySel = null; return renderSeq(); }
     if (U.look) return exitLook();
@@ -4072,9 +4571,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyH': toggleClean(); break;
     case 'KeyG': cycleGuide(); break; // the shot's frame guides: off, thirds, centre, golden, diagonals
     case 'KeyK': { const s = activeShot(); if (s) keyAllHere(s); else toast('Select a camera first. Then K adds a keyframe at the playhead.', 3500); break; }
-    case 'Enter': { if (U.tool === 'path') { setTool('select'); break; } const s = activeShot(); if (s && !U.look) enterLook(s.id); break; }
+    case 'Enter': { if (U.tool === 'path') { setTool('select'); break; } if (U.tool === 'measure') { if (MD.kind === 'path' && MD.pts.length > 1) measPath(false); else setTool('select'); break; } const s = activeShot(); if (s && !U.look) enterLook(s.id); break; }
     case 'Home': { const s = activeShot(); if (s) { e.preventDefault(); setTime(s, 0); } break; }
-    case 'End': { const s = activeShot(); if (s) { e.preventDefault(); setTime(s, s.dur); } break; }
+    case 'End': { const s = activeShot(); if (s) { e.preventDefault(); setTime(s, s.dur); } else if (IT.gizmoHeld() && IT.canGround()) { e.preventDefault(); dropGround(); } break; } // with no timeline open: down onto the ground, as in Unreal
     case 'ArrowLeft': case 'ArrowRight': { // step a frame, or jump between keyframes with Shift
       const s = activeShot(); if (!s) break; e.preventDefault();
       const tt = tSec(s), dir = e.code === 'ArrowRight' ? 1 : -1;
@@ -4088,7 +4587,9 @@ window.addEventListener('keydown', (e) => {
     }
     case 'KeyF': { if (U.look) { setTool(U.tool === 'focus' ? 'select' : 'focus'); break; } goToSel(); break; }
     case 'Space': e.preventDefault(); if (U.cutPlaying) stopCut(); else togglePlay(); break;
-    case 'Digit1': case 'Digit2': break; // were Move and Turn: the handle shows both now, so these do nothing
+    case 'Digit1': gizmoMode('move'); break;
+    case 'Digit2': gizmoMode('turn'); break;
+    case 'Digit3': case 'KeyR': gizmoMode('size'); break; // W and E, tapped, come from the view (navHooks.tap): held, they fly
     case 'BracketLeft': U.speed = clamp(U.speed / 1.3, 0.3, 30); renderStatus(); break;
     case 'BracketRight': U.speed = clamp(U.speed * 1.3, 0.3, 30); renderStatus(); break;
     case 'Comma': case 'Period': {
@@ -4098,6 +4599,7 @@ window.addEventListener('keydown', (e) => {
       enterLook(list[i < 0 ? 0 : n].id); break;
     }
     case 'Delete': case 'Backspace': {
+      if (U.tool === 'measure' && MD.pts.length) { MD.pts.pop(); MD.on.pop(); measWords(); invalidate(); break; } // step back one point
       const s = activeShot(), ed = U.tool === 'path' ? editWalk() : null;
       if (ed) { if (ed.w.pts.length > 1) { ed.w.pts.pop(); commit(); rebuildHelpers(); for (const f of inspLive) f(); renderSeq(); } } // step back one point of the path
       else if (s && selKeys(s).length) deleteKeys(s, selKeys(s));
@@ -4796,8 +5298,8 @@ async function exportAllProjects() {
     for (const id of modelIds(r.data)) if (!models[id]) { const b = await dbGet('assets', id); if (b) models[id] = { b64: await b64of(b) }; else missing++; }
   }
   const nm = Object.keys(models).length;
-  download(`TechVis projects ${new Date().toISOString().slice(0, 10)}.techvis-projects.json`, new Blob([JSON.stringify({ format: BUNDLE, version: 1, made: new Date().toISOString(), projects, models })], { type: 'application/json' }));
-  toast(`${pl(projects.length, 'project')}${nm ? ` and ${nm} 3D model${nm === 1 ? '' : 's'}` : ''} saved as one file. Where they go, choose File, Bring in projects, then this file. Scans are not in it: keep their files.${missing ? ` ${missing} model${missing === 1 ? ' was' : 's were'} not in this browser and ${missing === 1 ? 'is' : 'are'} not in the file.` : ''}`, 12000);
+  const f = await OUT.save(`TechVis projects ${new Date().toISOString().slice(0, 10)}.techvis-projects.json`, new Blob([JSON.stringify({ format: BUNDLE, version: 1, made: new Date().toISOString(), projects, models })], { type: 'application/json' }));
+  toast(`${pl(projects.length, 'project')}${nm ? ` and ${nm} 3D model${nm === 1 ? '' : 's'}` : ''} saved as one file ${OUT.whereWords(f)}. Where they go, choose File, Bring in projects, then this file. Scans are not in it: keep their files.${missing ? ` ${missing} model${missing === 1 ? ' was' : 's were'} not in this browser and ${missing === 1 ? 'is' : 'are'} not in the file.` : ''}`, 12000);
   return { projects: projects.length, models: nm };
 }
 // What chosen files hold: files of all projects, or single projects' files. Each project: { key, id, name, data, models, from }.
@@ -5030,7 +5532,7 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
     if (ol.clipOn != null && ol.roofOn == null) { A.S.look.roofOn = true; if (ol.clipOn && Number.isFinite(ol.clipY)) { A.S.look.roofAt = ol.clipY; A.S.look.roofH = clamp(ol.clipY, 0.5, 30); } }
     delete A.S.look.clipOn; delete A.S.look.clipY;
     if (!Number.isFinite(A.S.look.roofH)) A.S.look.roofH = 2.3;
-    A.T = thumbs && typeof thumbs === 'object' ? thumbs : {};
+    A.T = thumbs && typeof thumbs === 'object' ? thumbs : {}; thumbSig.clear(); thumbKept.clear(); for (const k of Object.keys(A.T)) thumbKept.add(k);
     // Tripods, dollies, jibs and sliders an older project placed as kit become camera rigs (shots.js kitToRigs), on the project
     // camera; a camera that took one gets a new picture.
     kit = SH.kitToRigs(A.S, (name) => ({ id: uid(), name, color: D.SHOT_COLORS[A.S.shots.length % D.SHOT_COLORS.length], ...projCam() }));
@@ -5043,7 +5545,7 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
   }
   RT.clear();
   for (const sc of A.S.scans) { const i = old.findIndex((o) => sameLoaded(sc, o)); if (i >= 0) { RT.set(sc.id, old[i].rt); if (!sc.fp && old[i].rt.fp) sc.fp = old[i].rt.fp; old.splice(i, 1); } }
-  for (const o of old) { VW.scene.remove(o.rt.root); try { o.rt.mesh.dispose(); } catch { /* gone */ } }
+  for (const o of old) VW.freeScan(o.rt);
   if (v && Array.isArray(v.pos) && Array.isArray(v.quat)) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || 3; VW.applyQualityNow(); } // picture quality is this computer's (Settings), not the file's
   // where it is kept: a project from the store carries on where it is; one from a file goes into the store, as the newest
   // revision of the same project if the store has it
@@ -5064,7 +5566,7 @@ async function newProject() {
   if (!(await beforeLeaving('Start a new project?', 'Start new'))) return;
   const was = worthKeeping() ? S().name : '';
   resetSession();
-  for (const [, rt] of RT) { VW.scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* gone */ } }
+  for (const [, rt] of RT) VW.freeScan(rt);
   RT.clear(); A.S = blankProject(); for (const k of Object.keys(A.T)) delete A.T[k];
   store.pid = newPid(); store.rev = 0; store.adopt = false; store.newer = 0; store.fileAt = -1; store.base = null; presenceSay(true);
   VW.refreshStats(); resetHistory(); projHandle = null; store.savedAt = edits.n; store.extra = false; store.readOnly = false; setStoreState('idle'); refresh(); checkHandles();
@@ -5076,19 +5578,20 @@ async function newProject() {
 // that big would not fit the graphics card. The size stays within what the card can hold.
 const FRAME_PX = 3840;
 let frameBusy = false;
-async function saveFramePng() {
+async function saveFramePng(copy = false) {
   if (frameBusy || planBusy || sheetBusy || U.recording) return;
   if (U.cutOpen) { if (U.cutPlaying) { U.cutPlaying = false; U.playing = false; U.cutHold = false; U.cutHoldUntil = 0; renderCut(); } cutSettle(); } // the shot on the monitor, held still, not one the cards are being drawn from
   const shot = lookShot();
-  if (!shot) { const s = selected(); if (s && U.sel.t === 'shot' && RT.size) { enterLook(s.id); setTimeout(saveFramePng, 1200); return; } return toast('Look through a camera first.'); }
+  if (!shot) { const s = selected(); if (s && U.sel.t === 'shot' && RT.size) { enterLook(s.id); setTimeout(() => saveFramePng(copy), 1200); return; } return toast('Look through a camera first.'); }
   if (U.playing) { U.playing = false; renderSeq(); } // the frame on screen now is the one saved
   const tn = U.t, blurN = blurWanted() && VW.blur.can() ? BLUR_N.frame : 1; // motion blur: the Export dialog's check
   frameBusy = true; $('#app').classList.add('busy');
   let url = null;
+  if (copy !== true) await OUT.ready();
   try {
     applyView(); IT.updateRigs(); IT.updatePeople();
     const moving = blurN > 1 && movesIn(shutterTimes(shot, tn, blurN), tn);
-    toast(moving ? 'Saving the frame with its motion blur…' : 'Saving the frame…', 4000);
+    toast(`${copy === true ? 'Drawing' : 'Saving'} the frame${moving ? ' with its motion blur' : ''}…`, 4000);
     VW.holdView(() => true); // the frame is drawn here, the frame loop stands aside
     if (view.gate) { U.recRatio = 1; VW.cropGate(FRAME_PX); } // the scan's full detail, and only the frame drawn, at full size
     await VW.settleView(900); // the scan's detail catches up with the bigger picture
@@ -5099,8 +5602,9 @@ async function saveFramePng() {
     if (U.cutOpen) scheduleFrames(1500);
   }
   if (!url) return toast('The frame could not be saved. Try again.');
-  download(`${fileSafe(`${S().name} ${slated(shot)}`)}.png`, await (await fetch(url)).blob());
-  toast(`Frame of ${slated(shot)} saved to your Downloads folder.`, 3500);
+  const png = await picBlob(url);
+  if (copy === true) { if (await OUT.copyPicture(png)) return toast(`${slated(shot)} copied. Paste it into a message, a mail or a document.`, 4500); await sendOut(outName(slated(shot), 'png'), png, 'image/png', `This browser would not copy the picture, so the frame of ${slated(shot)} was`); return; }
+  await sendOut(outName(slated(shot), 'png'), png, 'image/png', `Frame of ${slated(shot)}`);
 }
 
 // ---------- shot list ----------
@@ -5136,11 +5640,14 @@ async function ensureThumbs() {
   if (!RT.size) return;
   // Every frame on the list the same width: one an older build drew narrower (from the Cut's cards) is drawn again.
   const wide = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = u; });
-  const need = []; for (const s of S().shots) if (!A.T[s.id] || (await wide(A.T[s.id])) !== THUMB_W) need.push(s);
+  const scene = sceneSig(); let need = []; for (const s of S().shots) if (!A.T[s.id] || (await wide(A.T[s.id])) !== THUMB_W || (thumbSig.has(s.id) && thumbSig.get(s.id) !== frameSig(s, scene))) need.push(s);
+  while (thumbBusy) await sleep(30);
+  thumbBusy = true; // on the side, without moving the view; only where that cannot be done is the view borrowed
+  try { for (const s of [...need]) { toast(`Drawing the frame for ${s.name}`, 4000); for (let i = 0; i < 100 && !VW.sideReady(); i++) await sleep(30); const url = await sideFrame(s, THUMB_W, () => false); if (url) { setThumb(s, url, frameSig(s, scene)); need = need.filter((x) => x !== s); } } } catch (err) { console.warn('Shot picture:', err); } finally { thumbBusy = false; saveLocal(); }
   if (!need.length) return;
   const wasPlan = U.plan; if (wasPlan) VW.enterPlan(false); // remember the walking view, not the plan's, and go back to the plan after
   const keep = { look: U.look, sel: U.sel, t: U.t, keepShot: U.keepShot, p: cam.position.clone(), q: cam.quaternion.clone() };
-  for (const s of need) { toast(`Drawing the frame for ${s.name}`, 4000); enterLook(s.id); await settle(1600); grabThumb(); }
+  for (const s of need) { toast(`Drawing the frame for ${s.name}`, 4000); enterLook(s.id); await settle(1600); const url = grabFrame(); if (url) setThumb(s, url, frameSig(s, scene)); }
   U.look = keep.look && find('shot', keep.look) ? keep.look : null; U.sel = keep.sel && find(keep.sel.t, keep.sel.id) ? keep.sel : null; U.keepShot = keep.keepShot; U.t = keep.t;
   if (!U.look) { cam.position.copy(keep.p); cam.quaternion.copy(keep.q); }
   refresh();
@@ -5184,18 +5691,21 @@ async function openSheet() {
       planUrl ? [h('h2', null, 'Floor plan'), h('img', { src: planUrl, alt: 'Floor plan', style: { width: '100%', borderRadius: '3px' } })] : null,
       kitList().length ? [h('h2', null, 'People and kit'), h('p', { class: 'sub' }, 'Needed: the most in use at once (setups are shot one after another; an A and a B camera together count as one setup). Shots left out of the cut are not counted.'), h('table', null, h('tr', null, ['Item', 'Needed', 'Used in', 'Fit'].map((x) => h('th', null, x))), kitList().map((k) => h('tr', null, [k.line, String(k.n), k.uses ? `${pl(k.uses, 'shot')}: ${k.on.join(', ')}` : '', k.noFit ? '' : !RT.size ? 'Not checked: scan not loaded' : k.bad ? `${k.bad} touching the scan` : 'Clear'].map((x) => h('td', null, x)))))] : null,
       s.notes.length ? [h('h2', null, 'Location notes'), h('table', null, h('tr', null, ['Department', 'Note', 'Detail'].map((x) => h('th', null, x))), [...s.notes].sort((a, b) => a.cat.localeCompare(b.cat)).map((n) => h('tr', null, h('td', null, D.catById(n.cat).name), h('td', null, h('b', null, n.title)), h('td', { style: { whiteSpace: 'pre-wrap' } }, n.text))))] : null,
-      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Distance', 'Along floor', 'Rise'].map((x) => h('th', null, x))), s.measures.map((m) => { const a = V3(m.a), b = V3(m.b); return h('tr', null, [m.name, fmtLen(a.distanceTo(b)), fmtLen(Math.hypot(b.x - a.x, b.z - a.z)), fmtLen(Math.abs(b.y - a.y))].map((x) => h('td', null, x))); }))] : null,
+      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Measures', 'Along floor', 'Rise', 'Note'].map((x) => h('th', null, x))), s.measures.map((m) => { const r = MS.read(m); return h('tr', null, [m.name, MS.headline(r), r.kind === 'height' ? '' : fmtLen(r.level), fmtLen(Math.abs(r.rise)), r.kind === 'path' ? `${r.legs.length} legs, ${fmtLen(r.total)} in all` : r.kind === 'height' ? 'Straight up' : MS.slopeWord(r)].map((x) => h('td', null, x))); }))] : null,
       h('p', { class: 'sub', style: { marginTop: '24px' } }, 'Heights and distances are read from the scan. Verify critical clearances on site.')));
   el.hidden = false;
 }
-function exportCsv() {
+function shotCsv() {
   const rows = S().shots.map(shotRow);
-  if (!rows.length) return toast('No shots yet. Add a camera first.');
   const cols = [['slate', 'Slate'], ['name', 'Shot'], ['cam', 'A or B camera'], ['body', 'Camera'], ['lens', 'Lens'], ['tstop', 'Stop'], ['frame', 'Frame'], ['fps', 'Frame rate'], ['hfov', 'Horizontal view'], ['height', 'Lens height'], ['tilt', 'Tilt'], ['heading', 'Heading'], ['focus', 'Focus'], ['rig', 'Rig'], ['move', 'Move'], ['action', 'Action'], ['type', 'Shot type'], ['tech', 'Techniques'], ['grade', 'Colour as seen'], ['gradeBase', 'Colour, all shots'], ['gradeShot', 'Colour, this shot'], ['notes', 'Notes']];
-  const esc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const esc = (v) => `"${SCH.csvSafe(v).replace(/"/g, '""')}"`;
   // The mark at the front tells Excel the file is UTF-8, so degree signs and names in any script come through.
-  download(`${fileSafe(S().name)} shot list.csv`, String.fromCharCode(0xFEFF) + [cols.map((c) => esc(c[1])).join(','), ...rows.map((r) => cols.map((c) => esc(r[c[0]])).join(','))].join('\r\n'), 'text/csv;charset=utf-8');
-  toast('Shot list saved to your Downloads folder as a spreadsheet.', 4000);
+  return String.fromCharCode(0xFEFF) + [cols.map((c) => esc(c[1])).join(','), ...rows.map((r) => cols.map((c) => esc(r[c[0]])).join(','))].join('\r\n');
+}
+async function exportCsv() {
+  if (!S().shots.length) return toast('No shots yet. Add a camera first.');
+  await OUT.ready();
+  await sendOut(outName('shot list', 'csv'), shotCsv(), 'text/csv;charset=utf-8', 'Shot list', 'It opens in Excel, Numbers or Google Sheets.');
 }
 
 // ---------- the shooting day (Phase 4): where and when, the order to shoot the setups in, the day on the clock, the sun ----------
@@ -5294,14 +5804,12 @@ function dayDialog() {
   modal(h('div', { class: 'dlg wide day-dlg' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Plan'), h('h2', null, 'The shooting day'),
     h('p', { class: 'sub' }, 'The order to shoot the setups in, the day on the clock and where the sun is, worked out on this computer.'), body));
 }
-function saveDayCsv() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); download(`${fileSafe(S().name)} shooting day ${p.d.date}.csv`, SCH.scheduleCsv(p.day, p.order), 'text/csv;charset=utf-8'); toast('The shooting day saved to your Downloads folder as a spreadsheet.', 4000); }
-function saveDayIcs() {
-  const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.');
-  // A time zone the calendar can name exactly is only known for this computer's own; else floating times (the clock at the place).
-  const own = p.d.tz == null ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
-  download(`${fileSafe(S().name)} shooting day ${p.d.date}.ics`, SCH.scheduleIcs(p.day, { date: p.d.date, tz: own || null, title: dayTitle(p), location: placeLine(p.w), uidSeed: store.pid || S().name }), 'text/calendar;charset=utf-8');
-  toast('The shooting day saved to your Downloads folder as a calendar file. Open it to add the setups to your calendar.', 5000);
-}
+const dayCsv = (p) => SCH.scheduleCsv(p.day, p.order);
+// A time zone the calendar can name exactly is only known for this computer's own; else floating times (the clock at the place).
+const dayIcs = (p) => SCH.scheduleIcs(p.day, { date: p.d.date, tz: (p.d.tz == null ? Intl.DateTimeFormat().resolvedOptions().timeZone : null) || null, title: dayTitle(p), location: placeLine(p.w), uidSeed: store.pid || S().name });
+const dayFile = (p, ext) => outName(`shooting day ${p.d.date}`, ext, { date: '' }); // it has its own date
+async function saveDayCsv() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); await OUT.ready(); await sendOut(dayFile(p, 'csv'), dayCsv(p), 'text/csv;charset=utf-8', 'The shooting day', 'It opens in Excel, Numbers or Google Sheets.'); }
+async function saveDayIcs() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); await OUT.ready(); await sendOut(dayFile(p, 'ics'), dayIcs(p), 'text/calendar;charset=utf-8', 'The shooting day', 'Open it to add the setups to your calendar.', 6000); }
 function callSheet() {
   if (U.recording || sheetOpen()) return;
   const p = dayPlan(), s = S(), el = $('#sheet'), kit = kitList();
@@ -5374,17 +5882,16 @@ function matchSun(sh) {
 // The video is 24 frames a second, the shots in cut order, each as long as it plays on screen (editorial.js). The editor
 // links the MP4 from Export, Previs video, as the one source clip.
 function cutForEditor() {
-  const s = S(), tall = s.cut.size === 720 ? 720 : 1080;
-  return { title: s.name, movie: `${fileSafe(s.name)} previs.mp4`, fps: 24, start: '01:00:00:00', width: Math.round((tall * 16) / 9), height: tall,
+  const s = S(), z = videoFrame(cutShots());
+  return { title: s.name, movie: lastMovie && lastMovie.pid === store.pid ? lastMovie.name : outName('previs', 'mp4'), fps: 24, start: '01:00:00:00', width: z.W, height: z.H,
     shots: cutShots().map((sh) => ({ ...shotRow(sh), dur: screenDur(sh) })) };
 }
-function saveEditorial(kind) {
+const EDITORIAL = { edl: { what: 'cut', ext: 'edl', type: 'text/plain;charset=utf-8', name: 'The EDL', make: (c) => ED.edl(c) }, fcpxml: { what: 'cut', ext: 'fcpxml', type: 'application/xml;charset=utf-8', name: 'The Final Cut XML', make: (c) => ED.fcpxml(c) }, notes: { what: 'cut camera notes', ext: 'json', type: 'application/json', name: 'The camera notes', make: (c) => JSON.stringify(ED.sidecar(c), null, 2) } };
+async function saveEditorial(kind) {
   if (!cutShots().length) return toast('No shots in the cut yet.');
-  const c = cutForEditor(), base = `${fileSafe(S().name)} cut`;
-  if (kind === 'edl') download(`${base}.edl`, ED.edl(c), 'text/plain;charset=utf-8');
-  else if (kind === 'fcpxml') download(`${base}.fcpxml`, ED.fcpxml(c), 'application/xml;charset=utf-8');
-  else download(`${base} camera notes.json`, JSON.stringify(ED.sidecar(c), null, 2), 'application/json');
-  toast(`${kind === 'edl' ? 'The EDL' : kind === 'fcpxml' ? 'The Final Cut XML' : 'The camera notes'} saved to your Downloads folder. Link it to ${c.movie} from Export, Previs video.`, 5000);
+  const c = cutForEditor(), k = EDITORIAL[kind];
+  await OUT.ready();
+  await sendOut(outName(k.what, k.ext), k.make(c), k.type, k.name, `Link it to ${c.movie} from Export, Previs video.`);
 }
 
 // ---------- the practice room (practice.js) and the tutorial (tour.js) ----------
@@ -5485,12 +5992,15 @@ const TOUR_STEPS = [
     prep: async () => { if (!RT.size || U.look || tabNow() !== 'scene') await tourFree(); if (!$('#modal .libx:not(.pbx)')) openLibrary('People'); }, done: () => !modalOpen() && U.tool === 'place', auto: () => { closeModal(); armPlace('person'); } },
   { id: 'place', ch: 'scene', view: true, dock: 'bl', title: 'Put them in the scene', act: 'Click the floor where they should stand.', why: 'They land on the floor you click, facing you. The + beside People, on the left, does the same.',
     prep: async () => { if (U.tool === 'place' && !modalOpen()) return; await tourFree(); armPlace('person'); }, base: () => S().props.length, done: (b) => S().props.length > b, auto: () => { addProp('person', aheadOnFloor(3)); setTool('select'); } },
+  { id: 'drag', clear: true, ch: 'scene', view: true, dock: 'bl', title: 'Move them', act: `${touch ? 'Drag' : 'Press on and drag'} one of the coloured arrows.`, why: 'Red and green go along the floor, blue goes up. The bar over the view turns things, snaps to steps, and puts them back on the ground.',
+    prep: async () => { await tourThing(); IT.gizmo.mode = 'move'; invalidate(); }, base: () => (tourLast('props') || selected()).pos.slice(), done: (b) => { const p = tourLast('props'); return !!p && !press.down && !IT.gizmo.busy && Math.hypot(...p.pos.map((v, i) => v - b[i])) > 0.05; },
+    auto: () => { const p = tourLast('props'); if (p) { p.pos = [p.pos[0] + 0.6, p.pos[1], p.pos[2]]; commit(); refresh(); } } },
   { id: 'settings', clear: true, ch: 'scene', title: 'Change something', act: () => { const f = fieldOf('#right', 'Pose'); return f && f.offsetParent ? 'Now choose another Pose.' : innerWidth > 640 ? 'On the right, open Body, then choose another Pose.' : 'Open Body, then choose another Pose.'; }, why: () => (innerWidth > 640 ? 'Whatever you select shows its settings on the right. Click anything in the view, or in the list on the left, to select it.' : 'Whatever you select shows its settings under the lists. Tap anything in the view, or its name in a list, to select it.'),
     target: () => fieldOf('#right', 'Pose') && fieldOf('#right', 'Pose').offsetParent ? fieldOf('#right', 'Pose') : byText('#right .grp > h4', /^Body/), prep: tourThing, base: () => JSON.stringify(S().props), done: (b) => JSON.stringify(S().props) !== b && !press.down,
     auto: () => { const p = U.sel && find('prop', U.sel.id); if (p) { p.p.pose = p.p.pose === 'sit' ? 'stand' : 'sit'; commit(); refresh(); } } },
   { id: 'undo', ch: 'scene', title: 'Changed your mind?', act: 'Click Undo.', why: 'Every change can be taken back, one step at a time. Redo is beside it.',
     target: () => $('#barRight button[title^="Undo"]'), prep: async () => { await tourFree(); if (!canUndo()) await tourThing(); }, base: () => edits.n, done: (b) => edits.n > b && canRedo(), auto: () => undo() },
-  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. Note, beside it, pins a note for the crew to a spot.',
+  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. The bar over the view also measures a height, or a path and the area inside it.',
     target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: tourFree, base: () => S().measures.length, done: (b) => S().measures.length > b,
     auto: () => { const a = aheadOnFloor(2.5), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: a.clone().addScaledVector(r, 1.5).toArray() }; S().measures.push(m); commit(); select('measure', m.id); setTool('select'); } },
   { id: 'camera', clear: true, ch: 'shots', title: 'Your first shot', act: 'Find a view you like, then click Add a camera here.', why: 'The view you are in becomes a camera, with a real body and lens.',
@@ -5519,7 +6029,7 @@ const TOUR_STEPS = [
     target: () => fieldOf('#cutside', 'Exposure'), prep: async () => { await tourCut(); if (ui.cutSide === false) setCutSide(true); }, base: gradeNow, done: (b) => gradeNow() !== b && !press.down && !gradeWait,
     auto: () => { const i = $('#cutside .f input[type=range]'); i.value = Number(i.value) > 0.2 ? 0 : 0.5; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); } },
   { id: 'export', ch: 'out', title: 'Give it to the crew', act: 'Click Export.', why: 'Everything the crew needs comes from here.', target: () => byText('#barRight .btn', /^Export$/), prep: async () => { await tourShot(); tourScene(); }, done: () => !!$('#modal .xp'), auto: () => exportDialog() },
-  { id: 'exported', ch: 'out', dock: 'br', title: 'What you can take', act: 'Have a look, then close it with the cross.', why: 'The previs video, the shot list to print, the shooting day, an edit list, the floor plan and single frames. Files go to your Downloads folder.',
+  { id: 'exported', ch: 'out', dock: 'br', title: 'What you can take', act: 'Have a look, then close it with the cross.', why: 'At the top you choose the folder and the file names. Below: the video, a web page to send to anyone, a storyboard, the shot list, and all of it in one crew pack. Each can be shared from here.',
     target: () => $('#modal .dlg > .x'), prep: () => { if (!$('#modal .xp')) { tourScene(); exportDialog(); } }, done: () => !modalOpen(), auto: () => closeModal() },
   { id: 'file', ch: 'out', title: 'Your projects', act: 'Click File.', why: () => `Your work saves itself, ${storeWhere()}. File has your recent projects, earlier versions, and a copy to send to someone.`, hold: 2800,
     target: () => $('#barRight [data-menu=file]'), prep: tourRoom, done: () => !!menu.close && !settingsOpen(), auto: () => fileMenu($('#barRight [data-menu=file]')) },
@@ -5583,11 +6093,14 @@ const booted = (async () => {
   }
 })();
 window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, pbSettled: async () => { while (pbBusy) await pbBusy; }, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
+Object.assign(window.__techvis, { MS, measPath }); // measuring (test/measure.mjs)
+Object.assign(window.__techvis, { grabFrame, sideFrame, drawThumbs, thumbsDue, thumbSig }); // shot pictures (test/thumbs.mjs)
 Object.assign(window.__techvis, { exportAllProjects, bringInDialog, readProjectFiles, browserLeft, restoreAssets }); // moving projects (Phase 2.4)
 Object.assign(window.__techvis, { reportError, localErrors }); // errors (Phase 2.6)
 Object.assign(window.__techvis, { commit, presence, followNewer, reloadInPlace, MG, reviewDialog, loadReview }); // working together (Phase 4)
 Object.assign(window.__techvis, { convertOnServer, convJobs, loadConverted, renderSrvWork, serverStill });
 Object.assign(window.__techvis, { dayDialog, dayPlan, sunFor, matchSun, callSheet, cutForEditor, saveEditorial, drawSun, sunMark, sunInfo: () => sunInfo, SUN, SCH, ED }); // the shooting day and the cut for an editor (Phase 4)
+Object.assign(window.__techvis, { OUT, madeWindow, passOn, makeVideos, makeBoard, makeStills, makeWebPage, crewPack, videoFrame, videoBits, outName, storyboard, webPage, saveMeasures }); // Export (1.0.3)
 Object.assign(window.__techvis, { exportCut, cutShots, loadServerScan, fetchServerScans, sendScanToServer, serverLoading: () => serverScans.busy > 0 || serverScans.up.size > 0 }); // the server (1.0.2)
 Object.assign(window.__techvis, { tour, openPractice, practiceFile, TG }); // the tutorial (test/tour.mjs)
 Object.assign(window.__techvis, { store, storeSave, flush, booted, frameSplit, calibrate, choose, recentDialog, versionsDialog, openStored, ST, edits, newPid }); // the project store (1.0.2)

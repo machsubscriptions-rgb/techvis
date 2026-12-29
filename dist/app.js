@@ -7621,7 +7621,7 @@ void main() {
             ${B}.index, ${B}.center, ${B}.xxyyzz, ${B}.xyxzyz
           );
         }
-      `)}}).outputs.covsplat}var S4={box:new dg(new M(-1,-1,-1),new M(1,1,1)),density:100,fallDirection:new M(-1,-3,1).normalize(),fallVelocity:.02,wanderScale:.04,wanderVariance:2,color1:new MA(1,1,1),color2:new MA(.5,.5,1),minScale:.001,maxScale:.005,anisoScale:new M(1,1,1)},d4={box:new dg(new M(-2,-1,-2),new M(2,5,2)),density:10,fallDirection:new M(0,-1,0),fallVelocity:2,wanderScale:.1,wanderVariance:1,color1:new MA(1,1,1),color2:new MA(.25,.25,.5),minScale:.005,maxScale:.01,anisoScale:new M(.1,1,.1)};var _w={w:"wrist",t0:"thumb-metacarpal",t1:"thumb-phalanx-proximal",t2:"thumb-phalanx-distal",t3:"thumb-tip",i0:"index-finger-metacarpal",i1:"index-finger-phalanx-proximal",i2:"index-finger-phalanx-intermediate",i3:"index-finger-phalanx-distal",i4:"index-finger-tip",m0:"middle-finger-metacarpal",m1:"middle-finger-phalanx-proximal",m2:"middle-finger-phalanx-intermediate",m3:"middle-finger-phalanx-distal",m4:"middle-finger-tip",r0:"ring-finger-metacarpal",r1:"ring-finger-phalanx-proximal",r2:"ring-finger-phalanx-intermediate",r3:"ring-finger-phalanx-distal",r4:"ring-finger-tip",p0:"pinky-finger-metacarpal",p1:"pinky-finger-phalanx-proximal",p2:"pinky-finger-phalanx-intermediate",p3:"pinky-finger-phalanx-distal",p4:"pinky-finger-tip"},Ti=Object.keys(_w),Zb=Ti.reduce((g,A)=>g+1,0),Xb={w:0,t0:1,t1:2,t2:3,t3:4,i0:5,i1:6,i2:7,i3:8,i4:9,m0:10,m1:11,m2:12,m3:13,m4:14,r0:15,r1:16,r2:17,r3:18,r4:19,p0:20,p1:21,p2:22,p3:23,p4:24},Md={w:.02,t0:.015,t1:.012,t2:.0105,t3:.0085,i0:.022,i1:.012,i2:.0085,i3:.0075,i4:.0065,m0:.021,m1:.012,m2:.008,m3:.0075,m4:.0065,r0:.019,r1:.011,r2:.0075,r3:.007,r4:.006,p0:.012,p1:.01,p2:.007,p3:.0065,p4:.0055},_b=[["w","t0","t1","t2","t3"],["w","i0","i1","i2","i3","i4"],["w","m0","m1","m2","m3","m4"],["w","r0","r1","r2","r3","r4"],["w","p0","p1","p2","p3","p4"]],zb=[[8,10,8,6],[8,19,14,8,6],[8,19,14,8,6],[8,19,14,8,6],[8,19,14,8,6]],jb=["t3","i4","m4","r4","p4"],$b=["i4","m4","r4","p4"],bi=(function(g){return g.left="left",g.right="right",g})({}),Aq=Object.keys(bi);var Iq=1/5;var gq=(g,A)=>g.leftIsHand?new M:new M(g.left?.axes[2]??0,(g.left?.buttons[0].value??0)-(g.left?.buttons[1].value??0),g.left?.axes[3]??0),Qq=(g,A)=>g.rightIsHand?new M:new M(g.right?.axes[2]??0,0,0),Cq=(g,A)=>g.rightIsHand?!1:g.right?.buttons[0]?.pressed??!1,Bq=(g,A)=>g.rightIsHand?!1:g.right?.buttons[1]?.pressed??!1,Eq=/Quest|OculusBrowser|VisionOS|XRBrowser|Pico|Lynx|MagicLeap/i;function iq(){let g=navigator.userAgent??"";if(Eq.test(g))return!1;if(/Android/i.test(g)||/Mobile/i.test(g))return!0;let A=navigator.userAgentData;return A&&typeof A.mobile=="boolean"?A.mobile:!1}var G4=class QF{constructor(A){this.lastControllersUpdate=0,this.hands=[],this.renderer=A.renderer,this.xr=navigator.xr,this.mode="initializing",this.onEnterXr=A.onEnterXr,this.onExitXr=A.onExitXr,this.enableHands=A.enableHands??!1,this.controllers=A.controllers,Promise.resolve().then(()=>{if(!this.xr){this.mode="not_supported";return}if(!A.allowMobileXr&&iq()){this.mode="not_supported";return}this.enableHands&&(this.hands=[new Nd(bi.left),new Nd(bi.right)]);let I,Q;if(A.element?I=A.element:A.elementId?I=document.getElementById(A.elementId)??void 0:(I=QF.createButton(),Q=A.button==null||typeof A.button=="boolean"?{}:A.button),!I)throw new Error("No element or button provided");I.style.display="none",I.classList.add("hidden"),this.button=Q,this.element=I;let C=A.onMouseLeaveOpacity?.toString();return C!==void 0&&(I.addEventListener("mouseleave",()=>{I.style.opacity=C}),I.addEventListener("mouseenter",()=>{I.style.opacity=""})),this.initializeXr(A)}).then(()=>A.onReady?.(this.mode!=="not_supported")).catch(I=>{alert(`Error initializing SparkXr: ${I}`)})}async initializeXr(A){if(!this.xr||!this.element)return;let I=this.element,Q={vr:["immersive-vr"],ar:["immersive-ar"],arvr:["immersive-ar","immersive-vr"],vrar:["immersive-vr","immersive-ar"]}[A.mode??"vrar"];if(!Q)throw new Error(`Invalid mode: ${A.mode}`);let C=null;for(let e of Q)if(await this.xr.isSessionSupported(e)){C=e;break}if(!C){this.mode="not_supported";return}this.mode=C;let B=A.referenceSpaceType??"local";this.renderer.xr.enabled=!0,this.renderer.xr.setReferenceSpaceType(B),A.fixedFoveation!==void 0&&this.renderer.xr.setFoveation(A.fixedFoveation);let E=A.frameBufferScaleFactor??.5;this.renderer.xr.setFramebufferScaleFactor(E);let i=A.sessionInit?.optionalFeatures??[];A.enableHands&&i.push("hand-tracking");let t=A.sessionInit?.requiredFeatures??[];t.push(B),this.sessionInit={...A.sessionInit,optionalFeatures:i,requiredFeatures:t},I.addEventListener("click",()=>{this.toggleXr()}),this.updateElement()}async toggleXr(){if(!(!this.xr||!this.sessionInit))if(this.session)this.session.end();else try{let A=this.mode,I=await this.xr.requestSession(A,this.sessionInit);this.session=I;let Q=()=>{I?.removeEventListener("end",Q),I?.removeEventListener("visibilitychange",B),this.session=void 0,this.updateElement(),this.onExitXr?.()},C=I.visibilityState,B=()=>{I?.visibilityState==="visible-blurred"&&C==="visible"&&I?.end(),C=I?.visibilityState};return this.session?.addEventListener("end",Q),this.session?.addEventListener("visibilitychange",B),await this.renderer.xr.setSession(this.session),this.onEnterXr?.()}catch(A){console.error("Error requesting XR session",A);return}}updateElement(){let A=this.mode,I=this.element;if(I){I.style.display="",I.classList.remove("hidden");let Q=typeof this.button=="boolean"?{}:this.button;if(Q){if(this.session){let C=(A==="immersive-vr"?Q.exitVrHtml:Q.exitArHtml)??Q.exitXrHtml,B=(A==="immersive-vr"?Q.exitVrText:Q.exitArText)??Q.exitXrText;C?I.innerHTML=C:B?I.textContent=B:I.textContent=A==="immersive-vr"?"EXIT VR":"EXIT AR"}else{let C=(A==="immersive-vr"?Q.enterVrHtml:Q.enterArHtml)??Q.enterXrHtml,B=(A==="immersive-vr"?Q.enterVrText:Q.enterArText)??Q.enterXrText;C?I.innerHTML=C:B?I.textContent=B:I.textContent=A==="immersive-vr"?"ENTER VR":"ENTER AR"}I.style.display=""}}}static createButton(){let A=document.createElement("button");return Object.assign(A.style,{position:"absolute",bottom:"20px",left:"50%",transform:"translateX(-50%)",padding:"40px 40px",border:"2px solid #fff",borderRadius:"16px",background:"rgba(0,0,0,0.1)",color:"#fff",font:"bold 28px sans-serif",textAlign:"center",userSelect:"none",zIndex:"999"}),document.body.appendChild(A),A}xrSupported(){return!!this.xr}static{this.JointEnum=_w}static{this.JOINT_IDS=Ti}static{this.NUM_JOINTS=Zb}static{this.JOINT_INDEX=Xb}static{this.JOINT_RADIUS=Md}static{this.JOINT_SEGMENTS=_b}static{this.JOINT_SEGMENT_STEPS=zb}static{this.JOINT_TIPS=jb}static{this.FINGER_TIPS=$b}static{this.Hand=bi}static{this.HANDS=Aq}left(){return this.hands[0]}right(){return this.hands[1]}updateControllers(A){let I=A.parent,Q=performance.now(),C=(Q-(this.lastControllersUpdate||Q))/1e3;this.lastControllersUpdate=Q;let B={};for(let e of this.renderer.xr.getSession()?.inputSources??[]){let s=e.gamepad;s&&(e.handedness==="left"||e.handedness==="right")&&(B[e.handedness]=s,e.handedness==="left"?B.leftIsHand=!!e.hand:e.handedness==="right"&&(B.rightIsHand=!!e.hand))}let E=(this.controllers?.getRotate??Qq)(B,this);if(E.multiply(new M(this.controllers?.rotateSpeed??4,this.controllers?.rotateSpeed??4,this.controllers?.rollSpeed??2)),E.manhattanLength()>0){E.multiplyScalar(C);let e=new ug(-E.y,-E.x,E.z,"YXZ"),s=new xA().setFromEuler(e),o=A.getWorldPosition(new M);I.parent?.worldToLocal(o),I.position.sub(o),I.position.applyQuaternion(s),I.position.add(o),I.quaternion.premultiply(s)}let i=(this.controllers?.getMove??gq)(B,this),t=this.controllers?.moveSpeed??1;(this.controllers?.getFast??Cq)(B,this)&&(t*=5),(this.controllers?.getSlow??Bq)(B,this)&&(t*=Iq),this.controllers?.moveHeading?i.applyQuaternion(A.quaternion):this.controllers?.moveDirection&&(kr.setFromQuaternion(A.quaternion,"YXZ"),kr.x=0,kr.z=0,Fd.setFromEuler(kr),i.applyQuaternion(Fd)),i.applyQuaternion(I.quaternion),i.multiplyScalar(C*t),I.position.add(i)}updateHands({xrFrame:A}){let I=this.renderer.xr.getSession();if(!I)return;let Q=this.renderer.xr.getReferenceSpace();if(Q&&A.getJointPose){for(let C of this.hands)C&&(C.lastJoints=C.joints,C.joints=void 0);for(let C of I.inputSources){if(!C.hand)continue;let B=C.handedness,E=this.hands[B===bi.left?0:1];if(E)for(let i of Ti){let t=C.hand.get(_w[i]);if(t){let e=A.getJointPose(t,Q);if(e){let{position:s,orientation:o}=e.transform;E.joints||(E.joints={}),E.joints[i]={position:new M(s.x,s.y,s.z),quaternion:new xA(o.x,o.y,o.z,o.w),radius:Md[i]}}}}}}}makeJointSplats(A){let I=new tq(A);return I.onFrame=()=>{let Q=this.hands[A===bi.left?0:1]?.joints;I.updateJoints(Q)},I}snapshotHands(A){return{time:A,hands:[this.hands[0]?.snapshotJoints(),this.hands[1]?.snapshotJoints()]}}},Jw=g=>Math.round(g*1e4)/1e4,kr=new ug(0,0,0,"YXZ"),Fd=new xA,k4=new xA;var Nd=class CF{constructor(A){this.hand=A}static newFromSnapshot(A,I){let Q=new CF(A);Q.joints={};for(let C of Ti){let B=I[C];B&&(Q.joints[C]={position:new M(B.pos[0],B.pos[1],B.pos[2]),quaternion:new xA(B.quat[0],B.quat[1],B.quat[2],B.quat[3]),radius:B.radius})}return Q}valid(){return!!this.joints}snapshotJoints(){if(!this.joints)return;let A={};for(let I of Ti){let Q=this.joints[I];Q&&(A[I]={pos:Q.position.toArray().map(Jw),quat:Q.quaternion.toArray().map(Jw),radius:Jw(Q.radius)})}return A}toFlatArray(){if(!this.joints)return;let A=new Float32Array(176);A[0]=this.hand===bi.left?0:1;let I=1;for(let Q of Ti){let C=this.joints[Q];C&&(A[I]=C.position.x,A[I+1]=C.position.y,A[I+2]=C.position.z,A[I+3]=C.quaternion.x,A[I+4]=C.quaternion.y,A[I+5]=C.quaternion.z,A[I+6]=C.quaternion.w),I+=7}return A}};var tq=class extends yB{constructor(g){super({}),this.scratchCenter=new M,this.scratchQuat=new xA(0,0,0,1),this.scratchScales=new M().setScalar(.01),this.scratchColor=new MA(1,1,1),this.hand=g}updateJoints(g){if(this.visible=!1,!g||!this.packedSplats)return;this.visible=!0;let A=0;for(let I of Ti){let Q=g[I];Q&&(this.scratchCenter.copy(Q.position),this.scratchQuat.copy(Q.quaternion),this.scratchScales.set(Q.radius,.75*Q.radius,1.5*Q.radius),this.packedSplats.setSplat(A,this.scratchCenter,this.scratchScales,this.scratchQuat,.75,this.scratchColor),A+=1)}this.packedSplats.numSplats=A,this.packedSplats.needsUpdate=!0,this.numSplats=A,this.updateVersion()}};var R4={KeyW:new M(0,0,-1),KeyS:new M(0,0,1),KeyA:new M(-1,0,0),KeyD:new M(1,0,0),KeyE:new M(0,1,0),KeyQ:new M(0,-1,0)},M4={ArrowUp:new M(0,0,-1),ArrowDown:new M(0,0,1),ArrowLeft:new M(-1,0,0),ArrowRight:new M(1,0,0),PageUp:new M(0,1,0),PageDown:new M(0,-1,0)};new M(0,0,1),new M(0,0,-1);var F4={Home:new M(0,-1,0),End:new M(0,1,0),Insert:new M(-1,0,0),Delete:new M(1,0,0)},N4=new M(0,1,0);var ji=new hE,pg=new M,YE=new M,hg=new xA,yF={X:new M(1,0,0),Y:new M(0,1,0),Z:new M(0,0,1)},k0={type:"change"},lF={type:"mouseDown",mode:null},SF={type:"mouseUp",mode:null},dF={type:"objectChange"},$r=class extends Ss{constructor(A,I=null){super(void 0,I);let Q=new M0(this);this._root=Q;let C=new F0;this._gizmo=C,Q.add(C);let B=new N0;this._plane=B,Q.add(B);let E=this;function i(l,S){let d=S;Object.defineProperty(E,l,{get:function(){return d!==void 0?d:S},set:function(G){d!==G&&(d=G,B[l]=G,C[l]=G,E.dispatchEvent({type:l+"-changed",value:G}),E.dispatchEvent(k0))}}),E[l]=S,B[l]=S,C[l]=S}i("camera",A),i("object",void 0),i("enabled",!0),i("axis",null),i("mode","translate"),i("translationSnap",null),i("rotationSnap",null),i("scaleSnap",null),i("space","world"),i("size",1),this.viewport=null,i("dragging",!1),i("showX",!0),i("showY",!0),i("showZ",!0),i("showXY",!0),i("showYZ",!0),i("showXZ",!0),i("showXYZE",!0),i("showE",!0),i("minX",-1/0),i("maxX",1/0),i("minY",-1/0),i("maxY",1/0),i("minZ",-1/0),i("maxZ",1/0);let t=new M,e=new M,s=new xA,o=new xA,a=new M,n=new xA,D=new M,h=new M,r=new M,c=0,w=new M;i("worldPosition",t),i("worldPositionStart",e),i("worldQuaternion",s),i("worldQuaternionStart",o),i("cameraPosition",a),i("cameraQuaternion",n),i("pointStart",D),i("pointEnd",h),i("rotationAxis",r),i("rotationAngle",c),i("eye",w),this._offset=new M,this._startNorm=new M,this._endNorm=new M,this._cameraScale=new M,this._parentPosition=new M,this._parentQuaternion=new xA,this._parentQuaternionInv=new xA,this._parentScale=new M,this._worldScaleStart=new M,this._worldQuaternionInv=new xA,this._worldScale=new M,this._positionStart=new M,this._quaternionStart=new xA,this._scaleStart=new M,this._getPointer=cq.bind(this),this._onPointerDown=wq.bind(this),this._onPointerHover=hq.bind(this),this._onPointerMove=yq.bind(this),this._onPointerUp=lq.bind(this),I!==null&&this.connect(I)}connect(A){super.connect(A),this.domElement.addEventListener("pointerdown",this._onPointerDown),this.domElement.addEventListener("pointermove",this._onPointerHover),this.domElement.addEventListener("pointerup",this._onPointerUp),this.domElement.style.touchAction="none"}disconnect(){this.domElement.removeEventListener("pointerdown",this._onPointerDown),this.domElement.removeEventListener("pointermove",this._onPointerHover),this.domElement.removeEventListener("pointermove",this._onPointerMove),this.domElement.removeEventListener("pointerup",this._onPointerUp),this.domElement.style.touchAction=""}getHelper(){return this._root}pointerHover(A){if(this.object===void 0||this.dragging===!0)return;A!==null&&ji.setFromCamera(A,this.camera);let I=R0(this._gizmo.picker[this.mode],ji);I?this.axis=I.object.name:this.axis=null}pointerDown(A){if(!(this.object===void 0||this.dragging===!0||A!=null&&A.button!==0)&&this.axis!==null){A!==null&&ji.setFromCamera(A,this.camera);let I=R0(this._plane,ji,!0);I&&(this.object.updateMatrixWorld(),this.object.parent.updateMatrixWorld(),this._positionStart.copy(this.object.position),this._quaternionStart.copy(this.object.quaternion),this._scaleStart.copy(this.object.scale),this.object.matrixWorld.decompose(this.worldPositionStart,this.worldQuaternionStart,this._worldScaleStart),this.pointStart.copy(I.point).sub(this.worldPositionStart)),this.dragging=!0,lF.mode=this.mode,this.dispatchEvent(lF)}}pointerMove(A){let I=this.axis,Q=this.mode,C=this.object,B=this.space;if(Q==="scale"?B="local":(I==="E"||I==="XYZE"||I==="XYZ")&&(B="world"),C===void 0||I===null||this.dragging===!1||A!==null&&A.button!==-1)return;A!==null&&ji.setFromCamera(A,this.camera);let E=R0(this._plane,ji,!0);if(E){if(this.pointEnd.copy(E.point).sub(this.worldPositionStart),Q==="translate")this._offset.copy(this.pointEnd).sub(this.pointStart),B==="local"&&I!=="XYZ"&&this._offset.applyQuaternion(this._worldQuaternionInv),I.indexOf("X")===-1&&(this._offset.x=0),I.indexOf("Y")===-1&&(this._offset.y=0),I.indexOf("Z")===-1&&(this._offset.z=0),B==="local"&&I!=="XYZ"?this._offset.applyQuaternion(this._quaternionStart).divide(this._parentScale):this._offset.applyQuaternion(this._parentQuaternionInv).divide(this._parentScale),C.position.copy(this._offset).add(this._positionStart),this.translationSnap&&(B==="local"&&(C.position.applyQuaternion(hg.copy(this._quaternionStart).invert()),I.search("X")!==-1&&(C.position.x=Math.round(C.position.x/this.translationSnap)*this.translationSnap),I.search("Y")!==-1&&(C.position.y=Math.round(C.position.y/this.translationSnap)*this.translationSnap),I.search("Z")!==-1&&(C.position.z=Math.round(C.position.z/this.translationSnap)*this.translationSnap),C.position.applyQuaternion(this._quaternionStart)),B==="world"&&(C.getWorldPosition(pg),I.search("X")!==-1&&(pg.x=Math.round(pg.x/this.translationSnap)*this.translationSnap),I.search("Y")!==-1&&(pg.y=Math.round(pg.y/this.translationSnap)*this.translationSnap),I.search("Z")!==-1&&(pg.z=Math.round(pg.z/this.translationSnap)*this.translationSnap),C.position.copy(C.parent.worldToLocal(pg)))),C.position.x=Math.max(this.minX,Math.min(this.maxX,C.position.x)),C.position.y=Math.max(this.minY,Math.min(this.maxY,C.position.y)),C.position.z=Math.max(this.minZ,Math.min(this.maxZ,C.position.z));else if(Q==="scale"){if(I.search("XYZ")!==-1){let i=this.pointEnd.length()/this.pointStart.length();this.pointEnd.dot(this.pointStart)<0&&(i*=-1),YE.set(i,i,i)}else pg.copy(this.pointStart),YE.copy(this.pointEnd),pg.applyQuaternion(this._worldQuaternionInv),YE.applyQuaternion(this._worldQuaternionInv),YE.divide(pg),I.search("X")===-1&&(YE.x=1),I.search("Y")===-1&&(YE.y=1),I.search("Z")===-1&&(YE.z=1);C.scale.copy(this._scaleStart).multiply(YE),this.scaleSnap&&(I.search("X")!==-1&&(C.scale.x=Math.round(C.scale.x/this.scaleSnap)*this.scaleSnap||this.scaleSnap),I.search("Y")!==-1&&(C.scale.y=Math.round(C.scale.y/this.scaleSnap)*this.scaleSnap||this.scaleSnap),I.search("Z")!==-1&&(C.scale.z=Math.round(C.scale.z/this.scaleSnap)*this.scaleSnap||this.scaleSnap))}else if(Q==="rotate"){this._offset.copy(this.pointEnd).sub(this.pointStart);let i=20/this.worldPosition.distanceTo(pg.setFromMatrixPosition(this.camera.matrixWorld)),t=!1;I==="XYZE"?(this.rotationAxis.copy(this._offset).cross(this.eye).normalize(),this.rotationAngle=this._offset.dot(pg.copy(this.rotationAxis).cross(this.eye))*i):(I==="X"||I==="Y"||I==="Z")&&(this.rotationAxis.copy(yF[I]),pg.copy(yF[I]),B==="local"&&pg.applyQuaternion(this.worldQuaternion),pg.cross(this.eye),pg.length()===0?t=!0:this.rotationAngle=this._offset.dot(pg.normalize())*i),(I==="E"||t)&&(this.rotationAxis.copy(this.eye),this.rotationAngle=this.pointEnd.angleTo(this.pointStart),this._startNorm.copy(this.pointStart).normalize(),this._endNorm.copy(this.pointEnd).normalize(),this.rotationAngle*=this._endNorm.cross(this._startNorm).dot(this.eye)<0?1:-1),this.rotationSnap&&(this.rotationAngle=Math.round(this.rotationAngle/this.rotationSnap)*this.rotationSnap),B==="local"&&I!=="E"&&I!=="XYZE"?(C.quaternion.copy(this._quaternionStart),C.quaternion.multiply(hg.setFromAxisAngle(this.rotationAxis,this.rotationAngle)).normalize()):(this.rotationAxis.applyQuaternion(this._parentQuaternionInv),C.quaternion.copy(hg.setFromAxisAngle(this.rotationAxis,this.rotationAngle)),C.quaternion.multiply(this._quaternionStart).normalize())}this.dispatchEvent(k0),this.dispatchEvent(dF)}}pointerUp(A){A!==null&&A.button!==0||(this.dragging&&this.axis!==null&&(SF.mode=this.mode,this.dispatchEvent(SF)),this.dragging=!1,this.axis=null)}dispose(){this.disconnect(),this._root.dispose()}attach(A){return this.object=A,this._root.visible=!0,this}detach(){return this.object=void 0,this.axis=null,this._root.visible=!1,this}reset(){this.enabled&&this.dragging&&(this.object.position.copy(this._positionStart),this.object.quaternion.copy(this._quaternionStart),this.object.scale.copy(this._scaleStart),this.dispatchEvent(k0),this.dispatchEvent(dF),this.pointStart.copy(this.pointEnd))}getRaycaster(){return ji}getMode(){return this.mode}setMode(A){this.mode=A}setTranslationSnap(A){this.translationSnap=A}setRotationSnap(A){this.rotationSnap=A}setScaleSnap(A){this.scaleSnap=A}setSize(A){this.size=A}setSpace(A){this.space=A}setColors(A,I,Q,C){let B=this._gizmo.materialLib;B.xAxis.color.set(A),B.yAxis.color.set(I),B.zAxis.color.set(Q),B.active.color.set(C),B.xAxisTransparent.color.set(A),B.yAxisTransparent.color.set(I),B.zAxisTransparent.color.set(Q),B.activeTransparent.color.set(C),B.xAxis._color&&B.xAxis._color.set(A),B.yAxis._color&&B.yAxis._color.set(I),B.zAxis._color&&B.zAxis._color.set(Q),B.active._color&&B.active._color.set(C),B.xAxisTransparent._color&&B.xAxisTransparent._color.set(A),B.yAxisTransparent._color&&B.yAxisTransparent._color.set(I),B.zAxisTransparent._color&&B.zAxisTransparent._color.set(Q),B.activeTransparent._color&&B.activeTransparent._color.set(C)}};function cq(g){if(this.domElement.ownerDocument.pointerLockElement)return{x:0,y:0,button:g.button};{let A=this.domElement.getBoundingClientRect(),I=this.viewport,Q,C,B,E;return I!==null?(Q=I.x,C=A.height-I.y-I.w,B=I.z,E=I.w):(Q=0,C=0,B=A.width,E=A.height),{x:(g.clientX-A.left-Q)/B*2-1,y:-(g.clientY-A.top-C)/E*2+1,button:g.button}}}function hq(g){if(this.enabled)switch(g.pointerType){case"mouse":case"pen":this.pointerHover(this._getPointer(g));break}}function wq(g){this.enabled&&(document.pointerLockElement||this.domElement.setPointerCapture(g.pointerId),this.domElement.addEventListener("pointermove",this._onPointerMove),this.pointerHover(this._getPointer(g)),this.pointerDown(this._getPointer(g)))}function yq(g){this.enabled&&this.pointerMove(this._getPointer(g))}function lq(g){this.enabled&&(this.domElement.releasePointerCapture(g.pointerId),this.domElement.removeEventListener("pointermove",this._onPointerMove),this.pointerUp(this._getPointer(g)))}function R0(g,A,I){let Q=A.intersectObject(g,!0);for(let C=0;C<Q.length;C++)if(Q[C].object.visible||I)return Q[C];return!1}var Xr=new ug,Cg=new M(0,1,0),GF=new M(0,0,0),kF=new HA,_r=new xA,jr=new xA,GB=new M,AD=new HA,Uo=new M(1,0,0),$i=new M(0,1,0),Lo=new M(0,0,1),zr=new M,po=new M,Jo=new M,M0=class extends YI{constructor(A){super(),this.isTransformControlsRoot=!0,this.controls=A,this.visible=!1}updateMatrixWorld(A){let I=this.controls;I.object!==void 0&&(I.object.updateMatrixWorld(),I.object.parent===null?console.error("TransformControls: The attached 3D object must be a part of the scene graph."):I.object.parent.matrixWorld.decompose(I._parentPosition,I._parentQuaternion,I._parentScale),I.object.matrixWorld.decompose(I.worldPosition,I.worldQuaternion,I._worldScale),I._parentQuaternionInv.copy(I._parentQuaternion).invert(),I._worldQuaternionInv.copy(I.worldQuaternion).invert()),I.camera.updateMatrixWorld(),I.camera.matrixWorld.decompose(I.cameraPosition,I.cameraQuaternion,I._cameraScale),I.camera.isOrthographicCamera?I.camera.getWorldDirection(I.eye).negate():I.eye.copy(I.cameraPosition).sub(I.worldPosition).normalize(),this.parent&&(AD.copy(this.parent.matrixWorld).invert(),AD.decompose(this.position,this.quaternion,this.scale)),super.updateMatrixWorld(A)}dispose(){this.traverse(function(A){A.geometry&&A.geometry.dispose(),A.material&&A.material.dispose()})}},F0=class extends YI{constructor(){super(),this.isTransformControlsGizmo=!0,this.type="TransformControlsGizmo";let A=new ZQ({depthTest:!1,depthWrite:!1,fog:!1,toneMapped:!1,transparent:!0}),I=new sC({depthTest:!1,depthWrite:!1,fog:!1,toneMapped:!1,transparent:!0}),Q=A.clone();Q.opacity=.15;let C=I.clone();C.opacity=.5;let B=A.clone();B.color.setHex(16711680);let E=A.clone();E.color.setHex(65280);let i=A.clone();i.color.setHex(255);let t=A.clone();t.color.setHex(16711680),t.opacity=.5;let e=A.clone();e.color.setHex(65280),e.opacity=.5;let s=A.clone();s.color.setHex(255),s.opacity=.5;let o=A.clone();o.opacity=.25;let a=A.clone();a.color.setHex(16776960),a.opacity=.25;let n=A.clone();n.color.setHex(16776960);let D=A.clone();D.color.setHex(7895160),this.materialLib={xAxis:B,yAxis:E,zAxis:i,active:n,xAxisTransparent:t,yAxisTransparent:e,zAxisTransparent:s,activeTransparent:a};let h=new Gg(0,.04,.1,12);h.translate(0,.05,0);let r=new Eg(.08,.08,.08);r.translate(0,.04,0);let c=new PI;c.setAttribute("position",new kI([0,0,0,1,0,0],3));let w=new Gg(.0075,.0075,.5,3);w.translate(0,.25,0);function l(P,b){let q=new UC(P,.0075,3,64,b*Math.PI*2);return q.rotateY(Math.PI/2),q.rotateX(Math.PI/2),q}function S(){let P=new PI;return P.setAttribute("position",new kI([0,0,0,1,1,1],3)),P}let d={X:[[new iA(h,B),[.5,0,0],[0,0,-Math.PI/2]],[new iA(h,B),[-.5,0,0],[0,0,Math.PI/2]],[new iA(w,B),[0,0,0],[0,0,-Math.PI/2]]],Y:[[new iA(h,E),[0,.5,0]],[new iA(h,E),[0,-.5,0],[Math.PI,0,0]],[new iA(w,E)]],Z:[[new iA(h,i),[0,0,.5],[Math.PI/2,0,0]],[new iA(h,i),[0,0,-.5],[-Math.PI/2,0,0]],[new iA(w,i),null,[Math.PI/2,0,0]]],XYZ:[[new iA(new nE(.1,0),o),[0,0,0]]],XY:[[new iA(new Eg(.15,.15,.01),s),[.15,.15,0]]],YZ:[[new iA(new Eg(.15,.15,.01),t),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.15,.15,.01),e),[.15,0,.15],[-Math.PI/2,0,0]]]},G={X:[[new iA(new Gg(.2,0,.6,4),Q),[.3,0,0],[0,0,-Math.PI/2]],[new iA(new Gg(.2,0,.6,4),Q),[-.3,0,0],[0,0,Math.PI/2]]],Y:[[new iA(new Gg(.2,0,.6,4),Q),[0,.3,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,-.3,0],[0,0,Math.PI]]],Z:[[new iA(new Gg(.2,0,.6,4),Q),[0,0,.3],[Math.PI/2,0,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,0,-.3],[-Math.PI/2,0,0]]],XYZ:[[new iA(new nE(.2,0),Q)]],XY:[[new iA(new Eg(.2,.2,.01),Q),[.15,.15,0]]],YZ:[[new iA(new Eg(.2,.2,.01),Q),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.2,.2,.01),Q),[.15,0,.15],[-Math.PI/2,0,0]]]},y={START:[[new iA(new nE(.01,2),C),null,null,null,"helper"]],END:[[new iA(new nE(.01,2),C),null,null,null,"helper"]],DELTA:[[new AQ(S(),C),null,null,null,"helper"]],X:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]],Y:[[new AQ(c,C),[0,-1e3,0],[0,0,Math.PI/2],[1e6,1,1],"helper"]],Z:[[new AQ(c,C),[0,0,-1e3],[0,-Math.PI/2,0],[1e6,1,1],"helper"]]},k={XYZE:[[new iA(l(.5,1),D),null,[0,Math.PI/2,0]]],X:[[new iA(l(.5,.5),B)]],Y:[[new iA(l(.5,.5),E),null,[0,0,-Math.PI/2]]],Z:[[new iA(l(.5,.5),i),null,[0,Math.PI/2,0]]],E:[[new iA(l(.75,1),a),null,[0,Math.PI/2,0]]]},p={AXIS:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]]},f={XYZE:[[new iA(new mB(.25,10,8),Q)]],X:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[0,-Math.PI/2,-Math.PI/2]]],Y:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[Math.PI/2,0,0]]],Z:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[0,0,-Math.PI/2]]],E:[[new iA(new UC(.75,.1,2,24),Q)]]},L={X:[[new iA(r,B),[.5,0,0],[0,0,-Math.PI/2]],[new iA(w,B),[0,0,0],[0,0,-Math.PI/2]],[new iA(r,B),[-.5,0,0],[0,0,Math.PI/2]]],Y:[[new iA(r,E),[0,.5,0]],[new iA(w,E)],[new iA(r,E),[0,-.5,0],[0,0,Math.PI]]],Z:[[new iA(r,i),[0,0,.5],[Math.PI/2,0,0]],[new iA(w,i),[0,0,0],[Math.PI/2,0,0]],[new iA(r,i),[0,0,-.5],[-Math.PI/2,0,0]]],XY:[[new iA(new Eg(.15,.15,.01),s),[.15,.15,0]]],YZ:[[new iA(new Eg(.15,.15,.01),t),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.15,.15,.01),e),[.15,0,.15],[-Math.PI/2,0,0]]],XYZ:[[new iA(new Eg(.1,.1,.1),o)]]},Y={X:[[new iA(new Gg(.2,0,.6,4),Q),[.3,0,0],[0,0,-Math.PI/2]],[new iA(new Gg(.2,0,.6,4),Q),[-.3,0,0],[0,0,Math.PI/2]]],Y:[[new iA(new Gg(.2,0,.6,4),Q),[0,.3,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,-.3,0],[0,0,Math.PI]]],Z:[[new iA(new Gg(.2,0,.6,4),Q),[0,0,.3],[Math.PI/2,0,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,0,-.3],[-Math.PI/2,0,0]]],XY:[[new iA(new Eg(.2,.2,.01),Q),[.15,.15,0]]],YZ:[[new iA(new Eg(.2,.2,.01),Q),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.2,.2,.01),Q),[.15,0,.15],[-Math.PI/2,0,0]]],XYZ:[[new iA(new Eg(.2,.2,.2),Q),[0,0,0]]]},T={X:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]],Y:[[new AQ(c,C),[0,-1e3,0],[0,0,Math.PI/2],[1e6,1,1],"helper"]],Z:[[new AQ(c,C),[0,0,-1e3],[0,-Math.PI/2,0],[1e6,1,1],"helper"]]};function U(P){let b=new YI;for(let q in P)for(let QA=P[q].length;QA--;){let v=P[q][QA][0].clone(),j=P[q][QA][1],gA=P[q][QA][2],lA=P[q][QA][3],JA=P[q][QA][4];v.name=q,v.tag=JA,j&&v.position.set(j[0],j[1],j[2]),gA&&v.rotation.set(gA[0],gA[1],gA[2]),lA&&v.scale.set(lA[0],lA[1],lA[2]),v.updateMatrix();let X=v.geometry.clone();X.applyMatrix4(v.matrix),v.geometry=X,v.renderOrder=1/0,v.position.set(0,0,0),v.rotation.set(0,0,0),v.scale.set(1,1,1),b.add(v)}return b}this.gizmo={},this.picker={},this.helper={},this.add(this.gizmo.translate=U(d)),this.add(this.gizmo.rotate=U(k)),this.add(this.gizmo.scale=U(L)),this.add(this.picker.translate=U(G)),this.add(this.picker.rotate=U(f)),this.add(this.picker.scale=U(Y)),this.add(this.helper.translate=U(y)),this.add(this.helper.rotate=U(p)),this.add(this.helper.scale=U(T)),this.picker.translate.visible=!1,this.picker.rotate.visible=!1,this.picker.scale.visible=!1}updateMatrixWorld(A){let Q=(this.mode==="scale"?"local":this.space)==="local"?this.worldQuaternion:jr;this.gizmo.translate.visible=this.mode==="translate",this.gizmo.rotate.visible=this.mode==="rotate",this.gizmo.scale.visible=this.mode==="scale",this.helper.translate.visible=this.mode==="translate",this.helper.rotate.visible=this.mode==="rotate",this.helper.scale.visible=this.mode==="scale";let C=[];C=C.concat(this.picker[this.mode].children),C=C.concat(this.gizmo[this.mode].children),C=C.concat(this.helper[this.mode].children);for(let B=0;B<C.length;B++){let E=C[B];E.visible=!0,E.rotation.set(0,0,0),E.position.copy(this.worldPosition);let i;if(this.camera.isOrthographicCamera?i=(this.camera.top-this.camera.bottom)/this.camera.zoom:i=this.worldPosition.distanceTo(this.cameraPosition)*Math.min(1.9*Math.tan(Math.PI*this.camera.fov/360)/this.camera.zoom,7),E.scale.set(1,1,1).multiplyScalar(i*this.size/4),E.tag==="helper"){E.visible=!1,E.name==="AXIS"?(E.visible=!!this.axis,this.axis==="X"&&(hg.setFromEuler(Xr.set(0,0,0)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="Y"&&(hg.setFromEuler(Xr.set(0,0,Math.PI/2)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="Z"&&(hg.setFromEuler(Xr.set(0,Math.PI/2,0)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="XYZE"&&(hg.setFromEuler(Xr.set(0,Math.PI/2,0)),Cg.copy(this.rotationAxis),E.quaternion.setFromRotationMatrix(kF.lookAt(GF,Cg,$i)),E.quaternion.multiply(hg),E.visible=this.dragging),this.axis==="E"&&(E.visible=!1)):E.name==="START"?(E.position.copy(this.worldPositionStart),E.visible=this.dragging):E.name==="END"?(E.position.copy(this.worldPosition),E.visible=this.dragging):E.name==="DELTA"?(E.position.copy(this.worldPositionStart),E.quaternion.copy(this.worldQuaternionStart),pg.set(1e-10,1e-10,1e-10).add(this.worldPositionStart).sub(this.worldPosition).multiplyScalar(-1),pg.applyQuaternion(this.worldQuaternionStart.clone().invert()),E.scale.copy(pg),E.visible=this.dragging):(E.quaternion.copy(Q),this.dragging?E.position.copy(this.worldPositionStart):E.position.copy(this.worldPosition),this.axis&&(E.visible=this.axis.search(E.name)!==-1));continue}E.quaternion.copy(Q),this.mode==="translate"||this.mode==="scale"?(E.name==="X"&&Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="Y"&&Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="Z"&&Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="XY"&&Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="YZ"&&Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="XZ"&&Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1)):this.mode==="rotate"&&(_r.copy(Q),Cg.copy(this.eye).applyQuaternion(hg.copy(Q).invert()),E.name.search("E")!==-1&&E.quaternion.setFromRotationMatrix(kF.lookAt(this.eye,GF,$i)),E.name==="X"&&(hg.setFromAxisAngle(Uo,Math.atan2(-Cg.y,Cg.z)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg)),E.name==="Y"&&(hg.setFromAxisAngle($i,Math.atan2(Cg.x,Cg.z)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg)),E.name==="Z"&&(hg.setFromAxisAngle(Lo,Math.atan2(Cg.y,Cg.x)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg))),E.visible=E.visible&&(E.name.indexOf("X")===-1||this.showX),E.visible=E.visible&&(E.name.indexOf("Y")===-1||this.showY),E.visible=E.visible&&(E.name.indexOf("Z")===-1||this.showZ),E.visible=E.visible&&(E.name.indexOf("E")===-1||this.showX&&this.showY&&this.showZ),E.visible=E.visible&&(E.name.indexOf("XY")===-1||this.showXY),E.visible=E.visible&&(E.name.indexOf("YZ")===-1||this.showYZ),E.visible=E.visible&&(E.name.indexOf("XZ")===-1||this.showXZ),E.visible=E.visible&&(E.name!=="E"||this.showE),E.visible=E.visible&&(E.name!=="XYZE"||this.showXYZE),E.material._color=E.material._color||E.material.color.clone(),E.material._opacity=E.material._opacity||E.material.opacity,E.material.color.copy(E.material._color),E.material.opacity=E.material._opacity,this.enabled&&this.axis&&(E.name===this.axis?(E.material.color.copy(this.materialLib.active.color),E.material.opacity=1):this.axis.split("").some(function(t){return E.name===t})&&(E.material.color.copy(this.materialLib.active.color),E.material.opacity=1))}super.updateMatrixWorld(A)}},N0=class extends iA{constructor(){super(new jC(1e5,1e5,2,2),new ZQ({visible:!1,wireframe:!0,side:xg,transparent:!0,opacity:.1,toneMapped:!1})),this.isTransformControlsPlane=!0,this.type="TransformControlsPlane"}updateMatrixWorld(A){let I=this.space;switch(this.position.copy(this.worldPosition),this.mode==="scale"&&(I="local"),zr.copy(Uo).applyQuaternion(I==="local"?this.worldQuaternion:jr),po.copy($i).applyQuaternion(I==="local"?this.worldQuaternion:jr),Jo.copy(Lo).applyQuaternion(I==="local"?this.worldQuaternion:jr),Cg.copy(po),this.mode){case"translate":case"scale":switch(this.axis){case"X":Cg.copy(this.eye).cross(zr),GB.copy(zr).cross(Cg);break;case"Y":Cg.copy(this.eye).cross(po),GB.copy(po).cross(Cg);break;case"Z":Cg.copy(this.eye).cross(Jo),GB.copy(Jo).cross(Cg);break;case"XY":GB.copy(Jo);break;case"YZ":GB.copy(zr);break;case"XZ":Cg.copy(Jo),GB.copy(po);break;case"XYZ":case"E":GB.set(0,0,0);break}break;default:GB.set(0,0,0)}GB.length()===0?this.quaternion.copy(this.cameraQuaternion):(AD.lookAt(pg.set(0,0,0),GB,Cg),this.quaternion.setFromRotationMatrix(AD)),super.updateMatrixWorld(A)}};var __TVV={three:{Vector3:M,Group:mA,Mesh:iA,Quaternion:xA,Color:MA,Euler:ug,LineSegments:JC,Box3:dg,SphereGeometry:mB,Matrix4:HA,CylinderGeometry:Gg,CapsuleGeometry:Ei,BufferGeometry:PI,Vector4:QI,PlaneGeometry:jC,Object3D:YI,LineBasicMaterial:sC,BoxGeometry:Eg,WebGLRenderer:Wn,Vector2:_A,TorusGeometry:UC,Spherical:ys,Scene:ze,Raycaster:hE,PerspectiveCamera:Jg,MeshStandardMaterial:aC,Line:AQ,HemisphereLight:ns,EdgesGeometry:es,DirectionalLight:ei,DataTexture:nQ,ConeGeometry:ts,MathUtils:LQ,DoubleSide:xg,RGBAFormat:kg,NearestFilter:XI,FloatType:rQ},tc:{TransformControls:$r},gltf:{GLTFLoader:Ys},spark:{dyno:OC,SparkRenderer:gF,SplatMesh:yB},mux:{Muxer:Bd,ArrayBufferTarget:tw}};
+      `)}}).outputs.covsplat}var S4={box:new dg(new M(-1,-1,-1),new M(1,1,1)),density:100,fallDirection:new M(-1,-3,1).normalize(),fallVelocity:.02,wanderScale:.04,wanderVariance:2,color1:new MA(1,1,1),color2:new MA(.5,.5,1),minScale:.001,maxScale:.005,anisoScale:new M(1,1,1)},d4={box:new dg(new M(-2,-1,-2),new M(2,5,2)),density:10,fallDirection:new M(0,-1,0),fallVelocity:2,wanderScale:.1,wanderVariance:1,color1:new MA(1,1,1),color2:new MA(.25,.25,.5),minScale:.005,maxScale:.01,anisoScale:new M(.1,1,.1)};var _w={w:"wrist",t0:"thumb-metacarpal",t1:"thumb-phalanx-proximal",t2:"thumb-phalanx-distal",t3:"thumb-tip",i0:"index-finger-metacarpal",i1:"index-finger-phalanx-proximal",i2:"index-finger-phalanx-intermediate",i3:"index-finger-phalanx-distal",i4:"index-finger-tip",m0:"middle-finger-metacarpal",m1:"middle-finger-phalanx-proximal",m2:"middle-finger-phalanx-intermediate",m3:"middle-finger-phalanx-distal",m4:"middle-finger-tip",r0:"ring-finger-metacarpal",r1:"ring-finger-phalanx-proximal",r2:"ring-finger-phalanx-intermediate",r3:"ring-finger-phalanx-distal",r4:"ring-finger-tip",p0:"pinky-finger-metacarpal",p1:"pinky-finger-phalanx-proximal",p2:"pinky-finger-phalanx-intermediate",p3:"pinky-finger-phalanx-distal",p4:"pinky-finger-tip"},Ti=Object.keys(_w),Zb=Ti.reduce((g,A)=>g+1,0),Xb={w:0,t0:1,t1:2,t2:3,t3:4,i0:5,i1:6,i2:7,i3:8,i4:9,m0:10,m1:11,m2:12,m3:13,m4:14,r0:15,r1:16,r2:17,r3:18,r4:19,p0:20,p1:21,p2:22,p3:23,p4:24},Md={w:.02,t0:.015,t1:.012,t2:.0105,t3:.0085,i0:.022,i1:.012,i2:.0085,i3:.0075,i4:.0065,m0:.021,m1:.012,m2:.008,m3:.0075,m4:.0065,r0:.019,r1:.011,r2:.0075,r3:.007,r4:.006,p0:.012,p1:.01,p2:.007,p3:.0065,p4:.0055},_b=[["w","t0","t1","t2","t3"],["w","i0","i1","i2","i3","i4"],["w","m0","m1","m2","m3","m4"],["w","r0","r1","r2","r3","r4"],["w","p0","p1","p2","p3","p4"]],zb=[[8,10,8,6],[8,19,14,8,6],[8,19,14,8,6],[8,19,14,8,6],[8,19,14,8,6]],jb=["t3","i4","m4","r4","p4"],$b=["i4","m4","r4","p4"],bi=(function(g){return g.left="left",g.right="right",g})({}),Aq=Object.keys(bi);var Iq=1/5;var gq=(g,A)=>g.leftIsHand?new M:new M(g.left?.axes[2]??0,(g.left?.buttons[0].value??0)-(g.left?.buttons[1].value??0),g.left?.axes[3]??0),Qq=(g,A)=>g.rightIsHand?new M:new M(g.right?.axes[2]??0,0,0),Cq=(g,A)=>g.rightIsHand?!1:g.right?.buttons[0]?.pressed??!1,Bq=(g,A)=>g.rightIsHand?!1:g.right?.buttons[1]?.pressed??!1,Eq=/Quest|OculusBrowser|VisionOS|XRBrowser|Pico|Lynx|MagicLeap/i;function iq(){let g=navigator.userAgent??"";if(Eq.test(g))return!1;if(/Android/i.test(g)||/Mobile/i.test(g))return!0;let A=navigator.userAgentData;return A&&typeof A.mobile=="boolean"?A.mobile:!1}var G4=class QF{constructor(A){this.lastControllersUpdate=0,this.hands=[],this.renderer=A.renderer,this.xr=navigator.xr,this.mode="initializing",this.onEnterXr=A.onEnterXr,this.onExitXr=A.onExitXr,this.enableHands=A.enableHands??!1,this.controllers=A.controllers,Promise.resolve().then(()=>{if(!this.xr){this.mode="not_supported";return}if(!A.allowMobileXr&&iq()){this.mode="not_supported";return}this.enableHands&&(this.hands=[new Nd(bi.left),new Nd(bi.right)]);let I,Q;if(A.element?I=A.element:A.elementId?I=document.getElementById(A.elementId)??void 0:(I=QF.createButton(),Q=A.button==null||typeof A.button=="boolean"?{}:A.button),!I)throw new Error("No element or button provided");I.style.display="none",I.classList.add("hidden"),this.button=Q,this.element=I;let C=A.onMouseLeaveOpacity?.toString();return C!==void 0&&(I.addEventListener("mouseleave",()=>{I.style.opacity=C}),I.addEventListener("mouseenter",()=>{I.style.opacity=""})),this.initializeXr(A)}).then(()=>A.onReady?.(this.mode!=="not_supported")).catch(I=>{alert(`Error initializing SparkXr: ${I}`)})}async initializeXr(A){if(!this.xr||!this.element)return;let I=this.element,Q={vr:["immersive-vr"],ar:["immersive-ar"],arvr:["immersive-ar","immersive-vr"],vrar:["immersive-vr","immersive-ar"]}[A.mode??"vrar"];if(!Q)throw new Error(`Invalid mode: ${A.mode}`);let C=null;for(let e of Q)if(await this.xr.isSessionSupported(e)){C=e;break}if(!C){this.mode="not_supported";return}this.mode=C;let B=A.referenceSpaceType??"local";this.renderer.xr.enabled=!0,this.renderer.xr.setReferenceSpaceType(B),A.fixedFoveation!==void 0&&this.renderer.xr.setFoveation(A.fixedFoveation);let E=A.frameBufferScaleFactor??.5;this.renderer.xr.setFramebufferScaleFactor(E);let i=A.sessionInit?.optionalFeatures??[];A.enableHands&&i.push("hand-tracking");let t=A.sessionInit?.requiredFeatures??[];t.push(B),this.sessionInit={...A.sessionInit,optionalFeatures:i,requiredFeatures:t},I.addEventListener("click",()=>{this.toggleXr()}),this.updateElement()}async toggleXr(){if(!(!this.xr||!this.sessionInit))if(this.session)this.session.end();else try{let A=this.mode,I=await this.xr.requestSession(A,this.sessionInit);this.session=I;let Q=()=>{I?.removeEventListener("end",Q),I?.removeEventListener("visibilitychange",B),this.session=void 0,this.updateElement(),this.onExitXr?.()},C=I.visibilityState,B=()=>{I?.visibilityState==="visible-blurred"&&C==="visible"&&I?.end(),C=I?.visibilityState};return this.session?.addEventListener("end",Q),this.session?.addEventListener("visibilitychange",B),await this.renderer.xr.setSession(this.session),this.onEnterXr?.()}catch(A){console.error("Error requesting XR session",A);return}}updateElement(){let A=this.mode,I=this.element;if(I){I.style.display="",I.classList.remove("hidden");let Q=typeof this.button=="boolean"?{}:this.button;if(Q){if(this.session){let C=(A==="immersive-vr"?Q.exitVrHtml:Q.exitArHtml)??Q.exitXrHtml,B=(A==="immersive-vr"?Q.exitVrText:Q.exitArText)??Q.exitXrText;C?I.innerHTML=C:B?I.textContent=B:I.textContent=A==="immersive-vr"?"EXIT VR":"EXIT AR"}else{let C=(A==="immersive-vr"?Q.enterVrHtml:Q.enterArHtml)??Q.enterXrHtml,B=(A==="immersive-vr"?Q.enterVrText:Q.enterArText)??Q.enterXrText;C?I.innerHTML=C:B?I.textContent=B:I.textContent=A==="immersive-vr"?"ENTER VR":"ENTER AR"}I.style.display=""}}}static createButton(){let A=document.createElement("button");return Object.assign(A.style,{position:"absolute",bottom:"20px",left:"50%",transform:"translateX(-50%)",padding:"40px 40px",border:"2px solid #fff",borderRadius:"16px",background:"rgba(0,0,0,0.1)",color:"#fff",font:"bold 28px sans-serif",textAlign:"center",userSelect:"none",zIndex:"999"}),document.body.appendChild(A),A}xrSupported(){return!!this.xr}static{this.JointEnum=_w}static{this.JOINT_IDS=Ti}static{this.NUM_JOINTS=Zb}static{this.JOINT_INDEX=Xb}static{this.JOINT_RADIUS=Md}static{this.JOINT_SEGMENTS=_b}static{this.JOINT_SEGMENT_STEPS=zb}static{this.JOINT_TIPS=jb}static{this.FINGER_TIPS=$b}static{this.Hand=bi}static{this.HANDS=Aq}left(){return this.hands[0]}right(){return this.hands[1]}updateControllers(A){let I=A.parent,Q=performance.now(),C=(Q-(this.lastControllersUpdate||Q))/1e3;this.lastControllersUpdate=Q;let B={};for(let e of this.renderer.xr.getSession()?.inputSources??[]){let s=e.gamepad;s&&(e.handedness==="left"||e.handedness==="right")&&(B[e.handedness]=s,e.handedness==="left"?B.leftIsHand=!!e.hand:e.handedness==="right"&&(B.rightIsHand=!!e.hand))}let E=(this.controllers?.getRotate??Qq)(B,this);if(E.multiply(new M(this.controllers?.rotateSpeed??4,this.controllers?.rotateSpeed??4,this.controllers?.rollSpeed??2)),E.manhattanLength()>0){E.multiplyScalar(C);let e=new ug(-E.y,-E.x,E.z,"YXZ"),s=new xA().setFromEuler(e),o=A.getWorldPosition(new M);I.parent?.worldToLocal(o),I.position.sub(o),I.position.applyQuaternion(s),I.position.add(o),I.quaternion.premultiply(s)}let i=(this.controllers?.getMove??gq)(B,this),t=this.controllers?.moveSpeed??1;(this.controllers?.getFast??Cq)(B,this)&&(t*=5),(this.controllers?.getSlow??Bq)(B,this)&&(t*=Iq),this.controllers?.moveHeading?i.applyQuaternion(A.quaternion):this.controllers?.moveDirection&&(kr.setFromQuaternion(A.quaternion,"YXZ"),kr.x=0,kr.z=0,Fd.setFromEuler(kr),i.applyQuaternion(Fd)),i.applyQuaternion(I.quaternion),i.multiplyScalar(C*t),I.position.add(i)}updateHands({xrFrame:A}){let I=this.renderer.xr.getSession();if(!I)return;let Q=this.renderer.xr.getReferenceSpace();if(Q&&A.getJointPose){for(let C of this.hands)C&&(C.lastJoints=C.joints,C.joints=void 0);for(let C of I.inputSources){if(!C.hand)continue;let B=C.handedness,E=this.hands[B===bi.left?0:1];if(E)for(let i of Ti){let t=C.hand.get(_w[i]);if(t){let e=A.getJointPose(t,Q);if(e){let{position:s,orientation:o}=e.transform;E.joints||(E.joints={}),E.joints[i]={position:new M(s.x,s.y,s.z),quaternion:new xA(o.x,o.y,o.z,o.w),radius:Md[i]}}}}}}}makeJointSplats(A){let I=new tq(A);return I.onFrame=()=>{let Q=this.hands[A===bi.left?0:1]?.joints;I.updateJoints(Q)},I}snapshotHands(A){return{time:A,hands:[this.hands[0]?.snapshotJoints(),this.hands[1]?.snapshotJoints()]}}},Jw=g=>Math.round(g*1e4)/1e4,kr=new ug(0,0,0,"YXZ"),Fd=new xA,k4=new xA;var Nd=class CF{constructor(A){this.hand=A}static newFromSnapshot(A,I){let Q=new CF(A);Q.joints={};for(let C of Ti){let B=I[C];B&&(Q.joints[C]={position:new M(B.pos[0],B.pos[1],B.pos[2]),quaternion:new xA(B.quat[0],B.quat[1],B.quat[2],B.quat[3]),radius:B.radius})}return Q}valid(){return!!this.joints}snapshotJoints(){if(!this.joints)return;let A={};for(let I of Ti){let Q=this.joints[I];Q&&(A[I]={pos:Q.position.toArray().map(Jw),quat:Q.quaternion.toArray().map(Jw),radius:Jw(Q.radius)})}return A}toFlatArray(){if(!this.joints)return;let A=new Float32Array(176);A[0]=this.hand===bi.left?0:1;let I=1;for(let Q of Ti){let C=this.joints[Q];C&&(A[I]=C.position.x,A[I+1]=C.position.y,A[I+2]=C.position.z,A[I+3]=C.quaternion.x,A[I+4]=C.quaternion.y,A[I+5]=C.quaternion.z,A[I+6]=C.quaternion.w),I+=7}return A}};var tq=class extends yB{constructor(g){super({}),this.scratchCenter=new M,this.scratchQuat=new xA(0,0,0,1),this.scratchScales=new M().setScalar(.01),this.scratchColor=new MA(1,1,1),this.hand=g}updateJoints(g){if(this.visible=!1,!g||!this.packedSplats)return;this.visible=!0;let A=0;for(let I of Ti){let Q=g[I];Q&&(this.scratchCenter.copy(Q.position),this.scratchQuat.copy(Q.quaternion),this.scratchScales.set(Q.radius,.75*Q.radius,1.5*Q.radius),this.packedSplats.setSplat(A,this.scratchCenter,this.scratchScales,this.scratchQuat,.75,this.scratchColor),A+=1)}this.packedSplats.numSplats=A,this.packedSplats.needsUpdate=!0,this.numSplats=A,this.updateVersion()}};var R4={KeyW:new M(0,0,-1),KeyS:new M(0,0,1),KeyA:new M(-1,0,0),KeyD:new M(1,0,0),KeyE:new M(0,1,0),KeyQ:new M(0,-1,0)},M4={ArrowUp:new M(0,0,-1),ArrowDown:new M(0,0,1),ArrowLeft:new M(-1,0,0),ArrowRight:new M(1,0,0),PageUp:new M(0,1,0),PageDown:new M(0,-1,0)};new M(0,0,1),new M(0,0,-1);var F4={Home:new M(0,-1,0),End:new M(0,1,0),Insert:new M(-1,0,0),Delete:new M(1,0,0)},N4=new M(0,1,0);var ji=new hE,pg=new M,YE=new M,hg=new xA,yF={X:new M(1,0,0),Y:new M(0,1,0),Z:new M(0,0,1)},k0={type:"change"},lF={type:"mouseDown",mode:null},SF={type:"mouseUp",mode:null},dF={type:"objectChange"},$r=class extends Ss{constructor(A,I=null){super(void 0,I);let Q=new M0(this);this._root=Q;let C=new F0;this._gizmo=C,Q.add(C);let B=new N0;this._plane=B,Q.add(B);let E=this;function i(l,S){let d=S;Object.defineProperty(E,l,{get:function(){return d!==void 0?d:S},set:function(G){d!==G&&(d=G,B[l]=G,C[l]=G,E.dispatchEvent({type:l+"-changed",value:G}),E.dispatchEvent(k0))}}),E[l]=S,B[l]=S,C[l]=S}i("camera",A),i("object",void 0),i("enabled",!0),i("axis",null),i("mode","translate"),i("translationSnap",null),i("rotationSnap",null),i("scaleSnap",null),i("space","world"),i("size",1),this.viewport=null,i("dragging",!1),i("showX",!0),i("showY",!0),i("showZ",!0),i("showXY",!0),i("showYZ",!0),i("showXZ",!0),i("showXYZE",!0),i("showE",!0),i("minX",-1/0),i("maxX",1/0),i("minY",-1/0),i("maxY",1/0),i("minZ",-1/0),i("maxZ",1/0);let t=new M,e=new M,s=new xA,o=new xA,a=new M,n=new xA,D=new M,h=new M,r=new M,c=0,w=new M;i("worldPosition",t),i("worldPositionStart",e),i("worldQuaternion",s),i("worldQuaternionStart",o),i("cameraPosition",a),i("cameraQuaternion",n),i("pointStart",D),i("pointEnd",h),i("rotationAxis",r),i("rotationAngle",c),i("eye",w),this._offset=new M,this._startNorm=new M,this._endNorm=new M,this._cameraScale=new M,this._parentPosition=new M,this._parentQuaternion=new xA,this._parentQuaternionInv=new xA,this._parentScale=new M,this._worldScaleStart=new M,this._worldQuaternionInv=new xA,this._worldScale=new M,this._positionStart=new M,this._quaternionStart=new xA,this._scaleStart=new M,this._getPointer=cq.bind(this),this._onPointerDown=wq.bind(this),this._onPointerHover=hq.bind(this),this._onPointerMove=yq.bind(this),this._onPointerUp=lq.bind(this),I!==null&&this.connect(I)}connect(A){super.connect(A),this.domElement.addEventListener("pointerdown",this._onPointerDown),this.domElement.addEventListener("pointermove",this._onPointerHover),this.domElement.addEventListener("pointerup",this._onPointerUp),this.domElement.style.touchAction="none"}disconnect(){this.domElement.removeEventListener("pointerdown",this._onPointerDown),this.domElement.removeEventListener("pointermove",this._onPointerHover),this.domElement.removeEventListener("pointermove",this._onPointerMove),this.domElement.removeEventListener("pointerup",this._onPointerUp),this.domElement.style.touchAction=""}getHelper(){return this._root}pointerHover(A){if(this.object===void 0||this.dragging===!0)return;A!==null&&ji.setFromCamera(A,this.camera);let I=R0(this._gizmo.picker[this.mode],ji);I?this.axis=I.object.name:this.axis=null}pointerDown(A){if(!(this.object===void 0||this.dragging===!0||A!=null&&A.button!==0)&&this.axis!==null){A!==null&&ji.setFromCamera(A,this.camera);let I=R0(this._plane,ji,!0);I&&(this.object.updateMatrixWorld(),this.object.parent.updateMatrixWorld(),this._positionStart.copy(this.object.position),this._quaternionStart.copy(this.object.quaternion),this._scaleStart.copy(this.object.scale),this.object.matrixWorld.decompose(this.worldPositionStart,this.worldQuaternionStart,this._worldScaleStart),this.pointStart.copy(I.point).sub(this.worldPositionStart)),this.dragging=!0,lF.mode=this.mode,this.dispatchEvent(lF)}}pointerMove(A){let I=this.axis,Q=this.mode,C=this.object,B=this.space;if(Q==="scale"?B="local":(I==="E"||I==="XYZE"||I==="XYZ")&&(B="world"),C===void 0||I===null||this.dragging===!1||A!==null&&A.button!==-1)return;A!==null&&ji.setFromCamera(A,this.camera);let E=R0(this._plane,ji,!0);if(E){if(this.pointEnd.copy(E.point).sub(this.worldPositionStart),Q==="translate")this._offset.copy(this.pointEnd).sub(this.pointStart),B==="local"&&I!=="XYZ"&&this._offset.applyQuaternion(this._worldQuaternionInv),I.indexOf("X")===-1&&(this._offset.x=0),I.indexOf("Y")===-1&&(this._offset.y=0),I.indexOf("Z")===-1&&(this._offset.z=0),B==="local"&&I!=="XYZ"?this._offset.applyQuaternion(this._quaternionStart).divide(this._parentScale):this._offset.applyQuaternion(this._parentQuaternionInv).divide(this._parentScale),C.position.copy(this._offset).add(this._positionStart),this.translationSnap&&(B==="local"&&(C.position.applyQuaternion(hg.copy(this._quaternionStart).invert()),I.search("X")!==-1&&(C.position.x=Math.round(C.position.x/this.translationSnap)*this.translationSnap),I.search("Y")!==-1&&(C.position.y=Math.round(C.position.y/this.translationSnap)*this.translationSnap),I.search("Z")!==-1&&(C.position.z=Math.round(C.position.z/this.translationSnap)*this.translationSnap),C.position.applyQuaternion(this._quaternionStart)),B==="world"&&(C.getWorldPosition(pg),I.search("X")!==-1&&(pg.x=Math.round(pg.x/this.translationSnap)*this.translationSnap),I.search("Y")!==-1&&(pg.y=Math.round(pg.y/this.translationSnap)*this.translationSnap),I.search("Z")!==-1&&(pg.z=Math.round(pg.z/this.translationSnap)*this.translationSnap),C.position.copy(C.parent.worldToLocal(pg)))),C.position.x=Math.max(this.minX,Math.min(this.maxX,C.position.x)),C.position.y=Math.max(this.minY,Math.min(this.maxY,C.position.y)),C.position.z=Math.max(this.minZ,Math.min(this.maxZ,C.position.z));else if(Q==="scale"){if(I.search("XYZ")!==-1){let i=this.pointEnd.length()/this.pointStart.length();this.pointEnd.dot(this.pointStart)<0&&(i*=-1),YE.set(i,i,i)}else pg.copy(this.pointStart),YE.copy(this.pointEnd),pg.applyQuaternion(this._worldQuaternionInv),YE.applyQuaternion(this._worldQuaternionInv),YE.divide(pg),I.search("X")===-1&&(YE.x=1),I.search("Y")===-1&&(YE.y=1),I.search("Z")===-1&&(YE.z=1);C.scale.copy(this._scaleStart).multiply(YE),this.scaleSnap&&(I.search("X")!==-1&&(C.scale.x=Math.round(C.scale.x/this.scaleSnap)*this.scaleSnap||this.scaleSnap),I.search("Y")!==-1&&(C.scale.y=Math.round(C.scale.y/this.scaleSnap)*this.scaleSnap||this.scaleSnap),I.search("Z")!==-1&&(C.scale.z=Math.round(C.scale.z/this.scaleSnap)*this.scaleSnap||this.scaleSnap))}else if(Q==="rotate"){this._offset.copy(this.pointEnd).sub(this.pointStart);let i=20/this.worldPosition.distanceTo(pg.setFromMatrixPosition(this.camera.matrixWorld)),t=!1;I==="XYZE"?(this.rotationAxis.copy(this._offset).cross(this.eye).normalize(),this.rotationAngle=this._offset.dot(pg.copy(this.rotationAxis).cross(this.eye))*i):(I==="X"||I==="Y"||I==="Z")&&(this.rotationAxis.copy(yF[I]),pg.copy(yF[I]),B==="local"&&pg.applyQuaternion(this.worldQuaternion),pg.cross(this.eye),pg.length()===0?t=!0:this.rotationAngle=this._offset.dot(pg.normalize())*i),(I==="E"||t)&&(this.rotationAxis.copy(this.eye),this.rotationAngle=this.pointEnd.angleTo(this.pointStart),this._startNorm.copy(this.pointStart).normalize(),this._endNorm.copy(this.pointEnd).normalize(),this.rotationAngle*=this._endNorm.cross(this._startNorm).dot(this.eye)<0?1:-1),this.rotationSnap&&(this.rotationAngle=Math.round(this.rotationAngle/this.rotationSnap)*this.rotationSnap),B==="local"&&I!=="E"&&I!=="XYZE"?(C.quaternion.copy(this._quaternionStart),C.quaternion.multiply(hg.setFromAxisAngle(this.rotationAxis,this.rotationAngle)).normalize()):(this.rotationAxis.applyQuaternion(this._parentQuaternionInv),C.quaternion.copy(hg.setFromAxisAngle(this.rotationAxis,this.rotationAngle)),C.quaternion.multiply(this._quaternionStart).normalize())}this.dispatchEvent(k0),this.dispatchEvent(dF)}}pointerUp(A){A!==null&&A.button!==0||(this.dragging&&this.axis!==null&&(SF.mode=this.mode,this.dispatchEvent(SF)),this.dragging=!1,this.axis=null)}dispose(){this.disconnect(),this._root.dispose()}attach(A){return this.object=A,this._root.visible=!0,this}detach(){return this.object=void 0,this.axis=null,this._root.visible=!1,this}reset(){this.enabled&&this.dragging&&(this.object.position.copy(this._positionStart),this.object.quaternion.copy(this._quaternionStart),this.object.scale.copy(this._scaleStart),this.dispatchEvent(k0),this.dispatchEvent(dF),this.pointStart.copy(this.pointEnd))}getRaycaster(){return ji}getMode(){return this.mode}setMode(A){this.mode=A}setTranslationSnap(A){this.translationSnap=A}setRotationSnap(A){this.rotationSnap=A}setScaleSnap(A){this.scaleSnap=A}setSize(A){this.size=A}setSpace(A){this.space=A}setColors(A,I,Q,C){let B=this._gizmo.materialLib;B.xAxis.color.set(A),B.yAxis.color.set(I),B.zAxis.color.set(Q),B.active.color.set(C),B.xAxisTransparent.color.set(A),B.yAxisTransparent.color.set(I),B.zAxisTransparent.color.set(Q),B.activeTransparent.color.set(C),B.xAxis._color&&B.xAxis._color.set(A),B.yAxis._color&&B.yAxis._color.set(I),B.zAxis._color&&B.zAxis._color.set(Q),B.active._color&&B.active._color.set(C),B.xAxisTransparent._color&&B.xAxisTransparent._color.set(A),B.yAxisTransparent._color&&B.yAxisTransparent._color.set(I),B.zAxisTransparent._color&&B.zAxisTransparent._color.set(Q),B.activeTransparent._color&&B.activeTransparent._color.set(C)}};function cq(g){if(this.domElement.ownerDocument.pointerLockElement)return{x:0,y:0,button:g.button};{let A=this.domElement.getBoundingClientRect(),I=this.viewport,Q,C,B,E;return I!==null?(Q=I.x,C=A.height-I.y-I.w,B=I.z,E=I.w):(Q=0,C=0,B=A.width,E=A.height),{x:(g.clientX-A.left-Q)/B*2-1,y:-(g.clientY-A.top-C)/E*2+1,button:g.button}}}function hq(g){if(this.enabled)switch(g.pointerType){case"mouse":case"pen":this.pointerHover(this._getPointer(g));break}}function wq(g){this.enabled&&(document.pointerLockElement||this.domElement.setPointerCapture(g.pointerId),this.domElement.addEventListener("pointermove",this._onPointerMove),this.pointerHover(this._getPointer(g)),this.pointerDown(this._getPointer(g)))}function yq(g){this.enabled&&this.pointerMove(this._getPointer(g))}function lq(g){this.enabled&&(this.domElement.releasePointerCapture(g.pointerId),this.domElement.removeEventListener("pointermove",this._onPointerMove),this.pointerUp(this._getPointer(g)))}function R0(g,A,I){let Q=A.intersectObject(g,!0);for(let C=0;C<Q.length;C++)if(Q[C].object.visible||I)return Q[C];return!1}var Xr=new ug,Cg=new M(0,1,0),GF=new M(0,0,0),kF=new HA,_r=new xA,jr=new xA,GB=new M,AD=new HA,Uo=new M(1,0,0),$i=new M(0,1,0),Lo=new M(0,0,1),zr=new M,po=new M,Jo=new M,M0=class extends YI{constructor(A){super(),this.isTransformControlsRoot=!0,this.controls=A,this.visible=!1}updateMatrixWorld(A){let I=this.controls;I.object!==void 0&&(I.object.updateMatrixWorld(),I.object.parent===null?console.error("TransformControls: The attached 3D object must be a part of the scene graph."):I.object.parent.matrixWorld.decompose(I._parentPosition,I._parentQuaternion,I._parentScale),I.object.matrixWorld.decompose(I.worldPosition,I.worldQuaternion,I._worldScale),I._parentQuaternionInv.copy(I._parentQuaternion).invert(),I._worldQuaternionInv.copy(I.worldQuaternion).invert()),I.camera.updateMatrixWorld(),I.camera.matrixWorld.decompose(I.cameraPosition,I.cameraQuaternion,I._cameraScale),I.camera.isOrthographicCamera?I.camera.getWorldDirection(I.eye).negate():I.eye.copy(I.cameraPosition).sub(I.worldPosition).normalize(),this.parent&&(AD.copy(this.parent.matrixWorld).invert(),AD.decompose(this.position,this.quaternion,this.scale)),super.updateMatrixWorld(A)}dispose(){this.traverse(function(A){A.geometry&&A.geometry.dispose(),A.material&&A.material.dispose()})}},F0=class extends YI{constructor(){super(),this.isTransformControlsGizmo=!0,this.type="TransformControlsGizmo";let A=new ZQ({depthTest:!1,depthWrite:!1,fog:!1,toneMapped:!1,transparent:!0}),I=new sC({depthTest:!1,depthWrite:!1,fog:!1,toneMapped:!1,transparent:!0}),Q=A.clone();Q.opacity=.15;let C=I.clone();C.opacity=.5;let B=A.clone();B.color.setHex(16711680);let E=A.clone();E.color.setHex(65280);let i=A.clone();i.color.setHex(255);let t=A.clone();t.color.setHex(16711680),t.opacity=.5;let e=A.clone();e.color.setHex(65280),e.opacity=.5;let s=A.clone();s.color.setHex(255),s.opacity=.5;let o=A.clone();o.opacity=.25;let a=A.clone();a.color.setHex(16776960),a.opacity=.25;let n=A.clone();n.color.setHex(16776960);let D=A.clone();D.color.setHex(7895160),this.materialLib={xAxis:B,yAxis:E,zAxis:i,active:n,xAxisTransparent:t,yAxisTransparent:e,zAxisTransparent:s,activeTransparent:a};let h=new Gg(0,.04,.1,12);h.translate(0,.05,0);let r=new Eg(.08,.08,.08);r.translate(0,.04,0);let c=new PI;c.setAttribute("position",new kI([0,0,0,1,0,0],3));let w=new Gg(.0075,.0075,.5,3);w.translate(0,.25,0);function l(P,b){let q=new UC(P,.0075,3,64,b*Math.PI*2);return q.rotateY(Math.PI/2),q.rotateX(Math.PI/2),q}function S(){let P=new PI;return P.setAttribute("position",new kI([0,0,0,1,1,1],3)),P}let d={X:[[new iA(h,B),[.5,0,0],[0,0,-Math.PI/2]],[new iA(h,B),[-.5,0,0],[0,0,Math.PI/2]],[new iA(w,B),[0,0,0],[0,0,-Math.PI/2]]],Y:[[new iA(h,E),[0,.5,0]],[new iA(h,E),[0,-.5,0],[Math.PI,0,0]],[new iA(w,E)]],Z:[[new iA(h,i),[0,0,.5],[Math.PI/2,0,0]],[new iA(h,i),[0,0,-.5],[-Math.PI/2,0,0]],[new iA(w,i),null,[Math.PI/2,0,0]]],XYZ:[[new iA(new nE(.1,0),o),[0,0,0]]],XY:[[new iA(new Eg(.15,.15,.01),s),[.15,.15,0]]],YZ:[[new iA(new Eg(.15,.15,.01),t),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.15,.15,.01),e),[.15,0,.15],[-Math.PI/2,0,0]]]},G={X:[[new iA(new Gg(.2,0,.6,4),Q),[.3,0,0],[0,0,-Math.PI/2]],[new iA(new Gg(.2,0,.6,4),Q),[-.3,0,0],[0,0,Math.PI/2]]],Y:[[new iA(new Gg(.2,0,.6,4),Q),[0,.3,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,-.3,0],[0,0,Math.PI]]],Z:[[new iA(new Gg(.2,0,.6,4),Q),[0,0,.3],[Math.PI/2,0,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,0,-.3],[-Math.PI/2,0,0]]],XYZ:[[new iA(new nE(.2,0),Q)]],XY:[[new iA(new Eg(.2,.2,.01),Q),[.15,.15,0]]],YZ:[[new iA(new Eg(.2,.2,.01),Q),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.2,.2,.01),Q),[.15,0,.15],[-Math.PI/2,0,0]]]},y={START:[[new iA(new nE(.01,2),C),null,null,null,"helper"]],END:[[new iA(new nE(.01,2),C),null,null,null,"helper"]],DELTA:[[new AQ(S(),C),null,null,null,"helper"]],X:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]],Y:[[new AQ(c,C),[0,-1e3,0],[0,0,Math.PI/2],[1e6,1,1],"helper"]],Z:[[new AQ(c,C),[0,0,-1e3],[0,-Math.PI/2,0],[1e6,1,1],"helper"]]},k={XYZE:[[new iA(l(.5,1),D),null,[0,Math.PI/2,0]]],X:[[new iA(l(.5,.5),B)]],Y:[[new iA(l(.5,.5),E),null,[0,0,-Math.PI/2]]],Z:[[new iA(l(.5,.5),i),null,[0,Math.PI/2,0]]],E:[[new iA(l(.75,1),a),null,[0,Math.PI/2,0]]]},p={AXIS:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]]},f={XYZE:[[new iA(new mB(.25,10,8),Q)]],X:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[0,-Math.PI/2,-Math.PI/2]]],Y:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[Math.PI/2,0,0]]],Z:[[new iA(new UC(.5,.1,4,24),Q),[0,0,0],[0,0,-Math.PI/2]]],E:[[new iA(new UC(.75,.1,2,24),Q)]]},L={X:[[new iA(r,B),[.5,0,0],[0,0,-Math.PI/2]],[new iA(w,B),[0,0,0],[0,0,-Math.PI/2]],[new iA(r,B),[-.5,0,0],[0,0,Math.PI/2]]],Y:[[new iA(r,E),[0,.5,0]],[new iA(w,E)],[new iA(r,E),[0,-.5,0],[0,0,Math.PI]]],Z:[[new iA(r,i),[0,0,.5],[Math.PI/2,0,0]],[new iA(w,i),[0,0,0],[Math.PI/2,0,0]],[new iA(r,i),[0,0,-.5],[-Math.PI/2,0,0]]],XY:[[new iA(new Eg(.15,.15,.01),s),[.15,.15,0]]],YZ:[[new iA(new Eg(.15,.15,.01),t),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.15,.15,.01),e),[.15,0,.15],[-Math.PI/2,0,0]]],XYZ:[[new iA(new Eg(.1,.1,.1),o)]]},Y={X:[[new iA(new Gg(.2,0,.6,4),Q),[.3,0,0],[0,0,-Math.PI/2]],[new iA(new Gg(.2,0,.6,4),Q),[-.3,0,0],[0,0,Math.PI/2]]],Y:[[new iA(new Gg(.2,0,.6,4),Q),[0,.3,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,-.3,0],[0,0,Math.PI]]],Z:[[new iA(new Gg(.2,0,.6,4),Q),[0,0,.3],[Math.PI/2,0,0]],[new iA(new Gg(.2,0,.6,4),Q),[0,0,-.3],[-Math.PI/2,0,0]]],XY:[[new iA(new Eg(.2,.2,.01),Q),[.15,.15,0]]],YZ:[[new iA(new Eg(.2,.2,.01),Q),[0,.15,.15],[0,Math.PI/2,0]]],XZ:[[new iA(new Eg(.2,.2,.01),Q),[.15,0,.15],[-Math.PI/2,0,0]]],XYZ:[[new iA(new Eg(.2,.2,.2),Q),[0,0,0]]]},T={X:[[new AQ(c,C),[-1e3,0,0],null,[1e6,1,1],"helper"]],Y:[[new AQ(c,C),[0,-1e3,0],[0,0,Math.PI/2],[1e6,1,1],"helper"]],Z:[[new AQ(c,C),[0,0,-1e3],[0,-Math.PI/2,0],[1e6,1,1],"helper"]]};function U(P){let b=new YI;for(let q in P)for(let QA=P[q].length;QA--;){let v=P[q][QA][0].clone(),j=P[q][QA][1],gA=P[q][QA][2],lA=P[q][QA][3],JA=P[q][QA][4];v.name=q,v.tag=JA,j&&v.position.set(j[0],j[1],j[2]),gA&&v.rotation.set(gA[0],gA[1],gA[2]),lA&&v.scale.set(lA[0],lA[1],lA[2]),v.updateMatrix();let X=v.geometry.clone();X.applyMatrix4(v.matrix),v.geometry=X,v.renderOrder=1/0,v.position.set(0,0,0),v.rotation.set(0,0,0),v.scale.set(1,1,1),b.add(v)}return b}this.gizmo={},this.picker={},this.helper={},this.add(this.gizmo.translate=U(d)),this.add(this.gizmo.rotate=U(k)),this.add(this.gizmo.scale=U(L)),this.add(this.picker.translate=U(G)),this.add(this.picker.rotate=U(f)),this.add(this.picker.scale=U(Y)),this.add(this.helper.translate=U(y)),this.add(this.helper.rotate=U(p)),this.add(this.helper.scale=U(T)),this.picker.translate.visible=!1,this.picker.rotate.visible=!1,this.picker.scale.visible=!1}updateMatrixWorld(A){let Q=(this.mode==="scale"?"local":this.space)==="local"?this.worldQuaternion:jr;this.gizmo.translate.visible=this.mode==="translate",this.gizmo.rotate.visible=this.mode==="rotate",this.gizmo.scale.visible=this.mode==="scale",this.helper.translate.visible=this.mode==="translate",this.helper.rotate.visible=this.mode==="rotate",this.helper.scale.visible=this.mode==="scale";let C=[];C=C.concat(this.picker[this.mode].children),C=C.concat(this.gizmo[this.mode].children),C=C.concat(this.helper[this.mode].children);for(let B=0;B<C.length;B++){let E=C[B];E.visible=!0,E.rotation.set(0,0,0),E.position.copy(this.worldPosition);let i;if(this.camera.isOrthographicCamera?i=(this.camera.top-this.camera.bottom)/this.camera.zoom:i=this.worldPosition.distanceTo(this.cameraPosition)*Math.min(1.9*Math.tan(Math.PI*this.camera.fov/360)/this.camera.zoom,7),E.scale.set(1,1,1).multiplyScalar(i*this.size/4),E.tag==="helper"){E.visible=!1,E.name==="AXIS"?(E.visible=!!this.axis,this.axis==="X"&&(hg.setFromEuler(Xr.set(0,0,0)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="Y"&&(hg.setFromEuler(Xr.set(0,0,Math.PI/2)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="Z"&&(hg.setFromEuler(Xr.set(0,Math.PI/2,0)),E.quaternion.copy(Q).multiply(hg),Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))>.9&&(E.visible=!1)),this.axis==="XYZE"&&(hg.setFromEuler(Xr.set(0,Math.PI/2,0)),Cg.copy(this.rotationAxis),E.quaternion.setFromRotationMatrix(kF.lookAt(GF,Cg,$i)),E.quaternion.multiply(hg),E.visible=this.dragging),this.axis==="E"&&(E.visible=!1)):E.name==="START"?(E.position.copy(this.worldPositionStart),E.visible=this.dragging):E.name==="END"?(E.position.copy(this.worldPosition),E.visible=this.dragging):E.name==="DELTA"?(E.position.copy(this.worldPositionStart),E.quaternion.copy(this.worldQuaternionStart),pg.set(1e-10,1e-10,1e-10).add(this.worldPositionStart).sub(this.worldPosition).multiplyScalar(-1),pg.applyQuaternion(this.worldQuaternionStart.clone().invert()),E.scale.copy(pg),E.visible=this.dragging):(E.quaternion.copy(Q),this.dragging?E.position.copy(this.worldPositionStart):E.position.copy(this.worldPosition),this.axis&&(E.visible=this.axis.search(E.name)!==-1));continue}E.quaternion.copy(Q),this.mode==="translate"||this.mode==="scale"?(E.name==="X"&&Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="Y"&&Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="Z"&&Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))>.99&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="XY"&&Math.abs(Cg.copy(Lo).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="YZ"&&Math.abs(Cg.copy(Uo).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1),E.name==="XZ"&&Math.abs(Cg.copy($i).applyQuaternion(Q).dot(this.eye))<.2&&(E.scale.set(1e-10,1e-10,1e-10),E.visible=!1)):this.mode==="rotate"&&(_r.copy(Q),Cg.copy(this.eye).applyQuaternion(hg.copy(Q).invert()),E.name.search("E")!==-1&&E.quaternion.setFromRotationMatrix(kF.lookAt(this.eye,GF,$i)),E.name==="X"&&(hg.setFromAxisAngle(Uo,Math.atan2(-Cg.y,Cg.z)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg)),E.name==="Y"&&(hg.setFromAxisAngle($i,Math.atan2(Cg.x,Cg.z)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg)),E.name==="Z"&&(hg.setFromAxisAngle(Lo,Math.atan2(Cg.y,Cg.x)),hg.multiplyQuaternions(_r,hg),E.quaternion.copy(hg))),E.visible=E.visible&&(E.name.indexOf("X")===-1||this.showX),E.visible=E.visible&&(E.name.indexOf("Y")===-1||this.showY),E.visible=E.visible&&(E.name.indexOf("Z")===-1||this.showZ),E.visible=E.visible&&(E.name.indexOf("E")===-1||this.showX&&this.showY&&this.showZ),E.visible=E.visible&&(E.name.indexOf("XY")===-1||this.showXY),E.visible=E.visible&&(E.name.indexOf("YZ")===-1||this.showYZ),E.visible=E.visible&&(E.name.indexOf("XZ")===-1||this.showXZ),E.visible=E.visible&&(E.name!=="E"||this.showE),E.visible=E.visible&&(E.name!=="XYZE"||this.showXYZE),E.material._color=E.material._color||E.material.color.clone(),E.material._opacity=E.material._opacity||E.material.opacity,E.material.color.copy(E.material._color),E.material.opacity=E.material._opacity,this.enabled&&this.axis&&(E.name===this.axis?(E.material.color.copy(this.materialLib.active.color),E.material.opacity=1):this.axis.split("").some(function(t){return E.name===t})&&(E.material.color.copy(this.materialLib.active.color),E.material.opacity=1))}super.updateMatrixWorld(A)}},N0=class extends iA{constructor(){super(new jC(1e5,1e5,2,2),new ZQ({visible:!1,wireframe:!0,side:xg,transparent:!0,opacity:.1,toneMapped:!1})),this.isTransformControlsPlane=!0,this.type="TransformControlsPlane"}updateMatrixWorld(A){let I=this.space;switch(this.position.copy(this.worldPosition),this.mode==="scale"&&(I="local"),zr.copy(Uo).applyQuaternion(I==="local"?this.worldQuaternion:jr),po.copy($i).applyQuaternion(I==="local"?this.worldQuaternion:jr),Jo.copy(Lo).applyQuaternion(I==="local"?this.worldQuaternion:jr),Cg.copy(po),this.mode){case"translate":case"scale":switch(this.axis){case"X":Cg.copy(this.eye).cross(zr),GB.copy(zr).cross(Cg);break;case"Y":Cg.copy(this.eye).cross(po),GB.copy(po).cross(Cg);break;case"Z":Cg.copy(this.eye).cross(Jo),GB.copy(Jo).cross(Cg);break;case"XY":GB.copy(Jo);break;case"YZ":GB.copy(zr);break;case"XZ":Cg.copy(Jo),GB.copy(po);break;case"XYZ":case"E":GB.set(0,0,0);break}break;default:GB.set(0,0,0)}GB.length()===0?this.quaternion.copy(this.cameraQuaternion):(AD.lookAt(pg.set(0,0,0),GB,Cg),this.quaternion.setFromRotationMatrix(AD)),super.updateMatrixWorld(A)}};var __TVV={three:{Vector3:M,Group:mA,Mesh:iA,Quaternion:xA,Color:MA,Euler:ug,LineSegments:JC,Box3:dg,SphereGeometry:mB,Matrix4:HA,CylinderGeometry:Gg,CapsuleGeometry:Ei,BufferGeometry:PI,Vector4:QI,PlaneGeometry:jC,Object3D:YI,LineBasicMaterial:sC,BoxGeometry:Eg,WebGLRenderer:Wn,Vector2:_A,TorusGeometry:UC,Spherical:ys,Scene:ze,Raycaster:hE,PerspectiveCamera:Jg,MeshStandardMaterial:aC,Line:AQ,HemisphereLight:ns,EdgesGeometry:es,DirectionalLight:ei,DataTexture:nQ,ConeGeometry:ts,MathUtils:LQ,DoubleSide:xg,RGBAFormat:kg,NearestFilter:XI,FloatType:rQ,WebGLRenderTarget:aQ,MeshBasicMaterial:ZQ,Plane:fC},tc:{TransformControls:$r},gltf:{GLTFLoader:Ys},spark:{dyno:OC,SparkRenderer:gF,SplatMesh:yB},mux:{Muxer:Bd,ArrayBufferTarget:tw}};
 (() => {
 // ---- src/store.js ----
 const __tvm_store = (() => {
@@ -7838,6 +7838,7 @@ function checkProject(data) {
   });
   p.notes = p.notes.filter((n) => n && typeof n === 'object' && isVec(n.pos) || (problems.push('A note had no place in the scan.'), false));
   p.measures = p.measures.filter((m) => m && typeof m === 'object' && isVec(m.a) && isVec(m.b) || (problems.push('A measurement had no ends.'), false));
+  for (const m of p.measures) { if (m.pts && !(Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(isVec))) { delete m.pts; delete m.closed; if (m.kind === 'path') delete m.kind; } if (m.on != null && typeof m.on !== 'object') delete m.on; }
   if (p.look != null && (typeof p.look !== 'object' || Array.isArray(p.look))) { problems.push('Its colour settings were unreadable and are reset.'); p.look = {}; }
   return { ok: true, project: p, problems };
 }
@@ -7948,10 +7949,21 @@ function h(tag, attrs, ...kids) {
 }
 
 const ICONS = {
+  move: 'M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5',
+  rotate: 'M19.8 13a8 8 0 1 1-2-6.6L20 8.6M20 4v4.6h-4.6',
+  scale: 'M4 13.5V20h6.5M20 10.5V4h-6.5M4 20l6.5-6.5M20 4l-6.5 6.5',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
+  grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
+  angle: 'M4 19h16M4 19L15 5M11 19a7 7 0 0 0-2.4-5.6',
+  ground: 'M3 20h18M7 20V9h10v11M12 3v3M8 4.5l1.5 2M16 4.5l-1.5 2',
+  drop: 'M12 3v11M7.5 9.8l4.5 4.5 4.5-4.5M4 20h16',
   select: 'M5 3l13 8-6 1.5L9.5 19z',
   camera: 'M3 8h11v9H3zM14 11l6-3v9l-6-3',
   light: 'M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20h5',
   note: 'M12 21s-6-6.2-6-10.5a6 6 0 0 1 12 0C18 14.8 12 21 12 21zM12 8.5v4M10 10.5h4',
+  height: 'M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3M5 4h14M5 20h14',
+  path: 'M5 19l4-9 6 4 4-9M5 19h.01M9 10h.01M15 14h.01M19 5h.01',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
   measure: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
   box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   add: 'M12 5v14M5 12h14',
@@ -10302,6 +10314,7 @@ function createFx() {
   return {
     modifier,
     setLook({ clipOn, clipY }) { uLook.value.set(1, 1, clipY, clipOn ? 1 : 0); },
+    look: () => ({ clipOn: uLook.value.w > 0.5, clipY: uLook.value.z }),
   };
 }
 
@@ -10376,6 +10389,27 @@ function gradeUniforms(g) {
   const r = 1 + 0.2 * w, b = 1 - 0.2 * w, n = 0.2126 * r + 0.7152 + 0.0722 * b, wb = [r / n, 1 / n, b / n];
   const top = gain * Math.max(...wb), knee = 0.8; // the brightest the picture can now be, and where the shoulder starts
   return { wb, gain, sat: Math.max(0, 1 + (g.saturation || 0)), con: Math.max(0.2, 1 + 0.6 * (g.contrast || 0)), roll: top > 1 ? (top - 1) / ((1 - knee) * (top - knee)) : 0 };
+}
+
+// The same grade and bend worked out by the processor, for a small picture drawn on the side (viewer.js sidePicture).
+// src: rows from the bottom up, as the graphics card gives them. out: rows from the top down, as a page wants them.
+function paintPixels(src, w, h, p, out) {
+  const g = p || NONE, plainGrade = !p || (g.gain === 1 && g.sat === 1 && g.con === 1 && !g.roll && g.wb.every((x) => x === 1));
+  const dec = [0, 1, 2].map((c) => { const t = new Float32Array(256); for (let i = 0; i < 256; i++) t[i] = Math.pow(i / 255, 2.2) * g.wb[c] * g.gain; return t; });
+  const enc = plainGrade ? null : (() => { const t = new Uint8ClampedArray(4097); for (let i = 0; i <= 4096; i++) t[i] = Math.round(((Math.pow((i / 4096) ** 2, 1 / 2.2) - 0.46) * g.con + 0.46) * 255); return t; })();
+  const f = p && p.fish, tone = (v) => { v = Math.max(0, v); const over = Math.max(v - 0.8, 0); return enc[Math.min(4096, Math.round(Math.sqrt(Math.min(v, 0.8) + over / (1 + g.roll * over)) * 4096))]; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sx = x, sy = h - 1 - y;
+    if (f) { const dx = sx + 0.5 - f.cx, dy = sy + 0.5 - f.cy, r = Math.hypot(dx, dy); if (r > 0.001 && r < f.R) { const k = (f.f * Math.tan(2 * Math.asin(Math.min(r / (2 * f.fp), 1)))) / r; sx = Math.max(0, Math.min(w - 1, Math.round(f.cx + dx * k - 0.5))); sy = Math.max(0, Math.min(h - 1, Math.round(f.cy + dy * k - 0.5))); } }
+    const i = (sy * w + sx) * 4, o = (y * w + x) * 4;
+    if (plainGrade) { out[o] = src[i]; out[o + 1] = src[i + 1]; out[o + 2] = src[i + 2]; }
+    else {
+      const r = dec[0][src[i]], gr = dec[1][src[i + 1]], b = dec[2][src[i + 2]], l = r * 0.2126 + gr * 0.7152 + b * 0.0722;
+      out[o] = tone(l + (r - l) * g.sat); out[o + 1] = tone(l + (gr - l) * g.sat); out[o + 2] = tone(l + (b - l) * g.sat);
+    }
+    out[o + 3] = 255;
+  }
+  return out;
 }
 
 function createFinalPass(renderer) {
@@ -10490,7 +10524,7 @@ function createFinalPass(renderer) {
   };
 }
 
-return { gradeUniforms, createFinalPass };
+return { gradeUniforms, paintPixels, createFinalPass };
 })();
 // ---- src/pacer.js ----
 const __tvm_pacer = (() => {
@@ -10626,6 +10660,140 @@ const splatsFor = (p, least, most) => (most <= least ? most : least * Math.pow(m
 
 return { createGlide, easeSpeed, createPacer, sizeFor, splatsFor };
 })();
+// ---- src/slices.js ----
+const __tvm_slices = (() => {
+const THREE = __TVV.three;
+// The scan's big hand-overs, a slice at a time.
+//
+// To draw a scan its splats are sorted from back to front. Each sort takes millions of numbers off the graphics card (how
+// far away each splat is) and puts millions back (the order to draw them in); so does each new choice of detail. Done in
+// one go, as Spark does, the page stands still for as long as each copy takes: a small jolt a few times a second on a
+// desktop computer, a big one on a laptop. Here every copy is cut into slices and each frame does only as many as fit in a
+// couple of milliseconds. The picture goes on using the old order until the new one is all there.
+//
+// Spark's own steps are kept as they are (driveSort, readbackDepth and updateLodIndices of Spark 2.4.0); only the copies differ.
+// import * as THREE from 'three';
+
+const W = 2048, ROW = 4096; // splats in a row of what is read back; numbers in a row of the order (four to a pixel)
+const PER = ROW * 4;
+
+function createSlices(renderer, { rush, patience }) { // rush(): no frames to protect, do it all now. patience(): how long a read may wait for the graphics card to be idle, in ms.
+  const gl = renderer.getContext(), jobs = [];
+  // A job: { step() does one slice and says whether there is more to do; wait() true while it cannot go on; gone() true once
+  // nobody needs it any more: it is dropped, and its promise gives false; took(ms): what all of it cost the page }.
+  const add = (job) => new Promise((done) => { job.done = done; job.ms = 0; jobs.push(job); if (rush()) run(1e9); else if (document.hidden) setTimeout(() => run(1e9), 0); });
+  // Has the graphics card done all it was given? A mark is set behind each picture; a read that comes before the mark is
+  // passed makes the page wait for that picture. One that never seems to rest is read from all the same, after a while.
+  let mark = null;
+  const drawn = () => { if (mark) gl.deleteSync(mark); mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
+  const idle = () => { if (!mark) return true; if (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) return false; gl.deleteSync(mark); mark = null; return true; };
+  // kind: 'read' at the start of a frame, 'write' once the picture has gone off. Between two pictures the graphics
+  // card has mostly caught up; right after drawing, a read would hold the page for the whole of that picture.
+  // Gives the ms it took. budget 1e9: everything, now.
+  function run(budget, kind) {
+    const t0 = performance.now(), all = budget > 1e6; let used = 0;
+    for (const j of jobs.filter((x) => x.gone && x.gone())) { jobs.splice(jobs.indexOf(j), 1); j.done(false); }
+    for (;;) {
+      const j = jobs.find((x) => (all || !kind || x.kind === kind) && !(x.wait && x.wait()));
+      if (!j) { if (all && jobs.length) setTimeout(() => run(1e9), 2); return used; } // what is left is still on its way from the graphics card
+      // One that fails (the graphics card was reset) is let go: the next sort asks anew.
+      const t = performance.now(); let more = false; try { more = j.step(); } catch (err) { console.warn('Hand-over dropped:', err); } const now = performance.now(); j.ms += now - t; used += now - t; if (now - t > api.worst) api.worst = now - t;
+      if (!more) { jobs.splice(jobs.indexOf(j), 1); j.took(j.ms); j.done(true); }
+      if (!all && now - t0 + (now - t) * 0.5 > budget) return used;
+    }
+  }
+
+  // ---- off the graphics card ----
+  const packs = new Set(); gl.canvas.addEventListener('webglcontextrestored', () => { for (const p of packs) p.buf = null; });
+  function readBack(own, target, pick, out, count) {
+    const pack = own.pack;
+    const rows = Math.ceil(count / W), bytes = rows * W * 4;
+    if (!pack.buf || pack.size < bytes) { if (pack.buf) gl.deleteBuffer(pack.buf); pack.buf = gl.createBuffer(); pack.size = Math.ceil(bytes / 4194304) * 4194304; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, pack.size, gl.STREAM_READ); }
+    else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.buf);
+    for (let r = 0, l = 0; r < rows; r += W, l++) { const n = Math.min(W, rows - r); renderer.setRenderTarget(target, l); gl.readBuffer(gl.COLOR_ATTACHMENT0 + pick); gl.readPixels(0, 0, W, n, gl.RGBA, gl.UNSIGNED_BYTE, r * W * 4); }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    let at = 0, ready = false; const slice = 1048576, from = performance.now();
+    return add({ kind: 'read', gone: own.gone, took: own.took,
+      wait() { if (!ready) { ready = !sync || gl.clientWaitSync(sync, 0, 0) !== gl.TIMEOUT_EXPIRED; if (ready && sync) gl.deleteSync(sync); } return !ready || !(rush() || idle() || performance.now() - from > patience()); },
+      step() { const n = Math.min(slice, bytes - at); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, at, out, at, n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); at += n; return at < bytes; } });
+  }
+
+  // ---- onto the graphics card ----
+  function makeTexture(rows) { // the room for it, with nothing in it yet (1033, 1014: whole numbers, four to a pixel)
+    const t = new THREE.DataTexture(null, ROW, rows, 1033, 1014); t.internalFormat = 'RGBA32UI'; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t); return t;
+  }
+  function upload(own, tex, data, rows) {
+    if (!renderer.properties.get(tex).__webglTexture) renderer.initTexture(tex); // the graphics card was reset meanwhile
+    let at = 0; const slice = 8; // half a megabyte
+    return add({ kind: 'write', gone: own.gone, took: own.took, step() {
+      const n = Math.min(slice, rows - at), was = [gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL), gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL)];
+      renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(tex).__webglTexture); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (n > 0) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, at, ROW, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, data, at * PER);
+      renderer.state.unbindTexture(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, was[0]); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, was[1]); at += n; return at < rows; } });
+  }
+
+  // A scan was taken away or is loaded anew: its spare textures go too, unless a list is on its way into one (then it goes after).
+  const owners = new Set(), forget = (key) => { for (const { staged } of owners) { const st = staged.get(key); staged.delete(key); if (st && !st.busy) st.tex.dispose(); } };
+  // took(ms): what each whole hand-over cost the page. gone(): this renderer's work is not needed any more: what is on its way is dropped.
+  function attach(spark, { took = () => {}, gone = null } = {}) {
+    const staged = new Map(), own = { staged, took, gone, pack: { buf: null, size: 0 } }; owners.add(own); packs.add(own.pack); // staged: a scan's id -> the texture its next list goes into
+    let back = null, order = null; // the texture the next order goes into, and the list it is worked out in: both used again and again
+    spark.driveSort = async function () {
+      if (this.isDisposed || this.sorting || !this.sortDirty || this.latestMappingVersion !== this.current.mappingVersion || this.current.mappingChanged()) return;
+      if (this.sortTimeoutId !== undefined) { clearTimeout(this.sortTimeoutId); this.sortTimeoutId = undefined; }
+      const t = performance.now(), due = this.lastSortTime ? this.lastSortTime + this.minSortIntervalMs : t;
+      if (t < due) { this.sortTimeoutId = setTimeout(() => { this.sortTimeoutId = undefined; this.driveSort().catch((e) => this.dropErrorIfDisposed(e)); }, due - t); return; }
+      this.sorting = true; this.sortDirty = false; this.lastSortTime = t;
+      try {
+        const cur = this.current, { numSplats, maxSplats } = cur; this.sortedCenter.copy(cur.viewOrigin); this.sortedDir.copy(cur.viewDirection);
+        const room = Math.max(1, Math.ceil(maxSplats / PER)); this.maxSplats = Math.max(this.maxSplats, room * PER);
+        const need = Math.ceil(Math.max(1, maxSplats) / W) * W; if (this.readback32.length < need) this.readback32 = new Uint32Array(need);
+        const rb = this.readback32, ord = order && order.length >= this.maxSplats ? order : new Uint32Array(this.maxSplats); order = null;
+        if (numSplats > 0) { const keep = this.saveRenderState(renderer); const p = readBack(own, cur.target, cur.extSplats ? 2 : 1, new Uint8Array(rb.buffer), numSplats); this.resetRenderState(renderer, keep); if (!(await p)) { order = ord; this.sortDirty = true; return; } }
+        if (this.isDisposed) return;
+        if (!this.sortWorker) this.sortWorker = new (this.ensureLodWorker().constructor)();
+        const s = await this.sortWorker.call('sortSplats32', { numSplats, readback: rb, ordering: ord }); if (this.isDisposed) return;
+        this.readback32 = s.readback; const rows = Math.max(1, Math.ceil(s.activeSplats / PER));
+        if (!back || back.image.height < room) { if (back) back.dispose(); back = makeTexture(Math.ceil((this.maxSplats / PER) * 1.1)); }
+        const all = await upload(own, back, s.ordering, rows); if (this.isDisposed) return; if (!all) { order = s.ordering; this.sortDirty = true; return; }
+        const old = this.orderingTexture; this.orderingTexture = back; back = old && old.isDataTexture && old.source.dataReady === false ? old : null; if (old && !back) old.dispose();
+        this.activeSplats = s.activeSplats; order = s.ordering;
+        if (this.current.mappingVersion === cur.mappingVersion && this.current.mappingVersion !== this.display.mappingVersion) { this.accumulators.push(this.display); this.display = this.current; }
+      } finally { this.sorting = false; }
+      this.setDirty(); this.driveSort().catch((e) => this.dropErrorIfDisposed(e));
+    };
+    // Which splats of a scan to draw, chosen anew: the list goes up in slices before Spark is told of it.
+    const instances = spark.updateLodInstances, plain = spark.updateLodIndices;
+    spark.updateLodInstances = function (worker, ...rest) {
+      const mine = { call: async (name, args, o) => {
+        const r = await worker.call(name, args, o); if (name !== 'traverseLodTrees' || !r.keyIndices) return r;
+        for (const [key, { indices, numSplats }] of Object.entries(r.keyIndices)) {
+          if (!this.lodMeshes.some((x) => x.mesh.uuid === key && !x.mesh.paged)) continue; let st = staged.get(key); if (st) st.ok = false;
+          const rows = Math.ceil(indices.length / PER); if (!st || st.tex.image.height < rows) { if (st) st.tex.dispose(); staged.set(key, st = { tex: makeTexture(Math.ceil(rows * 1.1)), ok: false }); }
+          st.busy = true; st.ok = await upload(own, st.tex, indices, Math.min(rows, Math.ceil(Math.max(1, numSplats) / PER))); st.busy = false; if (staged.get(key) !== st) st.tex.dispose();
+        }
+        return r; } };
+      return instances.call(this, mine, ...rest);
+    };
+    spark.updateLodIndices = function (meshes, keys) {
+      for (const [key, k] of Object.entries(keys)) {
+        const mesh = meshes.get(key), st = staged.get(key); if (gone && gone()) { this.lodDirty = true; continue; } // not needed any more: whoever wants it next asks anew
+        if (!st || !st.ok || !mesh || mesh.paged) { plain.call(this, meshes, { [key]: k }); continue; }
+        const e = this.lodInstances.get(mesh), old = e && e.texture; staged.delete(key);
+        this.lodInstances.set(mesh, { lodId: k.lodId, numSplats: k.numSplats, indices: k.indices, texture: st.tex }); st.tex.image.data = k.indices;
+        if (old && old.source.dataReady === false && old.image.height * PER >= k.indices.length) staged.set(key, { tex: old, ok: false }); else if (old) old.dispose();
+        mesh.updateMappingVersion();
+      }
+    };
+    return { drop() { owners.delete(own); packs.delete(own.pack); if (own.pack.buf) gl.deleteBuffer(own.pack.buf); own.pack.buf = null; if (back) back.dispose(); back = null; for (const st of staged.values()) st.tex.dispose(); staged.clear(); } }; // when the renderer is put away
+  }
+  const api = { run, attach, drawn, forget, spares: () => [...owners].reduce((n, o) => n + o.staged.size, 0), busy: () => jobs.some((j) => !j.gone), worst: 0 }; // worst: the longest single slice so far, in ms
+  return api;
+}
+
+return { createSlices };
+})();
 // ---- src/scancache.js ----
 const __tvm_scancache = (() => {
 
@@ -10747,6 +10915,7 @@ const { inspectPly, guessUp, knownUp, rankUp, UPS, makePlyStream } = __tvm_ply;
 const { createFx } = __tvm_fx;
 const { createFinalPass } = __tvm_grade;
 const { createGlide, easeSpeed, createPacer, sizeFor, splatsFor } = __tvm_pacer;
+const { createSlices } = __tvm_slices;
 const SC = __tvm_scancache;
 // Renderer, splat scans, navigation, picking.
 // import * as THREE from 'three';
@@ -10756,6 +10925,7 @@ const SC = __tvm_scancache;
 // import { createFx } from './fx.js';
 // import { createFinalPass } from './grade.js';
 // import { createGlide, easeSpeed, createPacer, sizeFor, splatsFor } from './pacer.js';
+// import { createSlices } from './slices.js';
 
 const canvas = $('#gl');
 const stage = $('#stage');
@@ -11025,17 +11195,19 @@ async function forgetAllSaved() {
   for (const [id, cs] of cacheState) if (cs.state === 'saved') cacheState.set(id, { state: 'none', key: cs.key });
   viewerHooks.scansChanged();
 }
+// Off the screen, and everything the graphics card kept for it given back.
+function freeScan(rt) { scene.remove(rt.root); slices.forget(rt.mesh.uuid); try { rt.mesh.dispose(); } catch { /* already gone */ } }
 // Load a scan again at another detail: the same entry, where it stands, from the file it came from.
 async function reloadScan(sc, load, file) {
   const rt = RT.get(sc.id);
-  if (rt) { scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* already gone */ } RT.delete(sc.id); }
+  if (rt) { freeScan(rt); RT.delete(sc.id); }
   sc.load = { ...load }; invalidate();
   return loadScan(file, { target: sc.id, fp: sc.fp });
 }
 
 function removeScan(id) {
   const rt = RT.get(id);
-  if (rt) { scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* already gone */ } RT.delete(id); }
+  if (rt) { freeScan(rt); RT.delete(id); }
   A.S.scans = A.S.scans.filter((s) => s.id !== id);
   invalidate();
 }
@@ -11265,12 +11437,18 @@ function seenShare(from, pts, slack = 0.5) {
   return n / pts.length;
 }
 function solidInfo(id) { const rt = RT.get(id); return rt && rt.solid ? { cell: rt.solid.cell, bricks: rt.solid.bits.size } : null; }
-function pickAt(clientX, clientY) {
-  const r = canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-  cam.updateMatrixWorld();
-  raycaster.setFromCamera(ndc, cam);
-  return castRay(raycaster.ray.origin.clone(), raycaster.ray.direction.clone(), { clip: true });
+// A ray can slip between two splats of a floor that looks solid. Then the nearest of a few rays close beside it is taken: a
+// click on something you can see never says there is nothing there. It gives up after a tenth of a second (a click on the sky).
+const BESIDE = [[4, 0], [-4, 0], [0, 4], [0, -4], [6, 6], [-6, -6], [6, -6], [-6, 6], [11, 0], [-11, 0], [0, 11], [0, -11]];
+function pickAt(clientX, clientY, { precise = true, beside = 12 } = {}) {
+  const r = canvas.getBoundingClientRect(), t0 = performance.now(); cam.updateMatrixWorld();
+  const cast = (x, y) => { raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam); return castRay(raycaster.ray.origin.clone(), raycaster.ray.direction.clone(), { precise, clip: true }); };
+  let hit = cast(clientX, clientY);
+  for (let i = 0; !hit && i < beside && performance.now() - t0 < 100; i += 4) { // four at a time, nearest first, and the nearest thing among them
+    for (const [dx, dy] of BESIDE.slice(i, i + 4)) { const h = cast(clientX + dx, clientY + dy); if (h && (!hit || h.distance < hit.distance)) hit = h; }
+    if (hit) { raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), cam); hit = { ...hit, point: raycaster.ray.at(hit.distance, new THREE.Vector3()) }; } // where the pointer is, at that depth
+  }
+  return hit;
 }
 const DOWN = new THREE.Vector3(0, -1, 0);
 // Floor lookup: sampled splat positions binned on a horizontal grid. Instant, so it can run
@@ -11389,7 +11567,7 @@ const glide = { yaw: createGlide(0.018), pitch: createGlide(0.018), x: createGli
 const glides = Object.values(glide);
 const dropGlide = () => { for (const g of glides) g.clear(); };
 
-const navHooks = { moved: () => {}, moveEnd: () => {}, click: () => {}, dblclick: () => {}, blocked: () => false, zoomLens: () => {}, focusPull: () => {} };
+const navHooks = { moved: () => {}, moveEnd: () => {}, click: () => {}, dblclick: () => {}, blocked: () => false, zoomLens: () => {}, focusPull: () => {}, dragging: () => false, tapped: () => false, tap: () => {} };
 let moveEndTimer = 0;
 function notifyMoved() {
   markMotion();
@@ -11408,9 +11586,20 @@ const typing = (e) => { const t = e.target; return t && ((t.tagName === 'INPUT' 
 const viewBusy = () => { const a = document.getElementById('app'); return !!(a && a.classList.contains('busy')); };
 const covered = () => { const m = document.getElementById('modal'), s = document.getElementById('sheet'); return !!((m && !m.hidden) || (s && !s.hidden)) || viewBusy(); };
 const isKeyDown = (code) => keys.has(code);
-window.addEventListener('keydown', (e) => { if (typing(e) || e.metaKey || e.ctrlKey || covered()) { keys.clear(); return; } keys.add(e.code); });
-window.addEventListener('keyup', (e) => { keys.delete(e.code); });
-window.addEventListener('blur', () => keys.clear());
+// W and E also mean something when they are tapped (Move and Rotate, with a thing selected). Only then, with the view
+// standing still and no button held, does the flight wait the moment it takes to tell a tap from a hold.
+const taps = new Map(), TAP_MS = 130;
+const dropKeys = () => { keys.clear(); for (const t of taps.values()) clearTimeout(t); taps.clear(); };
+const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'];
+window.addEventListener('keydown', (e) => {
+  if (typing(e) || e.metaKey || e.ctrlKey || covered()) return dropKeys();
+  if (taps.has(e.code) || navHooks.dragging()) return; // a thing is being dragged by its handles: the view stays where it is
+  if ((e.code === 'KeyW' || e.code === 'KeyE') && !e.repeat && !keys.has(e.code) && !drag && !FLY.some((k) => keys.has(k)) && vel.lengthSq() < 1e-4 && navHooks.tapped()) { taps.set(e.code, setTimeout(() => { taps.delete(e.code); keys.add(e.code); invalidate(); }, TAP_MS)); return; }
+  for (const [k, t] of taps) { clearTimeout(t); taps.delete(k); keys.add(k); } // another key with it: this is flying
+  keys.add(e.code);
+});
+window.addEventListener('keyup', (e) => { const t = taps.get(e.code); if (t) { clearTimeout(t); taps.delete(e.code); navHooks.tap(e.code); } keys.delete(e.code); });
+window.addEventListener('blur', dropKeys);
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 const fingers = new Map(); // touch only: where each finger is
@@ -11420,13 +11609,14 @@ canvas.addEventListener('pointerdown', (e) => {
   // Leave a box being typed in first, so what it applies (and the gizmo redrawn for it) is in place before the press
   // is read: the gizmo then drags from where the item now is.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  let taken = null; // asked once: what answers may take hold of something as it does
   if (e.pointerType === 'touch') {
     if (e.isPrimary) { fingers.clear(); pinch = null; }
-    if (fingers.size || !navHooks.blocked(e)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size || !(taken = navHooks.blocked(e))) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) { canvas.setPointerCapture(e.pointerId); pinch = twoFingers(); drag = null; return; }
     if (fingers.size > 2) return;
   }
-  if (navHooks.blocked(e)) return;
+  if (taken ?? navHooks.blocked(e)) return;
   canvas.setPointerCapture(e.pointerId);
   const kind = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : e.altKey ? 'orbit' : 'look';
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, kind, moved: false, button: e.button };
@@ -11634,6 +11824,8 @@ const EDGE = Math.sqrt(8), EDGE_LEAST = 2.1; // in standard deviations; Spark's 
 const LEAST = 0.06, LEAST_SOFT = 0.01, REST_MOST = 250, REST_HELD = 100, REST_PICK = 350; // detail: the least while moving (about 150,000 splats; 25,000 where the processor does the drawing). And the most ms a sharp picture at rest may take, may hold the page up, and may take to pick its splats: a new move waits for whatever is under way
 let lastMotion = 0, still = false, sizeNow = 0, rest = 1, restDone = false, restSharp = false, restNext = 0, restMs = 0, restProbe = 0, restHeld = 0, measured = 0, curRatio = 0, curDetail = 0;
 const markMotion = () => { lastMotion = performance.now(); };
+const atRest = () => still;
+const inMotion = () => performance.now() - lastMotion < 90; // the view itself is being moved this moment
 // Picture quality Auto (the default) takes its ceiling from what this computer's graphics look able to do.
 const SOFT = /swiftshader|llvmpipe|software|basic render/i;
 let autoQ = null, gpuName = null;
@@ -11669,30 +11861,29 @@ function keepPace() {
 // few frames later, without ever waiting for it. Where it does not, the pacer goes by frames that come late.
 const clock = (() => {
   const gl = renderer.getContext(); let ext = null; try { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { /* none */ }
-  const out = [], spare = []; let open = null;
+  const out = [], spare = []; let open = null, mine = null;
   return {
     ok: !!ext,
-    start() { if (!ext || out.length > 6 || gl.isContextLost()) return; open = spare.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); },
-    stop() { if (!open) return; gl.endQuery(ext.TIME_ELAPSED_EXT); out.push({ q: open, still, light, detail: still && settledAt(curDetail) ? curDetail : -1 }); open = null; },
+    start(sharp) { if (!ext || out.length > 6 || gl.isContextLost()) return; mine = sharp; open = spare.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); },
+    stop() { if (!open) return; gl.endQuery(ext.TIME_ELAPSED_EXT); out.push({ q: open, sharp: mine, still, light, detail: still && settledAt(curDetail) ? curDetail : -1 }); open = null; },
     read() {
       if (!out.length) return; const bad = gl.getParameter(ext.GPU_DISJOINT_EXT); // the graphics card changed speed or was reset: not a time to go by
       while (out.length && gl.getQueryParameter(out[0].q, gl.QUERY_RESULT_AVAILABLE)) {
         const o = out.shift(), ms = gl.getQueryParameter(o.q, gl.QUERY_RESULT) / 1e6; spare.push(o.q);
         if (bad || !(ms > 0)) continue;
-        if (o.still) { if (o.detail === curDetail) restMs = ms; } // of the detail there is now, not of what was on screen while it came in
+        if (o.sharp) o.sharp.ms = ms;
+         else if (o.still) { if (o.detail === curDetail) restMs = ms; } // of the detail there is now, not of what was on screen while it came in
          else if (!still && o.light) pacer.gpuTook(ms);
       }
     },
   };
 })();
-// Each sort of the splats hands millions of numbers from the graphics card to the page and back, and the page stands still
-// meanwhile. Those two calls are timed, and the sorts are spaced (minSortIntervalMs) so they take a small share of the time.
+// Each sort of the splats hands millions of numbers from the graphics card to the page and back. The copies are cut into
+// slices, a couple of milliseconds a frame (slices.js); what a whole one takes is timed, and the sorts are spaced by it.
 let sortCost = 0;
-{ const gl = renderer.getContext();
-  for (const name of ['getBufferSubData', 'texSubImage2D']) {
-    const was = gl[name]; if (typeof was !== 'function') continue;
-    gl[name] = function (...a) { const t = performance.now(), r = was.apply(gl, a), ms = performance.now() - t; if (ms > 0.25) { sortCost += (ms - sortCost) * 0.1; if (!still) { if (light) pacer.heldUp(ms); } else restHeld = Math.max(restHeld, ms); } return r; };
-  } }
+const slices = createSlices(renderer, { rush: () => !!(hold || crop || A.U.recording || A.U.recRatio || viewBusy()),
+  patience: () => (softwareDrawn() ? 0 : light || still ? 250 : 40) }); // just set off with the detailed picture from the rest still up: the light one is wanted at once
+slices.attach(spark, { took: (ms) => { sortCost += (ms - sortCost) * 0.1; if (still) restHeld = Math.max(restHeld, ms); } });
 const _cp = new THREE.Vector3(), _cd = new THREE.Vector3(), _cq = new THREE.Quaternion();
 // Left alone, Spark works every splat of a scan out again, sorts, and picks its detail anew on every frame the camera moves
 // or turns at all: the scan's colour can depend on where it is seen from, so any change of the view marks all of it changed.
@@ -11711,7 +11902,7 @@ const sortedHere = () => spark.current.viewOrigin.distanceToSquared(_cp) < 1.2e-
 function easeSpark(now) {
   if (!spark.sortedCenter || !spark.current) return;
   cam.updateMatrixWorld(); cam.getWorldPosition(_cp); cam.getWorldQuaternion(_cq); cam.getWorldDirection(_cd);
-  const free = !now || still || A.U.recRatio || A.U.recording, gap = free ? 0 : clamp((sortCost * 2) / 0.14, 30, 350);
+  const free = !now || still || A.U.recRatio || A.U.recording, gap = free ? 0 : clamp((sortCost * 2) / 0.2, 30, 350);
   spark.minSortIntervalMs = gap * 0.5; // a sort for newly arrived detail may come a little sooner
   for (const rt of RT.values()) if (rt.mesh) calm(rt.mesh);
   const leaving = !still && !light && curDetail < 0.5 && now - turnedAt < 250; // just set off: the detailed picture from the rest is on its way out, and sorting it again would only hold the light one up
@@ -11764,38 +11955,52 @@ new ResizeObserver(resize).observe(stage);
 const applyResolution = resize;
 
 // At rest the scan sharpens a step at a time for as long as a frame stays quick, so that setting off again is not held up
-// by a heavy one. Where that stops short of all the detail (a light computer), the sharp picture is drawn once and left on
-// the screen, and the light scan is put back behind it without drawing it (parked): the next move starts at full speed.
-const settledAt = (detail) => !spark.sorting && !spark.sortDirty && !spark.lodDirty && spark.display === spark.current && !!spark.lastLod && Math.abs(spark.lodSplatScale - detail) < 1e-6 && spark.currentLod === spark.lastLod;
+// by a heavy one. Where that stops short of all the detail (a light computer), the sharp picture is made on the side, by the
+// second renderer that also draws the shots' pictures, and put on the screen once (parked). The view itself keeps its light
+// scan all along: whenever you set off, even while the sharp one is being made, the first picture is a light one.
+const settledAt = (detail) => !slices.busy() && !spark.sorting && !spark.sortDirty && !spark.lodDirty && spark.display === spark.current && !!spark.lastLod && Math.abs(spark.lodSplatScale - detail) < 1e-6 && spark.currentLod === spark.lastLod;
 // How many times as much detail still fits. Without a graphics card every picture is slow, and the light one is too coarse
 // to work from, so there one slow sharp picture is worth it.
-const restRoom = () => { const k = softwareDrawn() ? 3 : 1; return Math.min((REST_MOST * k) / restMs, (REST_HELD * k * k) / Math.max(1, restHeld), (REST_PICK * k) / Math.max(1, spark.lastTraverseTime || 0)); };
+const roomFor = (ms, held, pick) => { const k = softwareDrawn() ? 3 : 1; return Math.min((REST_MOST * k) / ms, (REST_HELD * k * k) / Math.max(1, held), (REST_PICK * k) / Math.max(1, pick || 0)); };
+let sharpSoon = false, sharpFailed = 0; // waiting for the side renderer to be done with a shot's picture; and how often in a row it did not work out
+function sharpen(detail) {
+  const mine = restSharp = { detail, ready: false, at: 0, ms: 0, held: 0, again: !!restSharp }; parked = true; sharpSoon = false;
+  sideSharp(mine).catch((err) => { console.warn('Sharp picture:', err); return false; }).then((ok) => {
+    if (restSharp !== mine) return; // set off, or something changed, meanwhile
+    if (ok) { mine.ready = true; sharpFailed = 0; return; }
+    restSharp = false; if (mine.again) { restDone = true; return; } // the one before stays
+    parked = false; restNext = performance.now() + 500 * 2 ** Math.min(6, sharpFailed++);
+  });
+}
+function sharpStep(now, top) { // on the screen, then timed: splats that overlap cost less than twice as much for twice as many, so there may be room for more
+  const R = restSharp; if (!R.ready) return;
+  if (!R.at) { R.at = now; if (!drawSharp(R)) { restSharp = false; parked = false; restNext = now + 500; } return; }
+  if (!R.ms) { if (!clock.ok) R.ms = now - R.at; else if (now - R.at > 1500) R.ms = 1e6; else return; } // the browser never told: leave it at this
+  const more = Math.min(roomFor(R.ms, R.held, side && side.sr.lastTraverseTime), 4, top / R.detail);
+  if (more > 1.4 && side && !side.busy) sharpen(R.detail * more); else { restSharp = false; restDone = true; }
+}
 function restStep(now) {
   if (!RT.size || loadState.active) return;
-  if (parked) { if (!settledAt(curDetail)) { easeSpark(0); spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {}); } return; }
-  if (restDone || now < restNext) return;
-  if (!restMs) { if (settledAt(curDetail) && now - lastRender > 120) dirty = true; return; } // drawn again to be timed
   const mul = A.U.detailMul || 1, top = QUALITY[qualityNow()].stillDetail * mul;
+  if (parked) { if (!settledAt(curDetail)) { easeSpark(0); spark.updateInternal({ scene, camera: cam, autoUpdate: true }).catch(() => {}); } if (restSharp) sharpStep(now, top); return; }
+  if (restDone) { sharpSoon = false; return; } if (now < restNext) return;
+  if (!restMs) { if (settledAt(curDetail) && now - lastRender > 120) dirty = true; return; } // drawn again to be timed
   const q = QUALITY[qualityNow()], share = Math.min(1, (Math.min(window.devicePixelRatio || 1, 2) * q.moveRes * (sizeNow || 1)) / Math.max(0.01, curRatio)), moveMs = restMs * (0.25 + 0.75 * share * share); // what the same frame costs at the size used while moving: a part of it goes by the splats, however small the picture
   if (clock.ok && measured !== RT.size) { // a scan not moved round in yet: what a frame costs at rest tells what to start from, before the first move
     const over = moveMs / (0.6 * pacer.frameMs);
     if (over > 1 && pacer.p > 0) { pacer.p -= clamp(Math.log2(over) * 0.16, 0.05, 0.4); sizeNow = sizeFor(pacer.p, leastSize(), sizeNow); restMs = 0; restNext = now + 200; applyQuality(false); return; }
     measured = RT.size;
   }
-  if (restSharp) { // the sharp picture: once it is on the screen, park
-    if (dirty || !settledAt(curDetail) || lastRender < restSharp.at) { if (settledAt(curDetail) && lastRender < restSharp.at) dirty = true; return; }
-    if (now - lastMotion < 2500) return; // the heaviest step waits until you have really stopped
-    const more = Math.min(restRoom(), 4, top / curDetail); // splats that overlap cost less than twice as much for twice as many: see what it really took, and go on
-    if (more > 1.4) { rest *= more; restMs = restHeld = 0; restSharp.at = now + 60; applyQuality(false); return; }
-    parked = true; rest = restSharp.from; restDone = true; restSharp = false; applyQuality(false); dirty = false; return;
-  }
   if (curDetail >= top - 0.01) { restDone = true; return; }
   if (moveMs * 1.8 < 0.8 * pacer.frameMs) { rest *= 2; restMs = 0; restNext = now + 160; applyQuality(false); return; }
-  if (now - lastMotion < 700) return; // only a real stop
-  const more = clamp(restRoom(), 1, Math.min(4, top / curDetail));
+  if (now - lastMotion < 1400) return; // only a real stop: the graphics card may still be busy with the heavy picture when you set off again, so it is made late and in one go
+  const more = clamp(roomFor(restMs, restHeld, spark.lastTraverseTime), 1, Math.min(4, top / curDetail));
   if (more < 1.3) { restDone = true; return; }
-  restSharp = { from: rest, at: now + 60 }; rest *= more; restMs = restHeld = 0; applyQuality(false);
+  if (side && side.busy) { sharpSoon = true; return; }
+  sharpen(curDetail * more);
 }
+let shown = 0; // how many splats the picture on the screen was drawn with
+const shownSplats = () => shown;
 let turnedAt = 0, light = false; // when it last stopped or set off; and, once moving, whether the light picture has replaced the one from the rest: only then do frames count for the pacer
 let last = performance.now(), lastRender = 0, lastDrawn = 0, drawGap = 0, fpsAcc = 0, fpsN = 0, fpsAt = 0;
 // A held picture: while a frame is drawn on its own (a saved frame, the video, the paused Cut monitor building its motion
@@ -11804,6 +12009,11 @@ let hold = null;
 function holdView(fn) { hold = fn || null; if (!hold) invalidate(); }
 function loop(now) {
   requestAnimationFrame(loop);
+  const all = hold || crop || A.U.recording || A.U.recRatio, room = all ? 1e9 : still ? (softwareDrawn() ? 200 : 6) : clamp(Math.max(pacer.frameMs, drawGap) * 0.15, 1.5, 100); // the same share of a frame, however long the frames are here
+  let ms = slices.run(room, 'read'); frame(now); ms += slices.run(room, 'write');
+  if (ms > 0.25 && !still && light) pacer.heldUp(ms);
+}
+function frame(now) {
   const beat = now - last, dt = Math.min(0.1, beat / 1000); last = now;
   pacer.beat(beat); clock.read();
   if (hold) { const fn = hold; let keep = false; try { keep = fn(now); } catch (err) { console.warn(err); } if (keep) return; if (hold === fn) hold = null; dirty = true; if (hold) return; }
@@ -11812,7 +12022,7 @@ function loop(now) {
   const nowStill = !A.U.playing && now - lastMotion > Math.max(260, Math.min(1500, drawGap * 2.5)); // where a frame takes long, one slow frame is not a stop
   if (restProbe && now > restProbe) { if (!clock.ok) restMs = now - restProbe; restProbe = 0; }
   if (nowStill !== still) {
-    still = nowStill; rest = 1; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 120; lastDrawn = 0; parked = false; pacer.forget(still || !turnedAt ? 0 : now - turnedAt); turnedAt = now; light = false; lodDue = true;
+    still = nowStill; rest = 1; sharpSoon = false; sharpFailed = 0; restDone = restSharp = false; restMs = restHeld = 0; restNext = now + 120; lastDrawn = 0; parked = false; pacer.forget(still || !turnedAt ? 0 : now - turnedAt); turnedAt = now; light = false; lodDue = true;
     if (still) keepPace();
     applyQuality(false); dirty = true;
   } else if (still && !A.U.recRatio && !crop) restStep(now);
@@ -11826,7 +12036,7 @@ function loop(now) {
     cam.aspect = view.w / view.h;
     cam.updateProjectionMatrix();
     easeSpark(now);
-    clock.start(); try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { clock.stop(); }
+    clock.start(); try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { clock.stop(); } slices.drawn(); shown = spark.activeSplats;
     if (still) restProbe = settledAt(curDetail) ? now : 0;
     else if (RT.size && !loadState.active && !A.U.recording && !A.U.recRatio && !A.U.pbPreview && !viewBusy() && !document.hidden) { if (lastDrawn) { drawGap = now - lastDrawn; if (light && pacer.frame(drawGap)) applyQuality(false); } lastDrawn = now; }
     frameHooks.post();
@@ -11905,7 +12115,667 @@ const blur = {
   free: () => finalPass.blurFree(),
 };
 
-return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, reloadScan, removeScan, totalSplats, touchSplats, castRay, solidRay, seenShare, solidInfo, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, endMove, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, softwareDrawn, qualityNow, pacer, setQuality, applyFilter, applyResolution, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur };
+// ---------- pictures drawn on the side ----------
+// A shot's picture without borrowing the view: a second, light splat renderer with a sort of its own draws the shot into a
+// small picture in the graphics card's memory. Nothing on the screen changes and nobody waits, so it runs whenever the view
+// rests. It shares the detail trees (and the worker that reads them) with the live one, so it costs little memory, and it
+// is put away after a while.
+let side = null, sideOff = 0;
+const sideCam = new THREE.PerspectiveCamera(50, 1, 0.05, 4000);
+function sideRenderer() {
+  clearTimeout(sideOff); sideOff = setTimeout(dropSide, 20000);
+  if (!side) {
+    const sr = new SparkRenderer({ renderer, accumExtSplats: true, autoUpdate: false, enableDriveLod: false, lodRaycast: 0, timer: spark.timer });
+    side = { sr, rt: null, busy: false, sharp: null }; const S = side;
+    side.copies = slices.attach(sr, { gone: () => !still || !!hold || !!crop || !!A.U.recording || !!A.U.recRatio, took: (ms) => { if (S.sharp) S.sharp.held = Math.max(S.sharp.held, ms); } }); // its copies are sliced too, and dropped when you set off
+  }
+  const sr = side.sr; sr.lodWorker = spark.ensureLodWorker(); sr.lodIds = spark.lodIds; sr.lodIdToSplats = spark.lodIdToSplats;
+  return side;
+}
+function dropSide() {
+  if (!side) return; if (side.busy) { sideOff = setTimeout(dropSide, 5000); return; }
+  const { sr, rt, copies } = side; side = null;
+  sr.lodWorker = null; sr.lodIds = new Map(); sr.lodIdToSplats = new Map(); // shared: they stay with the live view
+  copies.drop(); sr.dispose(); if (rt) rt.dispose();
+}
+// Only while the live view has settled and nothing else has the graphics card.
+const sideReady = () => RT.size > 0 && !loadState.active && still && (softwareDrawn() || performance.now() - lastMotion > 1000) && !hold && !crop && !A.U.playing && !A.U.recRatio && !(side && side.busy) && !restSharp && !sharpSoon && !renderer.getContext().isContextLost() && (parked || (!spark.sorting && !spark.sortDirty));
+// The splats a view needs, worked out and sorted in the side renderer: ready to be drawn from there. False if it was called
+// off (off) or took too long. step(fn) runs the one moment that works the scan's colours out for that view.
+async function sideSplats({ sr, camera, w, h, count, off, step }) {
+  const until = async (ok, ms) => { const t0 = performance.now(); while (!ok()) { if (off() || performance.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 6)); } return !off(); };
+  const slow = softwareDrawn() ? 20000 : 6000, meshes = [...RT.values()].filter((rt) => rt.root.visible && rt.mesh).map((rt) => rt.mesh), lod = meshes.filter((m) => m.extSplats && m.extSplats.lodSplats);
+  if (!(await until(() => !sr.sorting && sr.currentLod === sr.lastLod, slow))) return false; // one that was called off half way ends first: its order is not for this view
+  sr.renderSize.set(w, h); sr.lodSplatCount = count;
+  if (lod.length) { // which splats this view needs
+    const pick = () => { if (sr.lodDirty) { sr.current.viewToWorld.copy(camera.matrixWorld); sr.driveLod({ visibleGenerators: lod, camera, scene }); } }; // asked again for as long as the live view has the worker
+    sr.lodDirty = true; pick();
+    if (!(await until(() => { pick(); return !sr.lodDirty && sr.lastLod && sr.currentLod === sr.lastLod && lod.every((m) => sr.lodInstances.has(m)); }, slow))) return false;
+  }
+  step(() => { sr.sortedCenter.set(1e9, 1e9, 1e9); sr.updateInternal({ scene, camera, autoUpdate: false }).catch(() => {}); });
+  for (const m of meshes) m.update({ renderer, time: spark.current.time || 0, deltaTime: 0, viewToWorld: seenFrom, camera: cam, renderSize: spark.renderSize, globalEdits: [], lodIndices: spark.lodInstances.get(m) }); // the scan answers clicks at the live view's detail again
+  return until(() => { if (sr.sortDirty && !sr.sorting) sr.driveSort().catch(() => {}); return !sr.sorting && !sr.sortDirty && sr.display === sr.current; }, slow);
+}
+function sideLook(sr) { for (const k of ['minPixelRadius', 'maxPixelRadius', 'minAlpha', 'preBlurAmount', 'blurAmount', 'falloff', 'clipXY', 'focalAdjustment', 'lodInflate']) sr[k] = spark[k]; sr.maxStdDev = EDGE; }
+// The view's own sharp picture (sharpen): its splats, then one drawing on the screen.
+async function sideSharp(mine) {
+  const S = sideRenderer(); S.busy = true; S.sharp = mine;
+  const step = (fn) => { const from = seenFrom.clone(); seenFrom.copy(cam.matrixWorld); try { return fn(); } finally { seenFrom.copy(from); } };
+  try { return await sideSplats({ sr: S.sr, camera: cam, w: spark.renderSize.x, h: spark.renderSize.y, count: Math.round(spark.defaultSplatTarget() * mine.detail), step, off: () => restSharp !== mine || !still || side !== S || renderer.getContext().isContextLost() }); }
+  finally { S.busy = false; S.sharp = null; }
+}
+function drawSharp(R) {
+  if (!side) return false; const { sr } = side; sideLook(sr); sr.focalDistance = spark.focalDistance; sr.apertureAngle = spark.apertureAngle;
+  clock.start(R); SparkRenderer.sparkOverride = sr; try { renderer.render(scene, cam); finalPass.apply(frameHooks.picture()); } finally { SparkRenderer.sparkOverride = undefined; clock.stop(); }
+  slices.drawn(); shown = sr.activeSplats; frameHooks.post(); return true;
+}
+// pose: { pos, quat, fov (up and down, in degrees) }. borrow(fn) puts the people and rigs where that shot has them, runs fn
+// and puts everything back, all in one go. Gives { data, w, h } (rows from the bottom up), or null if it was called off.
+async function sidePicture({ pose, w, h, borrow, abort }) {
+  if (!sideReady()) return null;
+  const S = sideRenderer(), sr = S.sr; S.busy = true;
+  const off = () => side !== S || renderer.getContext().isContextLost() || (abort && abort());
+  // One step in the middle of the live view's rest: what it was about to draw, and the place its colours are worked out for, are kept.
+  const step = (fn) => { const d = dirty, from = seenFrom.clone(), look = fx.look(); try { return borrow(() => { seenFrom.copy(sideCam.matrixWorld); fx.setLook({ clipOn: false, clipY: 0 }); return fn(); }); } finally { seenFrom.copy(from); fx.setLook(look); dirty = d; } };
+  try {
+    sideCam.position.copy(pose.pos); sideCam.quaternion.copy(pose.quat); sideCam.fov = pose.fov; sideCam.aspect = w / h; sideCam.updateProjectionMatrix(); sideCam.updateMatrixWorld(true);
+    const count = softwareDrawn() ? 150000 : Math.round(250000 + 650000 * pacer.p); // plenty for a picture 640 wide; fewer where the graphics chip is a light one, so that setting off never waits long for one
+    if (!(await sideSplats({ sr, camera: sideCam, w, h, count, off, step }))) return null;
+    if (!S.rt || S.rt.width !== w || S.rt.height !== h) {
+      if (S.rt) S.rt.dispose();
+      S.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true });
+      S.rt.texture.colorSpace = 'srgb'; S.rt.texture.internalFormat = 'RGBA8'; S.rt.isXRRenderTarget = true; // three's own switch for "write screen colours, as on the canvas"
+    }
+    sideLook(sr); sr.focalDistance = pose.focus || 0; sr.apertureAngle = pose.aperture || 0;
+    const data = new Uint8Array(w * h * 4); let got = null;
+    step(() => {
+      const was = renderer.getRenderTarget(); SparkRenderer.sparkOverride = sr;
+      try { renderer.setRenderTarget(S.rt); renderer.render(scene, sideCam); got = renderer.readRenderTargetPixelsAsync(S.rt, 0, 0, w, h, data); }
+      finally { SparkRenderer.sparkOverride = undefined; renderer.setRenderTarget(was); }
+    });
+    await got;
+    return off() ? null : { data, w, h };
+  } finally { S.busy = false; }
+}
+
+return { canvas, stage, renderer, scene, cam, invalidate, spark, fx, RT, view, turnScan, applyScan, applyAllScans, scanStats, frameScan, applyQualityNow, scanCache, loadState, viewerHooks, LOAD_BUDGET, loadPlan, weakMachine, loadScan, cacheState, forgetSaved, forgetAllSaved, freeScan, reloadScan, removeScan, totalSplats, touchSplats, castRay, solidRay, seenShare, solidInfo, pickAt, buildFloorIndex, floorNear, floorBelow, floorAt, forSamplesIn, groundBelow, navHooks, endMove, isKeyDown, planFloor, planBase, refreshStats, getStats, navLocked, enterPlan, roofHeight, roofCut, frameHooks, markMotion, atRest, inMotion, softwareDrawn, qualityNow, pacer, slices, setQuality, applyFilter, applyResolution, shownSplats, holdView, start, renderNow, renderRaw, sortReady, sortSettled, settleView, cropGate, uncrop, freezeShow, blur, sideReady, sidePicture };
+})();
+// ---- src/gizmo.js ----
+const __tvm_gizmo = (() => {
+const THREE = __TVV.three;
+// The handles that move, turn and size the selected thing, working the way they do in Unreal Engine: one mode at a time
+// (Move, Rotate, Scale), red and green arrows along the ground and a blue one up, squares between them, a ball in the
+// middle, coloured arcs to turn. The place you took hold of stays under the pointer: nothing lags, jumps or snaps unless a
+// snap is switched on. This file knows nothing about shots or people: items.js says what is held and what a drag does to it.
+// import * as THREE from 'three';
+
+const RED = 0xe5432f, GREEN = 0x74b81c, BLUE = 0x3b8cf5, HOT = 0xffd52e, WHITE = 0xf4f6f7;
+const AXIS_COLOR = { x: RED, y: GREEN, z: BLUE }; // z is up, as in Unreal
+const REACH = 9, REACH_TOUCH = 20; // how near the pointer must come, in pixels
+const TAU = Math.PI * 2;
+
+// hooks: start(alt) a press took hold (alt: Alt was down); move({ delta }), turn({ ring, angle }), size({ factor }) as it
+// goes, measured from where it began; end(cancelled). snap(e): { grid, angle, scale } steps in force, 0 for none, and flat.
+function createGizmo({ scene, cam, canvas, view, invalidate, hooks }) {
+  const root = new THREE.Group(); root.visible = false; scene.add(root);
+  const mats = new Map();
+  const mat = (color, opacity = 1) => { const k = color + '|' + opacity; let m = mats.get(k); if (!m) mats.set(k, m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); return m; };
+  const mesh = (geo, color, opacity, order = 950) => { const m = new THREE.Mesh(geo, mat(color, opacity)); m.renderOrder = order; m.frustumCulled = false; m.userData.color = color; m.userData.opacity = opacity ?? 1; return m; };
+  const shaft = new THREE.CylinderGeometry(0.014, 0.014, 0.72, 10); shaft.translate(0, 0.5, 0);
+  const tip = new THREE.ConeGeometry(0.055, 0.2, 20); tip.translate(0, 0.94, 0);
+  const cube = new THREE.BoxGeometry(0.11, 0.11, 0.11); cube.translate(0, 0.9, 0);
+  const bar = new THREE.CylinderGeometry(0.011, 0.011, 0.24, 8); bar.translate(0, 0.12, 0);
+  const pad = new THREE.PlaneGeometry(0.24, 0.24); pad.translate(0.12, 0.12, 0);
+  const ball = new THREE.SphereGeometry(0.075, 20, 14);
+  const longBar = new THREE.CylinderGeometry(0.004, 0.004, 400, 6);
+  const UP = new THREE.Vector3(0, 1, 0);
+
+  // ---------- the parts ----------
+  const move = new THREE.Group(), turn = new THREE.Group(), size = new THREE.Group(), guide = new THREE.Group(); root.add(move, turn, size, guide);
+  const AX = ['x', 'y', 'z'], colorOf = { x: RED, y: GREEN, z: BLUE }, arrows = {}, pads = {}, knobs = {};
+  for (const a of AX) {
+    arrows[a] = new THREE.Group(); arrows[a].add(mesh(shaft, colorOf[a]), mesh(tip, colorOf[a])); move.add(arrows[a]);
+    knobs[a] = new THREE.Group(); knobs[a].add(mesh(shaft, colorOf[a]), mesh(cube, colorOf[a])); size.add(knobs[a]);
+  }
+  for (const [k, a, b] of [['xy', 'x', 'y'], ['xz', 'x', 'z'], ['yz', 'y', 'z']]) { // each square's two edges take the colours of the arrows they run beside, as Unreal's do
+    const g = new THREE.Group(), third = AX.find((q) => q !== a && q !== b), e1 = mesh(bar, colorOf[a]), e2 = mesh(bar, colorOf[b]), fill = mesh(pad, colorOf[third], 0.16, 949);
+    e1.position.set(0, 0.24, 0); e1.rotation.z = -Math.PI / 2; e2.position.set(0.24, 0, 0); // e1 along a at the far side, e2 along b
+    g.add(e1, e2, fill); pads[k] = { g, a, b, fill }; move.add(g);
+  }
+  const centre = mesh(ball, WHITE, 1, 952), centre2 = mesh(ball, WHITE, 1, 952); move.add(centre); size.add(centre2);
+  const line = mesh(longBar, WHITE, 0.55, 948), startDot = mesh(ball, WHITE, 0.55, 949); guide.add(line, startDot); guide.visible = false;
+  const rings = new Map(); // id -> { spec, half, full, spokes }
+  const halfRing = new THREE.TorusGeometry(0.86, 0.014, 8, 72, Math.PI), fullRing = new THREE.TorusGeometry(0.86, 0.014, 8, 120), wideRing = new THREE.TorusGeometry(0.86, 0.02, 8, 120);
+  function ringOf(spec) {
+    let r = rings.get(spec.id); if (r) { r.spec = spec; return r; }
+    const g = new THREE.Group(), half = mesh(halfRing, spec.color), full = mesh(spec.whole ? wideRing : fullRing, spec.color), spokes = [mesh(bar, WHITE, 0.6), mesh(bar, HOT, 1)];
+    for (const s of spokes) { s.scale.set(0.8, 0.86 / 0.24, 0.8); s.visible = false; }
+    g.add(half, full, ...spokes); turn.add(g); r = { spec, g, half, full, spokes }; rings.set(spec.id, r); return r;
+  }
+
+  // ---------- what is held ----------
+  let target = null; // { pos, axes: { x, y, z } (unit vectors), rings: [{ id, axis, color, whole }], can: { move, turn, size } }
+  let mode = 'move', hover = null, drag = null, k = 1, on = true;
+  const V = () => new THREE.Vector3(), eye = V(), toEye = V(), px = V();
+  const nowMode = () => (!target ? null : mode === 'turn' && target.can.turn ? 'turn' : mode === 'size' && target.can.size ? 'size' : target.can.move ? 'move' : target.can.turn ? 'turn' : null);
+  const screen = (p) => { px.copy(p).project(cam); return { x: (px.x * 0.5 + 0.5) * view.w, y: (-px.y * 0.5 + 0.5) * view.h, behind: px.z > 1 || px.z < -1 }; };
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const ray = (p) => { const d = V().set((p.x / view.w) * 2 - 1, -(p.y / view.h) * 2 + 1, 0.5).unproject(cam); return { o: eye.clone(), d: d.sub(eye).normalize() }; };
+  const segDist = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0; return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
+  const inside = (p, q) => { let s = 0; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); if (c) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; };
+  const pt = (pos, a, s, b, t) => { const v = pos.clone().addScaledVector(a, s * k); if (b) v.addScaledVector(b, t * k); return v; };
+  // An arrow pointing at you, or a square seen edge-on, cannot be dragged with any sense: it is not there.
+  const axisSeen = (a) => Math.abs(a.dot(toEye)) < 0.985, padSeen = (n) => Math.abs(n.dot(toEye)) > 0.14;
+
+  function pose() { // where everything is this frame: always the same size on the screen
+    cam.updateMatrixWorld(); cam.getWorldPosition(eye);
+    toEye.copy(eye).sub(target.pos); const dist = Math.max(0.05, toEye.length()); toEye.normalize();
+    const fwd = V().set(0, 0, -1).applyQuaternion(cam.quaternion), depth = Math.max(0.05, target.pos.clone().sub(eye).dot(fwd));
+    k = (depth * 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * Math.max(84, Math.min(132, view.h * 0.135))) / view.h;
+    root.position.copy(target.pos); root.scale.setScalar(k);
+    return dist;
+  }
+  const quatTo = (dir) => new THREE.Quaternion().setFromUnitVectors(UP, dir);
+  const basis = (x, y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  function lay() {
+    const m = nowMode(); root.visible = on && !!m; if (!root.visible) return;
+    pose(); const A = target.axes, busy = drag && drag.moved;
+    move.visible = m === 'move'; turn.visible = m === 'turn'; size.visible = m === 'size'; guide.visible = false;
+    const hot = drag ? drag.part : hover, tint = (o, is, opacity) => { const c = is ? HOT : o.userData.color; o.material = mat(c, opacity ?? o.userData.opacity); };
+    if (m === 'move') {
+      for (const a of AX) { const g = arrows[a], is = hot === a; g.visible = axisSeen(A[a]); g.quaternion.copy(quatTo(A[a])); for (const o of g.children) tint(o, is || (hot && hot.length === 2 && hot.includes(a))); g.scale.set(is ? 1.35 : 1, 1, is ? 1.35 : 1); }
+      for (const [id, p] of Object.entries(pads)) { const n = A[AX.find((q) => q !== p.a && q !== p.b)], is = hot === id; p.g.visible = padSeen(n); p.g.position.set(0, 0, 0); p.g.quaternion.copy(basis(A[p.a], A[p.b], V().crossVectors(A[p.a], A[p.b]))); p.g.position.addScaledVector(A[p.a], 0.2).addScaledVector(A[p.b], 0.2); for (const o of p.g.children) tint(o, is, o === p.fill ? (is ? 0.5 : 0.16) : 1); }
+      tint(centre, hot === 'all');
+    } else if (m === 'size') { for (const a of AX) { knobs[a].visible = axisSeen(A[a]); knobs[a].quaternion.copy(quatTo(A[a])); for (const o of knobs[a].children) tint(o, !!hot); } tint(centre2, !!hot); const f = busy ? Math.max(0.3, Math.min(2.4, drag.factor)) : 1; size.scale.setScalar(f); }
+    else {
+      for (const [id, r] of rings) if (!target.rings.some((x) => x.id === id)) r.g.visible = false;
+      for (const spec of target.rings) {
+        const r = ringOf(spec), n = spec.axis, is = hot === spec.id, whole = spec.whole || (drag && is) || Math.abs(n.dot(toEye)) > 0.97; r.g.visible = !drag || is;
+        // the half that faces you: from the point nearest the eye, a quarter turn each way
+        const c = toEye.clone().addScaledVector(n, -toEye.dot(n)); if (c.lengthSq() < 1e-6) c.copy(Math.abs(n.y) < 0.9 ? UP : V().set(1, 0, 0)).addScaledVector(n, -(Math.abs(n.y) < 0.9 ? n.y : n.x)); c.normalize();
+        const s = V().crossVectors(c, n); // where the half ring begins
+        r.g.quaternion.copy(basis(s, V().crossVectors(n, s), n));
+        r.half.visible = !whole; r.full.visible = whole; tint(r.half, is); tint(r.full, is);
+        for (const q of r.spokes) q.visible = false;
+        if (drag && is && drag.from) { // from where it began to where it is now
+          const inv = r.g.quaternion.clone().invert(), d0 = drag.from.clone().applyQuaternion(inv), d1 = drag.from.clone().applyAxisAngle(n, drag.angle || 0).applyQuaternion(inv);
+          r.spokes[0].quaternion.copy(quatTo(d0)); r.spokes[1].quaternion.copy(quatTo(d1)); for (const q of r.spokes) q.visible = true;
+        }
+      }
+    }
+    if (drag && m === 'move' && busy) { // where it came from, and the line it runs along
+      guide.visible = true; const back = drag.at.clone().sub(target.pos).divideScalar(k); startDot.position.copy(back); startDot.scale.setScalar(0.6);
+      line.visible = drag.part.length === 1; if (line.visible) { line.position.copy(back); line.quaternion.copy(quatTo(A[drag.part])); line.material = mat(colorOf[drag.part], 0.6); }
+    }
+    root.updateMatrixWorld(true);
+  }
+
+  // ---------- what is under the pointer ----------
+  function hit(e) {
+    const m = nowMode(); if (!on || !m) return null;
+    pose(); const p = at(e), far = e.pointerType === 'touch' ? REACH_TOUCH : REACH, A = target.axes, C = screen(target.pos); if (C.behind) return null;
+    if (m === 'turn') {
+      let best = null, bd = far;
+      for (const spec of target.rings) {
+        const n = spec.axis, u = V().crossVectors(n, Math.abs(n.y) < 0.9 ? UP : V().set(1, 0, 0)).normalize(), w = V().crossVectors(n, u), whole = spec.whole || Math.abs(n.dot(toEye)) > 0.97; let was = null;
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * TAU, dir = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a)); if (!whole && dir.dot(toEye) < -0.02) { was = null; continue; }
+          const s = screen(pt(target.pos, dir, 0.86)); if (s.behind) { was = null; continue; }
+          if (was) { const d = segDist(p, was, s); if (d < bd) { bd = d; best = spec.id; } } was = s;
+        }
+      }
+      return best;
+    }
+    if (Math.hypot(p.x - C.x, p.y - C.y) < far + 2) return 'all';
+    let best = null, bd = far;
+    for (const a of AX) { if (!axisSeen(A[a])) continue; const d = segDist(p, screen(pt(target.pos, A[a], 0.14)), screen(pt(target.pos, A[a], 1.04))); if (d < bd) { bd = d; best = m === 'size' ? 'all' : a; } }
+    if (m === 'move' && bd > 5) for (const [id, q] of Object.entries(pads)) { // an arrow right under the pointer wins over the square behind it
+      const n = A[AX.find((x) => x !== q.a && x !== q.b)]; if (!padSeen(n)) continue;
+      const c = [[0.2, 0.2], [0.46, 0.2], [0.46, 0.46], [0.2, 0.46]].map(([s, t]) => screen(pt(target.pos, A[q.a], s, A[q.b], t)));
+      if (inside(p, c)) return id; for (let i = 0; i < 4; i++) { const d = segDist(p, c[i], c[(i + 1) % 4]); if (d < Math.min(bd, far * 0.6)) { bd = d; best = id; } }
+    }
+    return best;
+  }
+
+  // ---------- dragging ----------
+  const onAxis = (R, C, a) => { const w = C.clone().sub(R.o), b = a.dot(R.d), den = 1 - b * b; if (den < 2e-4) return null; const s = (b * w.dot(R.d) - w.dot(a)) / den, t = w.dot(R.d) + s * b; return t > 0 && Math.abs(s) < 5000 ? s : null; };
+  const onPlane = (R, C, n) => { const den = R.d.dot(n); if (Math.abs(den) < 1e-3) return null; const t = C.clone().sub(R.o).dot(n) / den; return t > 0 && t < 5000 ? R.o.clone().addScaledVector(R.d, t) : null; };
+  // flat: what is held keeps to the ground, so the ball slides it over the floor and not up the screen.
+  const step = (v, s) => (s > 0 ? Math.round(v / s) * s : v);
+  function take(e, part) {
+    const p = at(e), R = ray(p), C = target.pos.clone(), A = { x: target.axes.x.clone(), y: target.axes.y.clone(), z: target.axes.z.clone() }, m = nowMode();
+    drag = { part, m, id: e.pointerId, p0: p, last: e, at: C, A, moved: false, fresh: false, angle: 0, factor: 1, k0: k };
+    if (m === 'move') {
+      if (part.length === 1) drag.s0 = onAxis(R, C, A[part]);
+      else { drag.n = part === 'all' ? (hooks.snap(e).flat && Math.abs(A.z.dot(toEye)) > 0.14 ? A.z : toEye).clone() : A[AX.find((q) => !part.includes(q))]; drag.h0 = onPlane(R, C, drag.n); }
+    } else if (m === 'turn') {
+      const spec = target.rings.find((x) => x.id === part), n = spec.axis.clone(); drag.n = n;
+      const face = Math.abs(n.dot(toEye)), h0 = face > 0.3 ? onPlane(R, C, n) : null; drag.flat = !!h0 && h0.distanceTo(C) > 1e-4;
+      if (drag.flat) drag.from = h0.sub(C).normalize();
+      else { // seen nearly edge-on: it turns as far as the pointer runs along the ring where it was taken
+        const c = toEye.clone().addScaledVector(n, -face * Math.sign(n.dot(toEye))).normalize(), s = V().crossVectors(c, n); let bd = 1e9; drag.from = c;
+        for (let i = 1; i < 36; i++) { const a = (i / 36) * Math.PI, d = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(c, Math.sin(a)), q = screen(pt(C, d, 0.86)), l = Math.hypot(q.x - p.x, q.y - p.y); if (l < bd) { bd = l; drag.from = d; } }
+        const a0 = screen(pt(C, c, 0.86)), a1 = screen(pt(C, c.clone().applyAxisAngle(n, 0.05), 0.86)), l = Math.hypot(a1.x - a0.x, a1.y - a0.y); drag.dir = l > 0.01 ? { x: (a1.x - a0.x) / l, y: (a1.y - a0.y) / l } : { x: 1, y: 0 }; drag.pxRad = Math.max(20, l / 0.05);
+      }
+      drag.turned = 0; drag.was = drag.from.clone();
+    } else { const c = screen(C), x = p.x - c.x, y = p.y - c.y, l = Math.hypot(x, y); drag.out = l > 24 ? { x: x / l, y: y / l } : { x: 0.707, y: -0.707 }; } // away from the middle is bigger; taken by the middle, up and to the right is
+    hover = null; canvas.style.cursor = 'grabbing';
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic press */ }
+    hooks.start(!!e.altKey);
+  }
+  // Worked out once a frame from where the pointer is now: a fast mouse asks many times between two pictures.
+  function run() {
+    if (!drag || !drag.fresh) return; drag.fresh = false;
+    const e = drag.last, p = at(e); if (!drag.moved && Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) < 3) return; drag.moved = true;
+    const S = hooks.snap(e), C = drag.at, A = drag.A; cam.updateMatrixWorld(); cam.getWorldPosition(eye); const R = ray(p);
+    if (drag.m === 'move') {
+      const d = V();
+      if (drag.part.length === 1) { const s = onAxis(R, C, A[drag.part]); if (s == null || drag.s0 == null) return; d.addScaledVector(A[drag.part], step(s - drag.s0, S.grid)); }
+      else { const h = onPlane(R, C, drag.n); if (!h || !drag.h0) return; h.sub(drag.h0); for (const a of drag.part === 'all' ? AX : drag.part) d.addScaledVector(A[a], step(h.dot(A[a]), S.grid)); }
+      drag.delta = d; hooks.move({ delta: d, part: drag.part });
+    } else if (drag.m === 'turn') {
+      if (drag.flat) { const h = onPlane(R, C, drag.n); if (!h) return; h.sub(C); if (h.length() < 1e-4) return; h.normalize(); drag.turned += Math.atan2(V().crossVectors(drag.was, h).dot(drag.n), drag.was.dot(h)); drag.was = h; }
+      else drag.turned = ((p.x - drag.p0.x) * drag.dir.x + (p.y - drag.p0.y) * drag.dir.y) / drag.pxRad;
+      drag.angle = step(drag.turned, S.angle); hooks.turn({ ring: drag.part, angle: drag.angle });
+    } else {
+      const f = Math.max(0.02, 1 + ((p.x - drag.p0.x) * drag.out.x + (p.y - drag.p0.y) * drag.out.y) / 110);
+      drag.factor = S.scale ? Math.max(S.scale, step(f, S.scale)) : f; hooks.size({ factor: drag.factor });
+    }
+    invalidate();
+  }
+  function letGo(cancelled) {
+    if (!drag) return; if (!cancelled) { drag.fresh = true; run(); }
+    const moved = drag.moved, id = drag.id; drag = null; canvas.style.cursor = '';
+    try { canvas.releasePointerCapture(id); } catch { /* gone already */ }
+    hooks.end(cancelled || !moved, moved); invalidate();
+  }
+  canvas.addEventListener('pointermove', (e) => {
+    if (drag) { if (e.pointerId === drag.id) { drag.last = e; drag.fresh = true; invalidate(); } return; }
+    if (e.buttons || e.pointerType === 'touch' || !target || !on) { if (hover) { hover = null; canvas.style.cursor = ''; invalidate(); } return; }
+    const h = hit(e); if (h !== hover) { hover = h; canvas.style.cursor = h ? 'grab' : ''; invalidate(); }
+  });
+  canvas.addEventListener('pointerleave', () => { if (hover && !drag) { hover = null; canvas.style.cursor = ''; invalidate(); } });
+  canvas.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) { drag.last = e; letGo(false); } });
+  canvas.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) letGo(true); });
+  canvas.addEventListener('pointerdown', (e) => { if (drag && e.button === 2) { e.stopImmediatePropagation(); letGo(true); } }, true); // a right click in the middle of a drag puts it back
+
+  return {
+    root,
+    get mode() { return mode; }, set mode(m) { if (m !== mode) { if (drag) letGo(false); mode = m; hover = null; invalidate(); } },
+    nowMode,
+    get held() { return target; }, get busy() { return !!drag; }, get hot() { return drag ? drag.part : hover; }, get dragging() { return drag && drag.moved ? drag : null; },
+    // What to hold. In the middle of a drag the thing may move (that is what the drag does), the axes stay as they were.
+    hold(t) { if (!t && drag) letGo(true); target = t; if (!t && hover) { hover = null; canvas.style.cursor = ''; } if (t && drag) target.axes = drag.A; invalidate(); },
+    place(pos) { if (target) { target.pos.copy(pos); } },
+    enable(v) { on = v; if (!v) { if (drag) letGo(true); hover = null; } invalidate(); },
+    // Called every frame before the picture is drawn.
+    tick() { run(); if (target || root.visible) lay(); },
+    // A press: true if it took hold of a handle. Only the left button does; the others move the view.
+    press(e) { if (drag) return true; if (e.button > 0 || !target || !on) return false; const h = hit(e); if (!h) return false; take(e, h); return true; },
+    cancel() { if (!drag) return false; letGo(true); return true; },
+    // The middle of the handles on the screen, and how far they reach from it, in pixels.
+    middle() { if (!target || !root.visible) return null; const c = screen(target.pos); return { ...c, reach: Math.max(84, Math.min(132, view.h * 0.135)) }; },
+    // Where a handle is on the screen, for the tests and the tutorial: { x, y } in window pixels.
+    spot(part) {
+      if (!target || !nowMode()) return null; pose(); const r = canvas.getBoundingClientRect(), A = target.axes, m = nowMode(); let p = target.pos;
+      if (m === 'turn') { const sp = target.rings.find((x) => x.id === part); if (!sp) return null; const c = toEye.clone().addScaledVector(sp.axis, -toEye.dot(sp.axis)); if (c.lengthSq() < 1e-6) c.set(1, 0, 0); p = pt(target.pos, c.normalize(), 0.86); }
+      else if (part.length === 1) p = pt(target.pos, A[part], 0.7); else if (part !== 'all') p = pt(target.pos, A[part[0]], 0.33, A[part[1]], 0.33);
+      const s = screen(p); return { x: r.left + s.x, y: r.top + s.y, behind: s.behind };
+    },
+  };
+}
+
+return { AXIS_COLOR, createGizmo };
+})();
+// ---- src/schedule.js ----
+const __tvm_schedule = (() => {
+
+// Production planning (roadmap Phase 4): from the planned shots, the order to shoot them in, how long each setup takes,
+// the day laid out on the clock, and the day written for spreadsheets (CSV) and calendars (iCalendar).
+// No imports and no DOM: it runs in the page and in Node alike, and every answer depends only on what it is given.
+//
+// A setup is one camera position and its lighting: every shot with the same setup key (the slate's scene number and
+// letter, 1A, 1B). A and B cameras rolling together on one setup are one setup, as in the kit list.
+// All times are whole minutes, so the estimates add up exactly and the day can be written as HH:MM.
+
+// ---------- the defaults (every one can be overridden with opts.minutes) ----------
+// rigs: minutes to build, level and rehearse each kind of rig at a new setup. The six asked for, plus the other rigs
+//   TechVis has, so none of them falls to unknown: a slider and a gimbal are quick, a jib is about a dolly, and a cable
+//   cam, a Spidercam or a motion control arm takes a long time to rig and program.
+// turnaround: minutes added when the camera turns to face another way (lights, flags and crew move round).
+// takes: takes per shot. A take lasts max(takeMin, action seconds / 60 × takeFactor) minutes, then reset minutes.
+// lensChange: minutes for each lens change between shots within a setup.
+const DEFAULT_MINUTES = Object.freeze({
+  rigs: Object.freeze({ tripod: 15, dolly: 45, crane: 90, steadicam: 30, handheld: 10, drone: 30, 'car mount': 60, slider: 20, gimbal: 20, jib: 45, cable: 120, 'motion control': 120, unknown: 20 }),
+  turnaround: 30, takes: 4, takeMin: 1, takeFactor: 1.5, reset: 2, lensChange: 3,
+});
+// Directions: at most 3, and a direction holds headings no more than 90° apart. A shoot facing every way still gets
+// at most 3, because more would not change the advice (shoot one way, then turn round).
+const DEFAULT_DIRECTIONS = 3, DEFAULT_SPREAD = 90;
+
+const minutesOf = (m = {}) => ({ ...DEFAULT_MINUTES, ...m, rigs: { ...DEFAULT_MINUTES.rigs, ...(m.rigs || {}) } });
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const up = (x) => Math.ceil(x - 1e-9); // whole minutes, never rounding 12.0000001 up to 13
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The kind of rig from the label a shot shows (SH.rigLabel: 'Dolly on straight track', 'Vehicle mount, hood mount',
+// 'Telescopic crane on track'). A label that is itself a key of rigs wins, so a project can add its own kinds.
+// The order matters: 'Motion control arm' is not a jib, and a crane on track is not a dolly.
+function rigKind(label, rigs = DEFAULT_MINUTES.rigs) {
+  const s = String(label || '').trim().toLowerCase();
+  if (s && Object.prototype.hasOwnProperty.call(rigs, s)) return s;
+  if (/motion control|\bmoco\b/.test(s)) return 'motion control';
+  if (/crane|techno/.test(s)) return 'crane';
+  if (/\bjib\b/.test(s)) return 'jib';
+  if (/spidercam|cable/.test(s)) return 'cable';
+  if (/drone/.test(s)) return 'drone';
+  if (/mount|camera car|low-loader|car rig/.test(s)) return 'car mount';
+  if (/steadicam/.test(s)) return 'steadicam';
+  if (/gimbal|ronin/.test(s)) return 'gimbal';
+  if (/handheld|hand-held|easyrig/.test(s)) return 'handheld';
+  if (/dolly|track/.test(s)) return 'dolly';
+  if (/slider/.test(s)) return 'slider';
+  if (/tripod|sticks|hi-?hat|high hat/.test(s)) return 'tripod';
+  return 'unknown';
+}
+
+// ---------- directions ----------
+const norm = (h) => ((h % 360) + 360) % 360;
+// The way a setup faces: the mean of its shots' headings taken on the circle, so 350° and 10° average to 0°, not 180°.
+function meanHeading(hs) {
+  const ok = hs.map(num).filter((h) => h != null);
+  if (!ok.length) return null;
+  let x = 0, y = 0; for (const h of ok) { x += Math.cos((h * Math.PI) / 180); y += Math.sin((h * Math.PI) / 180); }
+  if (Math.hypot(x, y) < 1e-9) return norm(ok[0]); // facing evenly every way: take the first
+  return norm((Math.atan2(y, x) * 180) / Math.PI);
+}
+// Headings into directions. Sorted round the circle, the headings are cut at the widest gaps between them: one cut
+// makes one direction (the circle opened out), k cuts make k. The fewest directions whose every spread is within
+// opts.spread is taken, up to opts.max. Wraparound comes free: 350° and 10° are 20° apart on the circle.
+// Returns a direction number for each heading (0, 1, 2 in order of first appearance), or null for a missing heading.
+function directionsOf(headings, opts = {}) {
+  const max = Math.max(1, opts.max ?? DEFAULT_DIRECTIONS), spread = opts.spread ?? DEFAULT_SPREAD;
+  const pts = []; headings.forEach((h, i) => { if (num(h) != null) pts.push({ i, h: norm(h) }); });
+  const out = headings.map(() => null);
+  if (!pts.length) return out;
+  pts.sort((a, b) => a.h - b.h || a.i - b.i);
+  const n = pts.length, gap = pts.map((p, j) => (j === n - 1 ? pts[0].h + 360 - p.h : pts[j + 1].h - p.h));
+  const wide = gap.map((g, j) => j).sort((a, b) => gap[b] - gap[a] || a - b);
+  let label = null;
+  for (let k = 1; k <= Math.min(max, n); k++) {
+    const cuts = new Set(wide.slice(0, k)), start = (Math.min(...cuts) + 1) % n, lab = new Array(n), spr = [0];
+    for (let t = 0, c = 0; t < n; t++) {
+      const j = (start + t) % n; lab[j] = c;
+      if (cuts.has(j)) { c++; spr.push(0); } else spr[c] += gap[j];
+    }
+    label = lab;
+    if (spr.every((s) => s <= spread + 1e-9)) break;
+  }
+  // Number the directions in the order the user first meets them, so direction 0 is where their list starts.
+  const seen = new Map(), byI = new Map(pts.map((p, j) => [p.i, label[j]]));
+  for (let i = 0; i < headings.length; i++) if (byI.has(i)) { const l = byI.get(i); if (!seen.has(l)) seen.set(l, seen.size); out[i] = seen.get(l); }
+  return out;
+}
+
+// ---------- shooting order ----------
+// Within a setup: shots on different cameras (A cam, B cam) roll together, so a pass of the setup takes as long as its
+// longest shot; shots on one camera are shot one after another. A shot with no camera is on the A camera.
+function setupTimes(list, M) {
+  const cams = new Map();
+  for (const sh of list) { const c = sh.cam || 'A cam'; (cams.get(c) || cams.set(c, []).get(c)).push(sh); }
+  const passes = Math.max(...[...cams.values()].map((l) => l.length));
+  const take = (sh) => Math.max(M.takeMin, ((num(sh.dur) || 0) / 60) * M.takeFactor) + M.reset;
+  let shooting = 0, lensChanges = 0;
+  for (let p = 0; p < passes; p++) {
+    let longest = 0, change = false;
+    for (const l of cams.values()) {
+      if (l[p]) longest = Math.max(longest, M.takes * take(l[p]));
+      if (p > 0 && l[p] && l[p - 1] && num(l[p].lens) !== num(l[p - 1].lens)) change = true;
+    }
+    shooting += longest; if (change) lensChanges++; // two cameras changing lens at once is one wait
+  }
+  return { shooting: up(shooting), lensChanges };
+}
+const widest = (list) => { const ls = list.map((s) => num(s.lens)).filter((l) => l != null); return ls.length ? Math.min(...ls) : Infinity; };
+const byLens = (a, b) => (num(a.lens) ?? Infinity) - (num(b.lens) ?? Infinity); // Array sort is stable: ties keep order
+
+// shots: [{ id, slate, setup, name, rig, lens, heading, dur, people, cam }]. opts: { keep, minutes, directions, spread }.
+// Returns the setups in shooting order: [{ setup, slate, shots, rig, kind, heading, direction, turnaround,
+// lensChanges, minutes: { setup, shooting, total }, reason }].
+function shootingOrder(shots, opts = {}) {
+  const M = minutesOf(opts.minutes), keep = !!opts.keep, groups = new Map();
+  for (const sh of shots || []) { const k = String(sh.setup ?? sh.slate ?? sh.id ?? ''); (groups.get(k) || groups.set(k, []).get(k)).push(sh); }
+  const setups = [...groups].map(([setup, list]) => {
+    const kinds = list.map((s) => rigKind(s.rig, M.rigs));
+    // Two cameras on two rigs are built at the same time by their own crews: the slower one sets the setup's time.
+    const kind = kinds.reduce((a, k) => ((M.rigs[k] ?? M.rigs.unknown) > (M.rigs[a] ?? M.rigs.unknown) ? k : a), kinds[0]);
+    const ordered = keep ? list.slice() : list.slice().sort(byLens); // the wide first, so the light is set for it
+    return { setup, slate: list[0].slate ?? setup, shots: ordered, rig: [...new Set(list.map((s) => s.rig || cap(kind)))].join(' + '), kind, heading: meanHeading(list.map((s) => s.heading)) };
+  });
+  const dirs = directionsOf(setups.map((s) => s.heading), { max: opts.directions, spread: opts.spread });
+  setups.forEach((s, i) => { s.direction = dirs[i]; });
+
+  let order = setups;
+  if (!keep) {
+    // Each direction as one block, in the order the user first meets them. A setup with no heading goes with the first.
+    const ids = [...new Set(dirs.filter((d) => d != null))], blocks = ids.length ? ids.map((d) => setups.filter((s) => s.direction === d)) : [[]];
+    blocks[0].push(...setups.filter((s) => s.direction == null));
+    order = []; let last = null;
+    for (const block of blocks) {
+      // Within a direction, one rig at a time; the rig already up from the last direction goes first, to keep it.
+      const kinds = [...new Set(block.map((s) => s.kind))];
+      if (last && kinds.includes(last)) kinds.sort((a, b) => (b === last) - (a === last));
+      for (const k of kinds) { order.push(...block.filter((s) => s.kind === k).sort((a, b) => widest(a.shots) - widest(b.shots))); last = k; }
+    }
+  }
+
+  let prevDir = null, prevKind = null;
+  return order.map((s, i) => {
+    const t = setupTimes(s.shots, M), turn = s.direction != null && prevDir != null && s.direction !== prevDir;
+    const setupMin = up((M.rigs[s.kind] ?? M.rigs.unknown) + (turn ? M.turnaround : 0) + t.lensChanges * M.lensChange);
+    const why = i === 0 ? ['first setup'] : [turn ? 'turnaround' : s.direction == null || prevDir == null ? 'direction not known' : 'same direction as before', s.kind === prevKind ? 'same rig' : `rig change to ${cap(s.kind)}`];
+    if (keep) why.unshift('your order');
+    if (s.direction != null) prevDir = s.direction;
+    prevKind = s.kind;
+    return { ...s, turnaround: turn, lensChanges: t.lensChanges, minutes: { setup: setupMin, shooting: t.shooting, total: setupMin + t.shooting }, reason: why.join(', ') };
+  });
+}
+
+// ---------- the day ----------
+const pad2 = (n) => String(n).padStart(2, '0');
+// Minutes from midnight to 'HH:MM'. A day running past midnight goes on counting (24:30, 25:10), as call sheets do.
+const clock = (m) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+function minutesAt(s) {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(s).trim());
+  if (!m) throw new Error(`Not a time: ${s}. Write it as HH:MM, for example 08:00.`);
+  return +m[1] * 60 + +m[2];
+}
+
+// order: from shootingOrder (or anything with setup and minutes.total). opts: { start: '08:00', meal: { after: 360,
+// minutes: 60 } or false, wrap: '19:00' }. The meal comes at the last setup boundary before 6 hours of work, never
+// inside a setup; if the first setup alone is longer, straight after it. After a meal the count starts again, so a
+// long day gets a second meal 6 hours later. A wrap earlier than the start is the next morning (a night shoot).
+// Returns [{ kind: 'setup'|'meal', setup?, start, end, minutes, from, to, over }]: from and to are minutes from the
+// day's midnight, and over is true when the entry ends after the wrap.
+function daySchedule(order, opts = {}) {
+  const start = minutesAt(opts.start ?? '08:00');
+  const meal = opts.meal === false ? null : { after: 360, minutes: 60, ...(opts.meal || {}) };
+  let wrap = opts.wrap == null ? null : minutesAt(opts.wrap);
+  if (wrap != null && wrap <= start) wrap += 1440;
+  const out = [], put = (e, m) => { out.push({ ...e, start: clock(t), end: clock(t + m), minutes: m, from: t, to: t + m, over: wrap != null && t + m > wrap }); t += m; };
+  let t = start, worked = 0;
+  for (const s of order || []) {
+    const m = s.minutes.total;
+    if (meal && worked > 0 && worked + m > meal.after) { put({ kind: 'meal' }, meal.minutes); worked = 0; }
+    put({ kind: 'setup', setup: s.setup, shots: (s.shots || []).map(shotLabel), rig: s.rig, note: s.reason }, m);
+    worked += m;
+  }
+  return out;
+}
+const shotLabel = (sh) => [sh.name, sh.cam].filter(Boolean).join(' ');
+
+// ---------- CSV (RFC 4180) ----------
+// A field with a comma, a quote or a line break is quoted, its quotes doubled. A field that starts with = + - @ (or a
+// tab or return) gets a leading apostrophe, so a spreadsheet shows it as text and never runs it as a formula: shot
+// names come from project files that may come from someone else. A number is a number: -1.5 and -12° stay as they are.
+const csvSafe = (v) => { const s = v == null ? '' : String(v); return typeof v !== 'number' && /^[=+\-@\t\r]/.test(s) && !/^-[\d.,]+ ?[°%a-z]{0,3}$/i.test(s) ? "'" + s : s; };
+const csvField = (v) => {
+  const s = csvSafe(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+// day: from daySchedule; order: from shootingOrder, to look setups up by key (the day's own copies are used without it).
+// CRLF line ends and a UTF-8 byte order mark first, so Excel reads accents and non-Latin names right.
+function scheduleCsv(day, order) {
+  const by = new Map((order || []).map((s) => [s.setup, s]));
+  const rows = [['Start', 'End', 'Setup', 'Shots', 'Rig', 'Minutes', 'Notes']];
+  for (const e of day || []) {
+    const s = e.kind === 'setup' ? by.get(e.setup) : null;
+    const notes = e.kind === 'meal' ? 'Meal break' : (s ? s.reason : e.note) || '';
+    rows.push([e.start, e.end, e.kind === 'meal' ? 'Meal' : e.setup, e.kind === 'meal' ? '' : (s ? s.shots.map(shotLabel) : e.shots || []).join(', '),
+      e.kind === 'meal' ? '' : (s ? s.rig : e.rig) || '', e.minutes, [notes, e.over ? 'runs past wrap' : ''].filter(Boolean).join('; ')]);
+  }
+  return '\uFEFF' + rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
+}
+
+// ---------- iCalendar (RFC 5545) ----------
+// TEXT values: backslash, semicolon and comma escaped, every kind of line break written as \n.
+const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
+const octets = (cp) => (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4);
+// Lines longer than 75 octets are folded: CRLF and a space, the space counting in the next line's 75. Octets are counted
+// in UTF-8 and a fold falls only between whole characters (for...of walks code points, so an emoji's two halves stay
+// together), as section 3.1 asks.
+function foldLine(line) {
+  const parts = []; let cur = '', n = 0, room = 75;
+  for (const ch of line) {
+    const b = octets(ch.codePointAt(0));
+    if (n + b > room) { parts.push(cur); cur = ''; n = 0; room = 74; }
+    cur += ch; n += b;
+  }
+  parts.push(cur);
+  return parts.join('\r\n ');
+}
+// A small 53-bit string hash (cyrb53), for UIDs that are the same every time from the same seed, date and setup.
+function hash(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
+// The date and time of a minute of the day, in iCalendar's basic form. Minutes past 24:00 fall on the next date.
+function stamp(date, m) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  if (!d) throw new Error(`Not a date: ${date}. Write it as YYYY-MM-DD.`);
+  const day = new Date(Date.UTC(+d[1], +d[2] - 1, +d[3] + Math.floor(m / 1440)));
+  const mm = ((m % 1440) + 1440) % 1440;
+  return `${day.getUTCFullYear()}${pad2(day.getUTCMonth() + 1)}${pad2(day.getUTCDate())}T${pad2(Math.floor(mm / 60))}${pad2(mm % 60)}00`;
+}
+const utc = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`; };
+
+// day: from daySchedule. opts: { date: 'YYYY-MM-DD', tz: 'Europe/London' or null, title, location, uidSeed, now }.
+// With tz null the times are floating (local wherever the calendar is opened). With a tz they carry TZID=<the IANA
+// name>. No VTIMEZONE is written: RFC 5545 asks for one with each TZID, but it cannot be made offline without a
+// time zone database, and Google Calendar, Outlook and Apple Calendar all read IANA names without it.
+// now (a Date or milliseconds) is DTSTAMP, so the same day always gives the same file; without it, the time now.
+// An empty day is a calendar with no events: strictly RFC 5545 wants at least one component, but calendar apps
+// open it as an empty calendar.
+function scheduleIcs(day, opts = {}) {
+  const { date, tz = null, title = 'Shooting day', location = '', uidSeed = 'techvis' } = opts;
+  const dtstamp = utc(opts.now ?? Date.now());
+  const tzid = tz ? `;TZID=${/[:;,"]/.test(tz) ? `"${tz.replace(/"/g, '')}"` : tz}` : '';
+  const at = (e, k) => (typeof e[k === 'start' ? 'from' : 'to'] === 'number' ? e[k === 'start' ? 'from' : 'to'] : minutesAt(e[k]));
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TechVis//Shooting schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(title)}`];
+  if (tz) L.push(`X-WR-TIMEZONE:${tz}`);
+  let meals = 0;
+  for (const e of day || []) {
+    const key = e.kind === 'meal' ? `meal ${++meals}` : `setup ${e.setup}`;
+    const summary = e.kind === 'meal' ? 'Meal break' : [`Setup ${e.setup}`, (e.shots || []).join(', ')].filter(Boolean).join(': ');
+    const desc = e.kind === 'meal' ? title : [title, e.rig && `Rig: ${e.rig}`, e.note, e.over && 'Runs past wrap'].filter(Boolean).join('\n');
+    L.push('BEGIN:VEVENT', `UID:${hash(`${uidSeed}|${date}|${key}`)}-${String(date).replace(/-/g, '')}@techvis`, `DTSTAMP:${dtstamp}`,
+      `DTSTART${tzid}:${stamp(date, at(e, 'start'))}`, `DTEND${tzid}:${stamp(date, at(e, 'end'))}`, `SUMMARY:${icsText(summary)}`);
+    if (location) L.push(`LOCATION:${icsText(location)}`);
+    L.push(`DESCRIPTION:${icsText(desc)}`, 'END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(foldLine).join('\r\n') + '\r\n';
+}
+
+return { DEFAULT_MINUTES, DEFAULT_DIRECTIONS, rigKind, directionsOf, shootingOrder, clock, minutesAt, daySchedule, csvSafe, csvField, scheduleCsv, icsText, foldLine, scheduleIcs };
+})();
+// ---- src/measure.js ----
+const __tvm_measure = (() => {
+const THREE = __TVV.three;
+const { A, V3, rad, deg, fmtLen } = __tvm_core;
+const { csvField } = __tvm_schedule;
+// Measurements: what one is, what it reads and how that is said. No screen and no scan in here; items.js draws them, main.js
+// takes the clicks.
+//
+// A measurement: { id, name, a, b } and, where it needs them:
+//   kind   'height' (a on the floor or below, b straight above it) or 'path' (point by point). Without one: a distance.
+//   pts    a path's points; a and b are its first and last, so an older build still shows a line.
+//   closed a path back to where it began: it has an area.
+//   on     { a, b }: an end that holds on to a person, a thing or a camera ({ t, id, off }) and goes where it goes. off is
+//          how far from it, turned with it. a and b keep the last place, for when it is gone.
+//   hidden not drawn in the view.
+// import * as THREE from 'three';
+// import { A, V3, rad, deg, fmtLen } from './core.js';
+// import { csvField } from './schedule.js';
+
+const KINDS = [
+  { id: 'line', name: 'Distance', icon: 'measure', tip: 'Click two points. Click a person, a camera or its name and that end stays with them', hint: ['Click where to measure from', 'Click where to measure to'] },
+  { id: 'height', name: 'Height', icon: 'height', tip: 'One click: on anything, how high it is off the floor. On the floor, how much room there is above it', hint: ['Click anything for its height off the floor, or the floor for the room above it'] },
+  { id: 'path', name: 'Path', icon: 'path', tip: 'Click point by point: each leg, the total, and the area if you end where you began', hint: ['Click the first point', 'Click the next point', 'Click the next point. Click the first one again for the area, or press Enter when done'] },
+];
+const UP = new THREE.Vector3(0, 1, 0);
+const where = { fn: () => null }; // (t, id) => { pos, rotY } or null: where a thing is now (items.js)
+const kindOf = (m) => m.kind || 'line';
+const kindInfo = (id) => KINDS.find((k) => k.id === id) || KINDS[0];
+
+const holds = (m, k) => { const on = m.on && m.on[k]; return on && where.fn(on.t, on.id) ? on : null; };
+function endAt(m, k) {
+  const on = m.on && m.on[k], w = on && where.fn(on.t, on.id); if (!w) return V3(m[k]);
+  return (on.off ? V3(on.off) : new THREE.Vector3()).applyAxisAngle(UP, rad(w.rotY || 0)).add(w.pos);
+}
+// How far a point is from a thing, turned the way the thing is, so the end stays on the same shoulder as they turn.
+function offsetFrom(t, id, p) { const w = where.fn(t, id); return w ? p.clone().sub(w.pos).applyAxisAngle(UP, -rad(w.rotY || 0)).toArray().map((v) => +v.toFixed(4)) : [0, 0, 0]; }
+const ptsOf = (m) => (kindOf(m) === 'path' && Array.isArray(m.pts) && m.pts.length > 1 ? m.pts.map(V3) : [endAt(m, 'a'), endAt(m, 'b')]);
+// A thing it holds on to is about to go: the end stays where it is now.
+function letGoOf(list, t, id) { for (const m of list) if (m.on) for (const k of ['a', 'b']) { const on = m.on[k]; if (on && on.t === t && on.id === id) { m[k] = endAt(m, k).toArray(); delete m.on[k]; } if (!m.on.a && !m.on.b) { delete m.on; break; } } }
+
+// Everything there is to say about some points, in metres and degrees.
+function readPts(pts, kind = 'line', closed = false) {
+  const legs = []; for (let i = 1; i < pts.length; i++) legs.push(pts[i].distanceTo(pts[i - 1]));
+  if (closed && pts.length > 2) legs.push(pts[0].distanceTo(pts[pts.length - 1]));
+  const a = pts[0], b = pts[pts.length - 1], total = legs.reduce((s, v) => s + v, 0), level = Math.hypot(b.x - a.x, b.z - a.z), rise = b.y - a.y;
+  let climb = 0; for (let i = 1; i < pts.length; i++) climb += Math.max(0, pts[i].y - pts[i - 1].y);
+  let area = 0; if (kind === 'path' && pts.length > 2) { const n = new THREE.Vector3(), o = pts[0]; for (let i = 1; i < pts.length - 1; i++) n.add(pts[i].clone().sub(o).cross(pts[i + 1].clone().sub(o))); area = n.length() / 2; } // of the shape as it lies: a wall or a window too, not only a floor
+  return { kind, closed: closed && pts.length > 2, legs, total, level, rise, climb, area, angle: level > 1e-4 || Math.abs(rise) > 1e-4 ? deg(Math.atan2(rise, level)) : 0, ahead: a.distanceTo(b) };
+}
+const read = (m) => readPts(ptsOf(m), kindOf(m), !!m.closed);
+const fmtArea = (v) => (A.S.units === 'ft' ? `${(v * 10.7639).toFixed(v * 10.7639 < 100 ? 1 : 0)} ft²` : `${v.toFixed(v < 100 ? 2 : 1)} m²`);
+const fmtAngle = (v) => `${Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)}°${Math.abs(v) < 0.05 ? '' : v > 0 ? ' up' : ' down'}`;
+// The one number it is about.
+const headline = (r) => (r.kind === 'height' ? fmtLen(Math.abs(r.rise)) : r.closed ? fmtArea(r.area) : fmtLen(r.total));
+const slopeWord = (r) => { const p = r.level > 0.02 ? Math.abs(r.rise) / r.level : 0; return p < 0.01 || p > 1.2 ? '' : `Slope ${Math.round(p * 100)}%, about 1 in ${(1 / p).toFixed(1 / p < 10 ? 1 : 0)}${p > 0.12 ? '. Steep for a dolly' : ''}`; };
+// In a line of text: to paste in a message, and for the crew's table.
+function inWords(m) {
+  const r = read(m), n = m.name || 'Measurement';
+  if (r.kind === 'height') return `${n}: ${fmtLen(Math.abs(r.rise))} high`;
+  if (r.kind === 'path') return `${n}: ${fmtLen(r.total)} ${r.closed ? `round, ${fmtArea(r.area)} inside` : `in ${r.legs.length} ${r.legs.length === 1 ? 'leg' : 'legs'} (${r.legs.map((v) => fmtLen(v)).join(', ')})`}`;
+  return `${n}: ${fmtLen(r.total)}, ${fmtLen(r.level)} along the floor, ${fmtLen(Math.abs(r.rise))} ${r.rise < -0.005 ? 'down' : 'up'}`;
+}
+// For a spreadsheet: metres, whatever the units on screen.
+function csv(list) {
+  const n = (v) => +v.toFixed(3);
+  const rows = [['Name', 'Kind', 'Distance (m)', 'Along the floor (m)', 'Rise (m)', 'Angle (deg)', 'Area (m2)', 'Legs (m)', 'From X', 'From Y', 'From Z (up)', 'To X', 'To Y', 'To Z (up)']];
+  for (const m of list) { const r = read(m), p = ptsOf(m), a = p[0], b = p[p.length - 1]; rows.push([m.name || '', kindInfo(r.kind).name, n(r.kind === 'height' ? Math.abs(r.rise) : r.total), n(r.level), n(r.rise), n(r.angle), r.closed ? n(r.area) : '', r.kind === 'path' ? r.legs.map(n).join(' + ') : '', n(a.x), n(a.z), n(a.y), n(b.x), n(b.z), n(b.y)]); }
+  return String.fromCharCode(0xFEFF) + rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n'; // the mark at the front: Excel then reads names in any script right
+}
+
+// Kept level, or straight up, from the last point: whichever the pointer is nearer to.
+function straighten(from, p) { const lvl = Math.hypot(p.x - from.x, p.z - from.z), up = Math.abs(p.y - from.y); return up > lvl ? new THREE.Vector3(from.x, p.y, from.z) : new THREE.Vector3(p.x, from.y, p.z); }
+
+return { KINDS, where, kindOf, kindInfo, holds, endAt, offsetFrom, ptsOf, letGoOf, readPts, read, fmtArea, fmtAngle, headline, slopeWord, inWords, csv, straighten };
 })();
 // ---- src/walks.js ----
 const __tvm_walks = (() => {
@@ -12222,23 +13092,25 @@ return { propById, shotById, isPerson, isChar, canMove, parentOf, childrenOf, li
 // ---- src/items.js ----
 const __tvm_items = (() => {
 const THREE = __TVV.three;
-const { TransformControls } = __TVV.tc;
 const { A, $, h, V3, Q4, deg, rad, clamp, commit, fmtLen } = __tvm_core;
 const D = __tvm_data;
 const { scene, cam, canvas, view, fx, spark, invalidate, touchSplats, RT } = __tvm_viewer;
 const { buildProp, catEntry, animatePerson } = __tvm_props;
+const { createGizmo, AXIS_COLOR } = __tvm_gizmo;
+const MS = __tvm_measure;
 const WK = __tvm_walks;
 const LK = __tvm_links;
 const VWX = __tvm_viewer;
 const SH = __tvm_shots;
 // Shots, people and kit, notes and measurements: maths, 3D helpers, labels, gizmo.
 // import * as THREE from 'three';
-// import { TransformControls } from 'three/addons/controls/TransformControls.js';
 // import { A, $, h, V3, Q4, deg, rad, clamp, commit, fmtLen } from './core.js';
 // import * as D from './data.js';
 // import { scene, cam, canvas, view, fx, spark, invalidate, touchSplats, RT } from './viewer.js';
 const hasScan = () => RT.size > 0;
 // import { buildProp, catEntry, animatePerson } from './props.js';
+// import { createGizmo, AXIS_COLOR } from './gizmo.js';
+// import * as MS from './measure.js';
 // import * as WK from './walks.js';
 // import * as LK from './links.js';
 // import * as VWX from './viewer.js';
@@ -12277,10 +13149,14 @@ const shotTime = (shot) => { const a = activeShot(); return a && a.id === shot.i
 const poseOf = (shot) => SH.evalShot(shot, shotTime(shot));
 
 // ---------- 3D helpers ----------
+const UPV = new THREE.Vector3(0, 1, 0);
 const helpers = new THREE.Group();
 helpers.renderOrder = 900;
 scene.add(helpers);
-const lineMat = (color, opacity = 1) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+// One material for each colour, kept: throwing the last one away threw the compiled shader away with it, and the next line
+// drawn waited for the graphics card to compile it again.
+const lineMats = new Map();
+const lineMat = (color, opacity = 1) => { const c = new THREE.Color(color), k = c.getHex() + '|' + opacity; let m = lineMats.get(k); if (!m) lineMats.set(k, m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false })); return m; };
 function lines(points, color, opacity) {
   const g = new THREE.BufferGeometry().setFromPoints(points);
   const l = new THREE.LineSegments(g, lineMat(color, opacity));
@@ -12316,7 +13192,7 @@ function circle(r, axis, seg = 40) {
 }
 
 function rebuildHelpers() {
-  for (const c of [...helpers.children]) { helpers.remove(c); c.traverse((o) => { if (o.geometry && o.geometry !== unitBox) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  for (const c of [...helpers.children]) { helpers.remove(c); c.traverse((o) => { if (o.geometry && o.geometry !== unitBox) o.geometry.dispose(); }); }
   const { S, U } = A;
   helpers.visible = hasScan() && !cutView();
   const isSel = (t, id) => U.sel && U.sel.t === t && U.sel.id === id;
@@ -12374,12 +13250,6 @@ function rebuildHelpers() {
       outer.position.copy(rt.group.position); outer.rotation.y = rt.group.rotation.y;
     }
   }
-  for (const m of S.measures) {
-    const a = V3(m.a), b = V3(m.b);
-    helpers.add(polyline([a, b], 0xffffff, 0.95));
-    const t = 0.06;
-    helpers.add(lines([a.clone().add(new THREE.Vector3(0, t, 0)), a.clone().add(new THREE.Vector3(0, -t, 0)), b.clone().add(new THREE.Vector3(0, t, 0)), b.clone().add(new THREE.Vector3(0, -t, 0))], 0xffffff, 0.95));
-  }
   if (pendingA) helpers.add(lines(circle(0.08, 'y', 16).map((p) => p.add(pendingA)), 0xffffff, 1));
   invalidate();
 }
@@ -12395,10 +13265,10 @@ function syncProps() {
     let rt = propRT.get(pr.id);
     if (!rt || rt.sig !== sig) {
       if (rt) { propRoot.remove(rt.group); rt.group.traverse((o) => o.geometry && o.geometry.dispose()); }
-      rt = { group: buildProp(pr), sig, fit: null, at: '' };
+      rt = { group: buildProp(pr), sig, fit: null, at: '', size: (pr.p && pr.p.scale) || 1 };
       propRoot.add(rt.group); propRT.set(pr.id, rt);
     }
-    rt.group.position.fromArray(pr.pos); rt.group.rotation.y = rad(pr.rotY); rt.group.visible = !pr.hidden;
+    rt.group.position.fromArray(pr.pos); rt.group.rotation.y = rad(pr.rotY); rt.group.scale.setScalar(1); rt.group.visible = !pr.hidden;
     { // a lamp's beam outline shows by itself when the lamp is selected, and for every lamp in the Plan; never in the cut
       const picked = A.U.sel && A.U.sel.t === 'prop' && A.U.sel.id === pr.id, show = !cutView() && (picked || (!!A.U.plan && !A.U.look));
       rt.group.traverse((o) => { if (o.userData.guide) o.visible = show; });
@@ -12409,6 +13279,19 @@ function syncProps() {
   for (const [id, rt] of propRT) if (!seen.has(id)) { propRoot.remove(rt.group); rt.group.traverse((o) => o.geometry && o.geometry.dispose()); propRT.delete(id); }
   propRoot.visible = hasScan();
   updatePeople();
+}
+// One shot's picture drawn on the side (viewer.js sidePicture): people, kit and rigs stand where its first frame has them,
+// with no outline, guide or handle in sight, while fn draws; then everything is put back. The screen is not drawn meanwhile.
+function asPictured(shot, fn) {
+  const U = A.U, keep = { look: U.look, t: U.t, walkPrev: U.walkPrev, playing: U.playing }, off = [];
+  const hide = (o) => { if (o && o.visible) { o.visible = false; off.push(o); } };
+  try {
+    U.look = shot.id; U.t = 0; U.walkPrev = null; U.playing = false;
+    hide(helpers); hide(measRoot); for (const o of gizmoParts()) hide(o);
+    for (const rt of propRT.values()) if (rt.group.visible) rt.group.traverse((o) => { if (o.userData.guide) hide(o); });
+    updateRigs(); updatePeople();
+    return fn();
+  } finally { Object.assign(U, keep); for (const o of off) o.visible = true; updateRigs(); updatePeople(); }
 }
 const ties = [];
 function updateTies() {
@@ -12567,6 +13450,65 @@ let pendingA = null;
 const setPendingA = (p) => { pendingA = p; rebuildHelpers(); };
 const getPendingA = () => pendingA;
 
+// ---------- measurements in the view ----------
+// Lines as thick on the screen near and far, with a dot at each point. The one selected, or being made, is orange and
+// shows its legs along the floor and up. They are placed every frame: an end can be on someone who is walking.
+MS.where.fn = (t, id) => { if (t === 'shot') { const p = shotPos.get(id); return p ? { pos: p, rotY: 0 } : null; } const pr = find('prop', id), rt = pr && propRT.get(id); return rt ? { pos: rt.group.position, rotY: deg(rt.group.rotation.y) } : null; };
+const measuring = { pts: [], hover: null, kind: 'line', words: '' }; // the one being made (main.js)
+const measShow = { on: true };
+const measRoot = new THREE.Group(); scene.add(measRoot);
+const measBar = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), measDot = new THREE.SphereGeometry(1, 14, 10), measMats = new Map(), measPool = { bar: [], dot: [] };
+const measMat = (c, o) => { const k = c + '|' + o; let m = measMats.get(k); if (!m) measMats.set(k, m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, toneMapped: false })); return m; };
+const measUsed = { bar: 0, dot: 0 }, _ma = new THREE.Vector3(), _mb = new THREE.Vector3();
+function measPart(kind, color, opacity, order) {
+  const list = measPool[kind]; let o = list[measUsed[kind]]; if (!o) { o = new THREE.Mesh(kind === 'bar' ? measBar : measDot, measMat(color, opacity)); o.frustumCulled = false; measRoot.add(o); list.push(o); }
+  measUsed[kind]++; o.visible = true; o.material = measMat(color, opacity); o.renderOrder = order; return o;
+}
+const pxAt = (p) => (2 * Math.tan(rad(cam.fov) / 2) * Math.max(0.15, _ma.copy(p).sub(cam.position).dot(_mb.set(0, 0, -1).applyQuaternion(cam.quaternion)))) / view.h; // how big a pixel is, that far away
+function measLine(a, b, color, px, opacity = 1) {
+  const d = b.clone().sub(a), l = d.length(); if (l < 1e-4) return;
+  const o = measPart('bar', color, opacity, 940), n = d.clone().divideScalar(l), k = clamp(_ma.copy(cam.position).sub(a).dot(n), 0, l), r = (pxAt(a.clone().addScaledVector(n, k).lerp(a.clone().lerp(b, 0.5), 0.35)) * px) / 2;
+  o.position.copy(a).lerp(b, 0.5); o.quaternion.setFromUnitVectors(UPV, n); o.scale.set(r, l, r);
+}
+function measPoint(p, color, px) { const s = pxAt(p) / 2, o = measPart('dot', 0x14181c, 0.9, 941); o.position.copy(p); o.scale.setScalar(s * (px + 4)); const i = measPart('dot', color, 1, 942); i.position.copy(p); i.scale.setScalar(s * px); }
+const measLabels = []; // what updateLabels writes beside them this frame
+const MEAS = 0xf4f6f7, MEAS_ON = 0xf9982e;
+function drawMeasure(pts, kind, closed, on, id, words) {
+  const r = MS.readPts(pts, kind, closed), col = on ? MEAS_ON : MEAS, lab = (key, p, text, o = {}) => measLabels.push({ key: `measure:${id}${key}`, t: 'measure', id, pos: p, text, dim: true, center: true, ...o });
+  for (let i = 1; i < pts.length; i++) measLine(pts[i - 1], pts[i], col, on ? 3.2 : 2.2);
+  if (r.closed) measLine(pts[pts.length - 1], pts[0], col, on ? 3.2 : 2.2);
+  for (const p of pts) measPoint(p, col, on ? 9 : 6);
+  const mid = (a, b) => a.clone().lerp(b, 0.5);
+  if (kind === 'path') {
+    if (on && r.legs.length > 1) for (let i = 1; i < pts.length; i++) lab(':' + i, mid(pts[i - 1], pts[i]), fmtLen(r.legs[i - 1]), { small: true });
+    if (on && r.closed) lab(':' + pts.length, mid(pts[0], pts[pts.length - 1]), fmtLen(r.legs[r.legs.length - 1]), { small: true });
+    const c = r.closed ? pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length) : r.legs.length > 1 ? pts[pts.length - 1] : mid(pts[0], pts[1]);
+    lab('', c, words || (r.closed ? `${MS.fmtArea(r.area)}` : r.legs.length > 1 ? `${fmtLen(r.total)} in all` : fmtLen(r.total)), { dy: r.closed || r.legs.length < 2 ? -10 : -40, on });
+  } else {
+    const [a, b] = pts; lab('', mid(a, b), words || MS.headline(r), { dy: -12, on });
+    if (on && kind === 'line' && r.level > 0.06 && Math.abs(r.rise) > 0.06) { // the way there along the floor, and the climb
+      const c = new THREE.Vector3(a.y < b.y ? b.x : a.x, Math.min(a.y, b.y), a.y < b.y ? b.z : a.z), low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
+      measLine(low, c, MEAS, 1.4, 0.75); measLine(c, high, 0x3b8cf5, 1.6, 0.95); lab(':l', mid(low, c), `${fmtLen(r.level)} along`, { small: true }); lab(':r', mid(c, high), `${fmtLen(Math.abs(r.rise))} up`, { small: true });
+    }
+  }
+}
+function updateMeasures() {
+  const { S, U } = A, live = hasScan() && !cutView(), M = measuring, making = live && U.tool === 'measure' && (M.pts.length || M.hover);
+  measUsed.bar = measUsed.dot = 0; measLabels.length = 0; measRoot.visible = live && (measShow.on || U.tool === 'measure') && (S.measures.length > 0 || !!making);
+  if (measRoot.visible) {
+    for (const m of S.measures) { const on = !!U.sel && U.sel.t === 'measure' && U.sel.id === m.id; if (m.hidden && !on) continue; drawMeasure(MS.ptsOf(m), MS.kindOf(m), !!m.closed, on, m.id); }
+    if (making) { const pts = M.hover && !(M.kind === 'height' && M.pts.length) ? [...M.pts, M.hover] : M.pts; if (pts.length > 1) drawMeasure(pts, M.kind, false, true, 'new'); else { measPoint(pts[0], MEAS_ON, 9); if (M.words) measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: pts[0], text: M.words, dim: true, center: true, dy: -38 }); } }
+  }
+  for (const k of ['bar', 'dot']) for (let i = measUsed[k]; i < measPool[k].length; i++) measPool[k][i].visible = false;
+}
+// The end of the selected measurement under the pointer, if any: { m, i } with i its place among the points.
+function measEndAt(clientX, clientY, reach = 14) {
+  if (!A.U.sel || A.U.sel.t !== 'measure' || !measRoot.visible) return null; const m = selected(); if (!m) return null;
+  const q = canvas.getBoundingClientRect(); let best = null, bd = reach;
+  MS.ptsOf(m).forEach((p, i) => { _ma.copy(p).project(cam); if (_ma.z > 1 || _ma.z < -1) return; const d = Math.hypot(q.left + (_ma.x * 0.5 + 0.5) * q.width - clientX, q.top + (-_ma.y * 0.5 + 0.5) * q.height - clientY); if (d < bd) { bd = d; best = { m, i }; } });
+  return best;
+}
+
 // ---------- push the ceiling cut into the splat pass ----------
 function syncFx() {
   const roof = VWX.roofCut(); // one roof cut for the Scene and the Plan (viewer.js)
@@ -12577,168 +13519,167 @@ function syncFx() {
 // ---------- labels ----------
 const labRoot = $('#labels');
 const labEls = new Map();
-const labelHooks = { click: () => {}, dbl: () => {} };
-const visibleLabels = () => [...labEls.values()].filter((el) => el.style.display !== 'none').map((el) => ({ x: el._x, y: el._y, w: el.offsetWidth, h: el.offsetHeight, text: el._text, color: el._w.dim ? '#14171a' : el._w.color, ink: el._w.dim ? '#ece8df' : '#0b0d0f' }));
+const labelHooks = { click: () => {}, dbl: () => {}, over: () => {} };
+// Where each one is and how big, read only when a picture of the view wants them drawn into it (the floor plan).
+const visibleLabels = () => [...labEls.values()].filter((el) => !el._off).map((el) => { const w = el.offsetWidth, h = el.offsetHeight; return { x: el._x - (el._w.pin ? 0 : w / 2), y: el._y - (el._w.pin ? h + 10 : 0), w, h, text: el._text, color: el._w.dim ? '#14171a' : el._w.color, ink: el._w.dim ? '#ece8df' : '#0b0d0f' }; });
 const _v = new THREE.Vector3();
+// Every frame. The browser is told only what is different, and is never asked how big a name is: reading that back in the
+// middle of a frame makes it lay the page out there and then. Names are centred by the style sheet instead.
 function updateLabels() {
-  const { S, U } = A;
-  const want = new Map();
-  const on = hasScan() && !cutView();
-  if (U.labels && on) {
-    for (const s of S.shots) if (!s.hidden && !U.look) { const sp = shotPos.get(s.id); if (sp) want.set('shot:' + s.id, { t: 'shot', id: s.id, pos: sp.toArray(), text: s.name, color: s.color, dy: -26 }); }
-    for (const pr of S.props) { if (pr.hidden) continue; const sz = propSize(pr.id); const person = catEntry(pr.kind).isPerson; const lp = livePos(pr); want.set('prop:' + pr.id, { t: 'prop', id: pr.id, pos: [lp.x, lp.y + (sz ? sz.y : 1) + 0.12, lp.z], text: pr.name, color: person ? pr.p.color : '#ffd166', dim: !person, dy: -22 }); }
-    for (const n of S.notes) want.set('note:' + n.id, { t: 'note', id: n.id, pos: n.pos, text: n.title || 'Note', color: D.catById(n.cat).color, pin: true });
-  }
-  for (const m of on ? S.measures : []) {
-    const a = V3(m.a), b = V3(m.b);
-    want.set('measure:' + m.id, { t: 'measure', id: m.id, pos: a.clone().lerp(b, 0.5).toArray(), text: fmtLen(a.distanceTo(b)), dim: true, dy: -10, center: true });
-  }
-  for (const [k, el] of labEls) if (!want.has(k)) { el.remove(); labEls.delete(k); }
-  for (const [k, w] of want) {
-    let el = labEls.get(k);
+  updateMeasures();
+  const { S, U } = A, on = hasScan() && !cutView(), hm = gizmoFor && gizmoFor.t === 'shot' ? gz.middle() : null; // a selected camera's name goes over its handles, not on them
+  let n = 0; labTick++;
+  const put = (key, w) => {
+    n++; _v.copy(w.pos).project(cam);
+    const off = _v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2; let el = labEls.get(key);
     if (!el) {
-      el = h('div', { class: 'lab', onclick: (e) => { e.stopPropagation(); labelHooks.click(el._w); }, ondblclick: (e) => { e.stopPropagation(); labelHooks.dbl(el._w); } });
-      labRoot.append(el); labEls.set(k, el);
+      el = h('div', { class: 'lab', onclick: (e) => { e.stopPropagation(); labelHooks.click(el._w); }, ondblclick: (e) => { e.stopPropagation(); labelHooks.dbl(el._w); }, onpointerenter: () => labelHooks.over(el._w) });
+      labRoot.append(el); labEls.set(key, el);
     }
-    el._w = w;
+    el._w = w; el._tick = labTick; if (el._off !== off) { el._off = off; el.style.display = off ? 'none' : ''; } if (off) return;
     if (el._text !== w.text) { el.textContent = w.text; el._text = w.text; }
-    const sel = U.sel && U.sel.t === w.t && U.sel.id === w.id;
-    const cls = 'lab' + (w.pin ? ' pin' : '') + (w.dim ? ' dim' : '') + (sel ? ' sel' : '') + (w.ghost ? ' ghost' : '');
-    if (el.className !== cls) el.className = cls;
-    if (!w.dim) { el.style.background = w.color; el.style.setProperty('--c', w.color); }
-    _v.fromArray(w.pos).project(cam);
-    if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) { el.style.display = 'none'; continue; }
-    el.style.display = '';
-    const x = (_v.x * 0.5 + 0.5) * view.w, y = (-_v.y * 0.5 + 0.5) * view.h;
-    const ox = w.center ? -el.offsetWidth / 2 : w.pin ? 0 : -el.offsetWidth / 2;
-    const oy = w.pin ? -el.offsetHeight - 10 : (w.dy || 0);
-    el._x = x + ox; el._y = y + oy;
-    el.style.transform = `translate(${Math.round(x + ox)}px, ${Math.round(y + oy)}px)`;
+    const cls = 'lab' + (!w.small && !w.on && (w.t === 'prop' || w.t === 'shot') ? ' who' : '') + (w.pin ? ' pin' : '') + (w.dim ? ' dim' : '') + (w.small ? ' small' : '') + (w.on ? ' hot' : '') + (U.sel && U.sel.t === w.t && U.sel.id === w.id && !w.small && !w.on ? ' sel' : ''); if (el._cls !== cls) { el._cls = cls; el.className = cls; }
+    if (!w.dim && el._col !== w.color) { el._col = w.color; el.style.background = w.color; el.style.setProperty('--c', w.color); } else if (w.dim && el._col) { el._col = ''; el.style.background = ''; }
+    const x = Math.round((_v.x * 0.5 + 0.5) * view.w), y = Math.round((-_v.y * 0.5 + 0.5) * view.h + (w.pin ? 0 : w.dy || 0)); if (el._x === x && el._y === y) return;
+    el._x = x; el._y = y; el.style.transform = w.pin ? `translate(${x}px, ${y - 10}px) translateY(-100%)` : `translate(${x}px, ${y}px) translateX(-50%)`;
+  };
+  if (U.labels && on) {
+    if (!U.look) for (const s of S.shots) if (!s.hidden) { const sp = shotPos.get(s.id); if (sp) put('shot:' + s.id, { t: 'shot', id: s.id, pos: sp, text: s.name, color: s.color, dy: hm && gizmoFor.id === s.id && SH.isFree(s) ? -hm.reach - 34 : -26 }); }
+    for (const pr of S.props) { if (pr.hidden) continue; const sz = propSize(pr.id), person = catEntry(pr.kind).isPerson, lp = livePos(pr); put('prop:' + pr.id, { t: 'prop', id: pr.id, pos: _lp.set(lp.x, lp.y + (sz ? sz.y : 1) + 0.12, lp.z), text: pr.name, color: person ? pr.p.color : '#ffd166', dim: !person, dy: -22 }); }
+    for (const nt of S.notes) put('note:' + nt.id, { t: 'note', id: nt.id, pos: _lp.fromArray(nt.pos), text: nt.title || 'Note', color: D.catById(nt.cat).color, pin: true });
   }
+  if (on) for (const m of measLabels) put(m.key, m);
+  if (labEls.size > n) for (const [k, el] of labEls) if (el._tick !== labTick) { el.remove(); labEls.delete(k); }
 }
+let labTick = 0; const _lp = new THREE.Vector3();
 
 // ---------- gizmo ----------
-// Arrows to move the selected thing and a ring round them to turn it, shown together: there is no mode to switch.
-// The ring is drawn bigger than the arrows reach, so a press can only ever land on one of them.
-const tc = new TransformControls(cam, canvas);
-tc.setSize(0.85);
-const tr = new TransformControls(cam, canvas);
-tr.setSize(1.5); tr.setMode('rotate'); tr.showE = false; tr.showXYZE = false;
-const TCS = [tc, tr];
-for (const c of TCS) { const hp = c.getHelper(); hp.traverse((o) => { o.renderOrder = 950; }); scene.add(hp); }
-const handle = new THREE.Object3D();
-scene.add(handle);
-const gizmoHooks = { changed: () => {} };
-let gizmoFor = null, gizmoOn = true;
-const benched = new Set(); // the handle not pressed sits the press out, so one press never drags both
-
-function setupGizmo() {
-  const { U } = A;
-  const it = selected();
-  // Redrawn mid-drag for the same item: the arrow or ring being dragged stays held. A hovered one is found again by the
-  // next move, or by gizmoAt() at the next press.
-  const was = gizmoFor, held = TCS.map((c) => (c.dragging ? c.axis : null));
-  for (const c of TCS) c.detach();
-  gizmoFor = null;
-  tr.showX = tr.showZ = false; tr.showY = true;
-  if (!it || !U.sel || !gizmoOn || !hasScan() || cutView()) { invalidate(); return; }
-  const t = U.sel.t;
-  handle.scale.set(1, 1, 1); handle.quaternion.identity();
-  let ring = true;
+// gizmo.js draws the handles and works out the drag; here is what is held, and what a drag does to it. Nothing goes to
+// the floor by itself: Snap to ground is a choice, off until it is turned on, and so are the grid and the angle steps.
+const gizmoSet = { space: 'world', gridOn: false, grid: 0.25, angleOn: false, angle: 15, scaleOn: false, scale: 0.25, ground: false };
+const gizmoHooks = { changed: () => {}, duplicate: () => {}, undup: () => {}, readout: () => {} };
+let gizmoFor = null, gizmoOn = true, grab = null;
+const gz = createGizmo({ scene, cam, canvas, view, invalidate, hooks: {
+  snap: (e) => { const flip = !!(e && (e.ctrlKey || e.metaKey)), s = gizmoSet, on = (v) => v !== flip; return { grid: on(s.gridOn) ? s.grid : 0, angle: on(s.angleOn) ? s.angle * Math.PI / 180 : 0, scale: on(s.scaleOn) ? s.scale : 0, flat: s.ground && groundable() }; }, // Ctrl held: snapping the other way round, for as long as it is held
+  start: (alt) => { grab = grabOf(); if (grab) grab.alt = alt; },
+  move: ({ delta, part }) => { if (!begin()) return; const g = grab, it = g.it, p = g.pos.clone().add(delta); if (gizmoSet.ground && part !== 'z' && groundable()) onGround(p); putAt(it, p); say(it, 'move', { delta: p.clone().sub(g.pos), part }); },
+  turn: ({ ring, angle }) => {
+    if (!begin()) return; const g = grab, it = g.it, a = deg(angle);
+    if (ring === 'yaw') { const v = wrap(g.rotY + a); if (g.t === 'prop') it.rotY = v; else it.rig.rotY = v; } // a turn to the left, seen from above, is plus here and minus on a camera's Pan
+    else SH.setChan(it, ring, g.time, ring === 'tilt' ? clamp(g.ch.tilt + a, -90, 90) : g.ch[ring] - a);
+    shown(it); say(it, 'turn', { ring, a: ring === 'tilt' || ring === 'yaw' ? a : -a });
+  },
+  size: ({ factor }) => { if (!begin()) return; const it = grab.it; it.p.scale = clamp(+(grab.scale * factor).toFixed(4), 0.001, 1000); shown(it); say(it, 'size', { f: it.p.scale / grab.scale }); },
+  end: (cancelled) => {
+    const g = grab; grab = null; gizmoHooks.readout(null); if (!g || !g.went) return;
+    if (cancelled) { if (g.dup) gizmoHooks.undup(g.it.id, g.t, g.from); else { for (const k of Object.keys(g.it)) delete g.it[k]; Object.assign(g.it, JSON.parse(g.was)); } }
+    rebuildHelpers(); setupGizmo(); commit(); gizmoHooks.changed(true);
+  },
+} });
+const gizmo = gz;
+const gizmoParts = () => [gz.root];
+const wrap = (v) => ((((v + 180) % 360) + 360) % 360) - 180;
+const held = () => (gizmoFor ? find(gizmoFor.t, gizmoFor.id) : null);
+// Things that stand on something: people, kit and rigs. A camera in the hand and a note have a height of their own.
+const groundable = () => { const it = held(); return !!it && (gizmoFor.t === 'prop' || (gizmoFor.t === 'shot' && !SH.isFree(it))); };
+const canGround = groundable;
+const canSize = (it, t) => t === 'prop' && it.kind === 'model';
+function grabOf() {
+  const it = held(); if (!it) return null; const t = gizmoFor.t, g = { it, t, was: JSON.stringify(it), pos: gz.held.pos.clone(), time: 0, went: false, floor: null };
+  if (t === 'prop') { g.rotY = it.rotY || 0; g.scale = (it.p && it.p.scale) || 1; }
+  else if (t === 'shot') { g.time = shotTime(it) * it.dur; if (SH.isFree(it)) g.ch = { pan: SH.chan(it, 'pan', g.time), tilt: SH.chan(it, 'tilt', g.time), roll: SH.chan(it, 'roll', g.time) }; else g.rotY = it.rig.rotY || 0; }
+  return g;
+}
+// The drag has really begun: with Alt a copy is made now, and it is the copy that goes along, as in Unreal.
+function begin() {
+  if (!grab) return false; if (grab.went) return !!held();
+  grab.went = true;
+  if (grab.alt) { const from = grab.it.id; gizmoHooks.duplicate(); const g = grabOf(); if (!g) return false; Object.assign(g, { went: true, dup: g.it.id !== from, from }); grab = g; }
+  return true;
+}
+// Standing on the floor under it as it goes: up a ramp, onto a step. The floor it was on is remembered past the scan's edge.
+function onGround(p) { const g = VWX.floorAt(p.x, p.z, (grab.floor ?? grab.pos.y) + 0.7); if (g != null) grab.floor = g; if (grab.floor != null) p.y = grab.floor; }
+function putAt(it, p) {
+  const t = gizmoFor.t;
   if (t === 'shot') {
-    if (U.look === it.id) return invalidate();
-    if (SH.isFree(it)) { // the camera itself: moving it edits the position at the playhead, its rings pan and tilt it
-      const pose = poseOf(it);
-      handle.position.copy(pose.pos); handle.quaternion.copy(pose.quat);
-      ring = it.aim.mode !== 'target'; tr.showX = true; // an aim locked on something decides where it points
-    } else { handle.position.fromArray(it.rig.pos); handle.rotation.set(0, rad(it.rig.rotY), 0); } // the rig: place it on the floor and turn it
-  } else if (t === 'prop') {
-    if (onWalk(it) || U.tool === 'path') return invalidate(); // mid-walk the path decides where they are
-    handle.position.fromArray(it.pos); handle.rotation.set(0, rad(it.rotY), 0);
-  } else if (t === 'note') { handle.position.fromArray(it.pos); ring = false; }
-  else return invalidate();
-  handle.updateMatrixWorld(true);
-  tc.setSpace('world'); tr.setSpace('local');
-  tc.attach(handle); if (ring) tr.attach(handle);
-  gizmoFor = { t, id: it.id };
-  if (was && was.t === t && was.id === it.id) TCS.forEach((c, i) => { if (held[i] != null && c.dragging && c.object) c.axis = held[i]; });
-  invalidate();
+    if (SH.isFree(it)) { const un = it.follow && SH.ext.uncarry ? SH.ext.uncarry(it, grab.time, p) : null; SH.setChan(it, 'pos', grab.time, (un ? un.pos : p).toArray()); } else it.rig.pos = p.toArray();
+  } else it.pos = p.toArray();
+  gz.place(p); shown(it);
+}
+// The thing itself, where the drag has it now. Only it is touched while the pointer moves; the rest is redrawn at the end.
+function shown(it) {
+  const t = gizmoFor.t;
+  if (t === 'prop') {
+    const rt = propRT.get(it.id);
+    if (rt) {
+      rt.group.position.fromArray(it.pos); rt.group.rotation.y = rad(it.rotY); if (canSize(it, t)) rt.group.scale.setScalar((it.p.scale || 1) / rt.size); // built again at that size when the drag ends
+      rt.walkKey = null; rt.group.updateMatrixWorld(true);
+      if (selWire && selWire.rt === rt) { selWire.outer.position.copy(rt.group.position); selWire.outer.rotation.y = rt.group.rotation.y; selWire.outer.scale.copy(rt.group.scale); }
+    }
+    updateTies();
+  } else if (t === 'shot' && (!SH.isFree(it) || SH.moves(it))) rebuildHelpers(); // its path goes with it
+  gizmoHooks.changed(); invalidate();
+}
+// What the drag has done so far, in words, beside the handle.
+const signed = (v, s) => (v < 0 ? '−' : '+') + s, deg1 = (v) => `${Math.abs(v).toFixed(Math.abs(v) < 100 && Math.abs(v - Math.round(v)) > 0.04 ? 1 : 0)}°`;
+function say(it, kind, o) {
+  let big = '', small = '', axis = '';
+  if (kind === 'move') {
+    const d = o.delta, A3 = gz.held.axes; axis = o.part.length === 1 ? o.part : '';
+    if (axis) { const v = d.dot(A3[axis]); big = signed(v, fmtLen(Math.abs(v))); small = axis === 'z' ? (v < 0 ? 'down' : 'up') : gizmoSet.space === 'local' ? (axis === 'x' ? (v < 0 ? 'back' : 'forward') : v < 0 ? 'left' : 'right') : `along ${axis.toUpperCase()}`; } else { big = fmtLen(Math.hypot(d.x, d.z)); small = Math.abs(d.y) > 0.005 ? `${signed(d.y, fmtLen(Math.abs(d.y)))} ${d.y < 0 ? 'down' : 'up'}` : 'moved'; }
+  } else if (kind === 'turn') { axis = { yaw: 'z', pan: 'z', tilt: 'y', roll: 'x' }[o.ring]; big = signed(o.a, deg1(o.a)); small = o.ring === 'yaw' ? `facing ${Math.round(gizmoFor.t === 'prop' ? it.rotY : it.rig.rotY)}°`.replace('-', '−') : `${o.ring} ${SH.chan(it, o.ring, grab.time).toFixed(1).replace('-', '−')}°`; }
+  else { big = `${o.f.toFixed(2)}×`; const sz = propSize(it.id); small = sz ? `${fmtLen(sz.y * o.f)} high` : ''; }
+  gizmoHooks.readout({ big, small, axis });
 }
 
-// Slid along the floor, a thing rides it: up a ramp, onto a step. Its height off the floor when the drag began (given
-// with the up arrow, or a box on a table) is kept as it goes. There is no way to drag things through the floor.
-let ride = null;
-const rideFrom = (p) => { const g = VWX.floorAt(p.x, p.z, p.y + 0.7); return { y: g == null ? p.y : g, lift: g == null ? 0 : Math.max(0, p.y - g) }; };
-function rideFloor() {
-  const p = handle.position;
-  if (!ride) ride = rideFrom(p);
-  const g = VWX.floorAt(p.x, p.z, ride.y + 0.7);
-  if (g != null) ride.y = g;
-  p.y = ride.y + ride.lift;
+// The handles' directions. x (red) and y (green) lie flat, z (blue) is up. World: the scan's own. Local: x the way it
+// faces, y to its right; a camera in the hand tips with its lens.
+function axesOf(it, t) {
+  if (gizmoSet.space !== 'local' || t === 'note') return { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: UPV.clone() };
+  if (t === 'shot' && SH.isFree(it)) { const q = poseOf(it).quat; return { x: new THREE.Vector3(0, 0, -1).applyQuaternion(q), y: new THREE.Vector3(1, 0, 0).applyQuaternion(q), z: new THREE.Vector3(0, 1, 0).applyQuaternion(q) }; }
+  const a = rad(t === 'prop' ? it.rotY : it.rig.rotY); return { x: new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), y: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), z: UPV.clone() };
 }
-function gizmoChanged(c) {
-  const it = gizmoFor && find(gizmoFor.t, gizmoFor.id);
-  if (!it) return;
-  const turn = c === tr, slide = !turn && !!c.axis && !c.axis.includes('Y');
-  if (gizmoFor.t === 'shot') {
-    const t = shotTime(it) * it.dur;
-    if (SH.isFree(it)) {
-      const un = it.follow && SH.ext.uncarry ? SH.ext.uncarry(it, t, handle.position) : null;
-      if (!turn) SH.setChan(it, 'pos', t, (un ? un.pos : handle.position).toArray());
-      else { const e = new THREE.Euler().setFromQuaternion(handle.quaternion, 'YXZ'); SH.setChan(it, 'pan', t, SH.nearAngle(-deg(e.y - (un ? un.dyaw : 0)), SH.chan(it, 'pan', t))); SH.setChan(it, 'tilt', t, deg(e.x)); }
-    } else {
-      if (slide) rideFloor();
-      it.rig.pos = handle.position.toArray();
-      it.rig.rotY = deg(new THREE.Euler().setFromQuaternion(handle.quaternion, 'YXZ').y);
-    }
-  } else if (gizmoFor.t === 'prop') {
-    if (slide) rideFloor();
-    it.pos = handle.position.toArray();
-    it.rotY = deg(new THREE.Euler().setFromQuaternion(handle.quaternion, 'YXZ').y);
-  } else if (gizmoFor.t === 'note') {
-    it.pos = handle.position.toArray();
-  }
-  rebuildHelpers();
-  gizmoHooks.changed();
+let heldKey = '';
+const keyNow = () => { const { U } = A, it = gizmoOn && hasScan() && !cutView() ? selected() : null; return !it ? '' : `${U.sel.t}|${it.id}|${U.look === it.id}|${it.hidden}|${U.tool === 'path'}|${U.sel.t === 'prop' && onWalk(it)}`; };
+function setupGizmo() {
+  const { U } = A, it = selected(), t = U.sel && U.sel.t; heldKey = keyNow();
+  const none = () => { gizmoFor = null; gz.hold(null); };
+  if (!it || !gizmoOn || !hasScan() || cutView() || it.hidden) return none();
+  const o = { pos: new THREE.Vector3(), axes: null, rings: [], can: { move: true, turn: false, size: canSize(it, t) } };
+  if (t === 'shot') {
+    if (U.look === it.id) return none();
+    if (SH.isFree(it)) { // the camera itself: moving it edits the position at the playhead, its arcs pan, tilt and roll it
+      const pose = poseOf(it), e = new THREE.Euler().setFromQuaternion(pose.quat, 'YXZ'); o.pos.copy(pose.pos);
+      if (it.aim.mode !== 'target') o.rings.push({ id: 'pan', axis: UPV.clone(), color: AXIS_COLOR.z }, { id: 'tilt', axis: new THREE.Vector3(Math.cos(e.y), 0, -Math.sin(e.y)), color: AXIS_COLOR.y }); // an aim locked on something decides where it points
+      if (SH.canRoll(it)) o.rings.push({ id: 'roll', axis: new THREE.Vector3(0, 0, -1).applyQuaternion(pose.quat), color: AXIS_COLOR.x });
+    } else { o.pos.fromArray(it.rig.pos); o.rings.push({ id: 'yaw', axis: UPV.clone(), color: AXIS_COLOR.z, whole: true }); } // the rig: where it stands and which way it is turned
+  } else if (t === 'prop') {
+    if (onWalk(it) || U.tool === 'path') return none(); // mid-walk the path decides where they are
+    o.pos.fromArray(it.pos); o.rings.push({ id: 'yaw', axis: UPV.clone(), color: AXIS_COLOR.z, whole: true });
+  } else if (t === 'note') o.pos.fromArray(it.pos);
+  else return none();
+  o.axes = axesOf(it, t); o.can.turn = o.rings.length > 0;
+  gizmoFor = { t, id: it.id }; gz.hold(o);
 }
-for (const c of TCS) {
-  c.addEventListener('change', invalidate);
-  c.addEventListener('objectChange', () => gizmoChanged(c));
-  c.addEventListener('dragging-changed', (e) => { ride = e.value ? rideFrom(handle.position) : null; if (!e.value) { commit(); gizmoHooks.changed(true); } });
-}
-const unbench = () => setTimeout(() => { for (const c of benched) c.enabled = gizmoOn; benched.clear(); }, 0);
-window.addEventListener('pointerup', unbench, true);
-window.addEventListener('pointercancel', unbench, true);
-const gizmoBusy = () => gizmoOn && TCS.some((c) => c.dragging || c.axis != null);
-// A free camera's gizmo goes where the camera is at the playhead: moving the playhead, playing, or a Pan or a
-// position typed in the timeline moves the camera without redrawing the gizmo. Not mid-drag: the drag moves it then.
+const gizmoHeld = () => (gizmoFor && gz.held ? { ...gizmoFor, can: gz.held.can, mode: gz.nowMode() } : null);
+const gizmoBusy = () => gz.busy || !!gz.hot;
+// Every frame: a free camera's handles go where the camera is at the playhead (moving it, playing, or a Pan typed in the
+// timeline), someone setting off on a path lets go of theirs, and the drag is worked out from where the pointer is now.
 function syncGizmo() {
-  if (TCS.some((c) => c.dragging) || !gizmoFor || gizmoFor.t !== 'shot' || !tc.object) return;
-  const it = find('shot', gizmoFor.id); if (!it || !SH.isFree(it) || A.U.look === it.id) return;
-  const p = poseOf(it); if (handle.position.equals(p.pos) && handle.quaternion.equals(p.quat)) return;
-  handle.position.copy(p.pos); handle.quaternion.copy(p.quat); handle.updateMatrixWorld(true); invalidate();
-}
-// Whether a press lands on the gizmo, tested at the press itself: the box the press has just applied may have moved
-// the gizmo, or redrawn it and dropped the arrow the pointer was resting on. The arrows are asked first.
-function gizmoAt(e) {
-  const live = TCS.filter((c) => c.enabled && c.object);
-  if (!gizmoOn || !live.length) return false;
-  if (live.some((c) => c.dragging)) return true;
-  if (e.button > 0) return false; // the gizmo drags with the left button only: a right or middle drag over it pans the view
-  syncGizmo();
-  const r = canvas.getBoundingClientRect(), at = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1, button: e.button };
-  let hit = null;
-  for (const c of live) {
-    if (hit) { c.axis = null; continue; }
-    c.getHelper().updateMatrixWorld(true);
-    c.pointerHover(at);
-    // The plane the drag slides on is built for the arrow found: a touch has no hover before it to build it.
-    if (c.axis != null) { hit = c; c.getHelper().updateMatrixWorld(true); }
+  if (!gz.busy) {
+    if (keyNow() !== heldKey) setupGizmo();
+    else if (gizmoFor && gizmoFor.t === 'shot' && gz.held) { const it = held(); if (it && SH.isFree(it)) { const p = poseOf(it), s = p.pos.toArray().join() + p.quat.toArray().join(); if (s !== syncGizmo.at) { syncGizmo.at = s; setupGizmo(); } } }
   }
-  if (hit) for (const c of live) if (c !== hit) { c.enabled = false; benched.add(c); }
-  return !!hit;
+  gz.tick();
 }
-function setGizmoEnabled(on) { gizmoOn = on; benched.clear(); for (const c of TCS) c.enabled = on; if (on) setupGizmo(); else { for (const c of TCS) c.detach(); invalidate(); } }
+// A press on the view: true if it took hold of a handle.
+function gizmoAt(e) { if (!gizmoOn) return false; if (!gz.busy) syncGizmo(); return gz.press(e); }
+function setGizmoEnabled(on) { gizmoOn = on; gz.enable(on); setupGizmo(); }
+// Down (or up) onto the floor under it: the Drop to ground button.
+function dropToGround() {
+  const it = held(); if (!it || !groundable()) return null; const p = gizmoFor.t === 'prop' ? it.pos : it.rig.pos, g = VWX.groundBelow(new THREE.Vector3(p[0], p[1] + 0.7, p[2])); if (g == null) return null;
+  const by = p[1] - g; if (Math.abs(by) < 0.002) return 0; p[1] = g; rebuildHelpers(); setupGizmo(); commit(); gizmoHooks.changed(true); return by;
+}
 
 // ---------- frame gate ----------
 // One guide choice per shot. Older projects named them center, phi and diagonal; a shot with none takes the old
@@ -12798,7 +13739,236 @@ function tiltPanRoll(quat) {
   return { pan: ((-deg(e.y) % 360) + 360) % 360, tilt: deg(e.x), roll: deg(e.z) };
 }
 
-return { evalShot: __tvm_shots.evalShot, pathPoints: __tvm_shots.pathPoints, travel: __tvm_shots.travel, cutView, find, selected, lookShot, sensorOf, optics, dofLimits, activeShot, shotTime, poseOf, rebuildHelpers, updatePeople, pickItem, livePos, onWalk, propSize, invalidateProp, fitCheck, updateRigs, shotPosition, rigShown, rigFit, moveCheck, setPendingA, getPendingA, syncFx, labelHooks, visibleLabels, updateLabels, tc, gizmoHooks, setupGizmo, gizmoBusy, syncGizmo, gizmoAt, setGizmoEnabled, GUIDES, guideOf, fisheyeOf, getLiveLens, getLiveFocus, applyView, tiltPanRoll };
+return { evalShot: __tvm_shots.evalShot, pathPoints: __tvm_shots.pathPoints, travel: __tvm_shots.travel, cutView, find, selected, lookShot, sensorOf, optics, dofLimits, activeShot, shotTime, poseOf, rebuildHelpers, asPictured, updatePeople, pickItem, livePos, onWalk, propSize, invalidateProp, fitCheck, updateRigs, shotPosition, rigShown, rigFit, moveCheck, setPendingA, getPendingA, measuring, measShow, updateMeasures, measEndAt, syncFx, labelHooks, visibleLabels, updateLabels, gizmoSet, gizmoHooks, gizmo, canGround, canSize, setupGizmo, gizmoHeld, gizmoBusy, syncGizmo, gizmoAt, setGizmoEnabled, dropToGround, GUIDES, guideOf, fisheyeOf, getLiveLens, getLiveFocus, applyView, tiltPanRoll };
+})();
+// ---- src/outbox.js ----
+const __tvm_outbox = (() => {
+const { download, handlePut, handleGet } = __tvm_core;
+// Every file that leaves the app goes out through here (1.0.3): the folder it is saved in, what it is called, how it is
+// handed to another app, and how several are packed into one. Nothing is sent anywhere from here: sharing opens the
+// computer's own share window, and the person picks the app there. main.js draws the Export window.
+// import { download, handlePut, handleGet } from './core.js';
+
+// ---------- where files are saved ----------
+// Chrome and Edge can write into a folder the person has picked, and the browser remembers it (as it does scan files).
+// Elsewhere, and until a folder is picked, the browser saves to its own Downloads folder.
+const KEY = 'export-folder', box = { folder: null };
+const canFolder = () => typeof window.showDirectoryPicker === 'function';
+const folderName = () => (box.folder ? box.folder.name : '');
+async function loadFolder() {
+  const d = canFolder() ? await handleGet(KEY) : null;
+  if (d && d.kind === 'directory' && !box.folder) box.folder = d;
+  return folderName();
+}
+async function pickFolder() { // '' when the window was closed without choosing
+  try { box.folder = await window.showDirectoryPicker({ id: 'techvis-export', mode: 'readwrite' }); } catch (err) { if (err && err.name === 'AbortError') return ''; throw err; }
+  await handlePut(KEY, box.folder);
+  return folderName();
+}
+async function useDownloads() { box.folder = null; await handlePut(KEY, null); }
+async function allowed(ask) {
+  const d = box.folder; if (!d) return false;
+  const how = { mode: 'readwrite' };
+  if (!d.queryPermission || (await d.queryPermission(how)) === 'granted') return true;
+  return ask && d.requestPermission ? (await d.requestPermission(how)) === 'granted' : false;
+}
+// The browser may ask once more after the app was closed. It only asks straight after a click, so long jobs call this first.
+async function ready() { try { if (!box.folder) await loadFolder(); return await allowed(true); } catch { return false; } }
+// A file is never written over: the second previs.mp4 is previs 2.mp4, as in any folder.
+async function freeName(dir, name) {
+  const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+  for (let i = 1; i < 1000; i++) {
+    const n = i > 1 ? `${stem} ${i}${ext}` : name;
+    try { await dir.getFileHandle(n); } catch (err) { if (err && err.name === 'NotFoundError') return n; if (!err || err.name !== 'TypeMismatchError') throw err; }
+  }
+  return name;
+}
+const recent = []; // what was exported since the app was opened, newest first: to share or save again
+function remember(f) { recent.unshift(f); recent.length = Math.min(recent.length, 8); return f; }
+async function save(name, data, type = 'application/octet-stream') {
+  const blob = data instanceof Blob ? data : new Blob([data], { type }), f = { name, blob, size: blob.size, at: Date.now(), folder: '', missed: '' };
+  if (!box.folder) await loadFolder().catch(() => ''); // chosen the last time the app was open: Export need not have been opened since
+  if (box.folder) {
+    try {
+      if (!(await allowed(false))) throw new Error('not allowed');
+      f.name = await freeName(box.folder, name);
+      const w = await (await box.folder.getFileHandle(f.name, { create: true })).createWritable();
+      await w.write(blob); await w.close();
+      f.folder = folderName();
+      return remember(f);
+    } catch (err) { console.warn('Export folder:', err); f.name = name; f.missed = folderName(); } // moved, unplugged or not allowed: Downloads, and it says so
+  }
+  download(name, blob);
+  return remember(f);
+}
+const whereWords = (f) => (f.folder ? `to the folder ${f.folder}` : f.missed ? `to your Downloads folder, because ${f.missed} could not be used` : 'to your Downloads folder');
+async function saveAs(f) { // a second copy, anywhere: '' when the window was closed
+  if (!window.showSaveFilePicker) { download(f.name, f.blob); return 'your Downloads folder'; }
+  try {
+    const to = await window.showSaveFilePicker({ suggestedName: f.name }), w = await to.createWritable();
+    await w.write(f.blob); await w.close(); return to.name;
+  } catch (err) { if (err && err.name === 'AbortError') return ''; throw err; }
+}
+
+// ---------- what files are called ----------
+const fileSafe = (name) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim() || 'techvis';
+// "Corner cafe v3 previs 2026-12-29.mp4": the version and the date only when asked for.
+function fileName(project, what, ext, { date = '', version = 0 } = {}) {
+  return `${fileSafe([fileSafe(project).slice(0, 80).trim(), version ? `v${version}` : '', what, date].filter(Boolean).join(' '))}.${ext}`;
+}
+
+// ---------- handing a file to another app ----------
+const asFiles = (list) => list.map((f) => new File([f.blob], f.name, { type: f.blob.type || 'application/octet-stream' }));
+const canShare = (list) => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: asFiles(list) })); } catch { return false; } };
+// 'shared', 'closed' (the person closed the share window) or 'refused' (this browser will not pass this kind of file on).
+async function share(list, { title, text }) {
+  try { await navigator.share({ files: asFiles(list), title, text }); return 'shared'; } catch (err) { return err && err.name === 'AbortError' ? 'closed' : 'refused'; }
+}
+async function copyPicture(png) {
+  if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) return false;
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); return true; } catch { return false; }
+}
+const mailLink = (title, text) => `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+const whatsappLink = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+// ---------- one ZIP of many files ----------
+// Stored, not squeezed: video and pictures are squeezed already, and the rest is small.
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+async function zip(files, when = new Date()) { // files: [{ name, blob }]
+  const parts = [], index = [], used = new Set(), enc = new TextEncoder(); let at = 0;
+  const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1), day = ((when.getFullYear() - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
+  for (const f of files) {
+    let name = f.name; for (let i = 2; used.has(name); i++) name = f.name.replace(/(\.[^.]*)?$/, (e) => ` ${i}${e}`);
+    used.add(name);
+    const nm = enc.encode(name), crc = crc32(new Uint8Array(await f.blob.arrayBuffer())), size = f.blob.size;
+    const head = (v, central) => { // the same fields in both places; the index has a few more
+      const b = new DataView(new ArrayBuffer(central ? 46 : 30)); let p = 0;
+      const u16 = (x) => { b.setUint16(p, x, true); p += 2; }, u32 = (x) => { b.setUint32(p, x, true); p += 4; };
+      u32(v); if (central) u16(20); u16(20); u16(0x0800); u16(0); u16(time); u16(day); u32(crc); u32(size); u32(size); u16(nm.length); u16(0); // 0x0800: names in UTF-8
+      if (central) { u16(0); u16(0); u16(0); u32(0); u32(at); }
+      return b.buffer;
+    };
+    index.push(head(0x02014b50, true), nm);
+    parts.push(head(0x04034b50, false), nm, f.blob); at += 30 + nm.length + size;
+  }
+  const len = index.reduce((n, x) => n + x.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, len, true); end.setUint32(16, at, true);
+  return new Blob([...parts, ...index, end.buffer], { type: 'application/zip' });
+}
+
+// ---------- a PDF of whole-page pictures ----------
+function pdf(pages, { title = '', w = 841.89, h = 595.28 } = {}) { // pages: [{ jpeg: Uint8Array, w, h }], each filling an A4 page on its side
+  const enc = new TextEncoder(), parts = [], at = []; let pos = 0;
+  const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
+  const obj = (n, body, stream) => { at[n] = pos; put(`${n} 0 obj\n${body}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+  const hex = [...`\ufeff${title}`].flatMap((c) => c.split('')).map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  put('%PDF-1.4\n%\u00e2\u00e3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 3} 0 R`).join(' ')}] >>`);
+  obj(3, `<< /Title <${hex}> /Producer (TechVis) >>`);
+  pages.forEach((p, i) => {
+    const n = 4 + i * 3, draw = enc.encode(`q ${w} 0 0 ${h} 0 0 cm /P Do Q`);
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /P ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    obj(n + 1, `<< /Length ${draw.length} >>`, draw);
+    obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>`, p.jpeg);
+  });
+  const start = pos, count = at.length;
+  put(`xref\n0 ${count}\n0000000000 65535 f \n${at.slice(1).map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${count} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+return { canFolder, folderName, loadFolder, pickFolder, useDownloads, ready, recent, save, whereWords, saveAs, fileSafe, fileName, canShare, share, copyPicture, mailLink, whatsappLink, crc32, zip, pdf };
+})();
+// ---- src/handout.js ----
+const __tvm_handout = (() => {
+
+// The two things made to be handed to people who do not have the app (1.0.3): storyboard pages to print, and one web page
+// with the video inside it. Both are given finished words and pictures by main.js and know nothing of the project.
+
+// ---------- the storyboard: six shots to a page, on white, at 200 dots to the inch ----------
+const PW = 2339, PH = 1654, M = 90, GAP = 54, COLS = 3, ROWS = 2;
+const FACE = 'Inter, "Segoe UI", system-ui, sans-serif';
+const cutOff = (ctx, line, width) => { const l = [...line]; while (l.length && ctx.measureText(`${l.join('')}…`).width > width) l.pop(); return `${l.join('').trimEnd()}…`; };
+function wrap(ctx, text, width, most) {
+  const lines = [], fits = (t) => ctx.measureText(t).width <= width; let line = '';
+  for (const word of String(text).split(/\s+/)) {
+    if (lines.length > most) break;
+    const next = line ? `${line} ${word}` : word;
+    if (fits(next)) { line = next; continue; }
+    if (line && fits(word)) { lines.push(line); line = word; continue; }
+    let rest = [...next]; // no spaces to break at (Chinese, Japanese, Thai, a long file name): broken where the line is full
+    while (lines.length <= most && !fits(rest.join(''))) { let n = 1; while (n < rest.length && fits(rest.slice(0, n + 1).join(''))) n++; lines.push(rest.slice(0, n).join('').trimEnd()); rest = rest.slice(n); }
+    line = rest.join('').trimStart();
+  }
+  if (line) lines.push(line);
+  if (lines.length > most) { lines.length = most; if (most) lines[most - 1] = cutOff(ctx, lines[most - 1], width); }
+  return lines;
+}
+const picture = (src) => new Promise((r) => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+// cards: [{ picture, slate, name, lines: [..], note }]. Gives a canvas per page.
+async function storyboard({ title, sub, cards }) {
+  const per = COLS * ROWS, pages = [], cw = (PW - M * 2 - GAP * (COLS - 1)) / COLS, ph = Math.round((cw * 9) / 16), top = 190, ch = (PH - top - M - GAP) / ROWS;
+  for (let i = 0; i < Math.max(1, cards.length); i += per) {
+    const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, PW, PH); c.textBaseline = 'alphabetic';
+    c.fillStyle = '#15181B'; c.font = `700 46px ${FACE}`; c.textAlign = 'left'; c.fillText(wrap(c, title, PW - M * 2 - 460, 1)[0] || '', M, 110);
+    c.fillStyle = '#5A6168'; c.font = `500 26px ${FACE}`; c.fillText(wrap(c, sub, PW - M * 2 - 300, 1)[0] || '', M, 152);
+    c.textAlign = 'right'; c.fillText(`Page ${i / per + 1} of ${Math.max(1, Math.ceil(cards.length / per))}`, PW - M, 152); c.textAlign = 'left';
+    c.fillStyle = '#F9982E'; c.fillRect(M, 168, PW - M * 2, 4);
+    const set = cards.slice(i, i + per), pics = await Promise.all(set.map((x) => picture(x.picture)));
+    set.forEach((x, k) => {
+      const px = M + (k % COLS) * (cw + GAP), py = top + 14 + Math.floor(k / COLS) * (ch + GAP / 2), im = pics[k];
+      c.fillStyle = '#14171A'; c.fillRect(px, py, cw, ph);
+      if (im) { const s = Math.min(cw / im.naturalWidth, ph / im.naturalHeight), w = im.naturalWidth * s, hh = im.naturalHeight * s; c.drawImage(im, px + (cw - w) / 2, py + (ph - hh) / 2, w, hh); }
+      let y = py + ph + 42;
+      c.fillStyle = '#15181B'; c.font = `700 30px ${FACE}`; c.fillText(wrap(c, [x.slate, x.name].filter(Boolean).join('  '), cw, 1)[0] || '', px, y); y += 36;
+      // What there is room for: the note keeps up to two lines when the rest is long, and what is cut short ends in "…".
+      const room = Math.floor((py + ch - 14 - y) / 31) + 1, faces = [`500 24px ${FACE}`, `italic 500 24px ${FACE}`];
+      c.font = faces[1]; let note = x.note ? wrap(c, x.note, cw, 3) : [];
+      c.font = faces[0]; let body = x.lines.flatMap((l) => wrap(c, l, cw, 2));
+      if (body.length + note.length > room) { const n = Math.min(note.length, Math.max(2, room - body.length)), b = room - n; if (note.length > n) { c.font = faces[1]; note = wrap(c, x.note, cw, n); } if (body.length > b) { c.font = faces[0]; body = [...body.slice(0, b - 1), cutOff(c, body[b - 1], cw)]; } }
+      for (const [set, face, ink] of [[body, faces[0], '#3C4248'], [note, faces[1], '#6A7178']]) { c.font = face; c.fillStyle = ink; for (const t of set) { c.fillText(t, px, y); y += 31; } }
+    });
+    pages.push(cv);
+  }
+  return pages;
+}
+
+// ---------- the web page: the video, the shots under it, the plan, in one file ----------
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const asData = (blob) => new Promise((r, j) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => j(f.error); f.readAsDataURL(blob); });
+const CSS = `:root{color-scheme:dark}*{box-sizing:border-box;margin:0}body{background:#1b1d1f;color:#e6e8ea;font:17px/1.5 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;padding:0 0 64px}
+header,main{max-width:1180px;margin:0 auto;padding:0 20px}header{padding-top:32px;padding-bottom:18px}h1{font-size:clamp(26px,5vw,40px);line-height:1.15;color:#fff}h2{font-size:22px;margin:40px 0 14px;color:#fff}.sub{color:#a4abb2;margin-top:8px}
+video{width:100%;max-height:78vh;background:#000;border-radius:8px;display:block}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.shot{background:#26292c;border:1px solid #393d41;border-radius:8px;overflow:hidden;text-align:left;color:inherit;font:inherit;padding:0;display:flex;flex-direction:column}button.shot{cursor:pointer}button.shot:hover,button.shot:focus-visible{border-color:#f9982e;outline:0}
+.shot img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#0e1011;display:block}.shot div{padding:12px 14px 14px}.shot b{color:#fff;display:block;font-size:18px}.shot i{font-style:normal;color:#f9982e;margin-right:8px}.shot span{display:block;color:#a4abb2;font-size:15px}.shot em{display:block;font-size:15px;margin-top:6px}
+.plan{width:100%;border-radius:8px;display:block}footer{max-width:1180px;margin:40px auto 0;padding:0 20px;color:#868d94;font-size:14px}noscript{display:block;padding:20px;background:#26292c;border-radius:8px}`;
+// video: a Blob or null. shots: [{ picture, slate, name, lines, note, at }], at: seconds into the video, or null.
+async function webPage({ title, sub, video, shots, plan, foot }) {
+  const data = video ? (await asData(video)).replace(/^data:[^,]*,/, '') : '';
+  const card = (s) => {
+    const inner = `${s.picture ? `<img src="${esc(s.picture)}" alt="">` : ''}<div><b>${s.slate ? `<i>${esc(s.slate)}</i>` : ''}${esc(s.name)}</b>${s.lines.map((l) => `<span>${esc(l)}</span>`).join('')}${s.note ? `<em>${esc(s.note)}</em>` : ''}</div>`;
+    return video && s.at != null ? `<button class="shot" type="button" data-at="${+s.at.toFixed(3)}" title="Play from this shot">${inner}</button>` : `<div class="shot">${inner}</div>`;
+  };
+  const head = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>${CSS}</style></head><body>
+<header><h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p></header><main>
+${video ? '<video id="v" controls playsinline preload="metadata"></video><noscript>Open this page in a web browser to play the video.</noscript>' : ''}
+${shots.length ? `<h2>${video ? 'Shots: press one to play from it' : 'Shots'}</h2><div class="shots">${shots.map(card).join('')}</div>` : ''}
+${plan ? `<h2>Floor plan</h2><img class="plan" src="${esc(plan)}" alt="Floor plan">` : ''}
+</main><footer>${esc(foot)}</footer>`;
+  // The video is kept as text and handed to the player as a file: phones do not play one written into the address itself.
+  const tail = video ? `</script><script>
+(function(){var t=document.getElementById('d').textContent.trim(),v=document.getElementById('v'),parts=[],i,j,b,a;
+for(i=0;i<t.length;i+=1048576){b=atob(t.slice(i,i+1048576));a=new Uint8Array(b.length);for(j=0;j<b.length;j++)a[j]=b.charCodeAt(j);parts.push(a);}
+v.src=URL.createObjectURL(new Blob(parts,{type:${JSON.stringify((video.type || 'video/mp4').split(';')[0])}}));
+document.querySelectorAll('[data-at]').forEach(function(x){x.onclick=function(){v.currentTime=+x.getAttribute('data-at')+0.02;v.play();v.scrollIntoView({behavior:'smooth',block:'center'});};});})();
+</script></body></html>` : '</body></html>';
+  return new Blob(video ? [head, '<script type="text/plain" id="d">', data, tail] : [head, tail], { type: 'text/html;charset=utf-8' });
+}
+
+return { storyboard, webPage };
 })();
 // ---- src/thumbs.js ----
 const __tvm_thumbs = (() => {
@@ -15094,281 +16264,6 @@ function describeSun(azimuth, elevation) {
 
 return { HORIZON, sunPosition, sunTimes, sunDirection, describeSun };
 })();
-// ---- src/schedule.js ----
-const __tvm_schedule = (() => {
-
-// Production planning (roadmap Phase 4): from the planned shots, the order to shoot them in, how long each setup takes,
-// the day laid out on the clock, and the day written for spreadsheets (CSV) and calendars (iCalendar).
-// No imports and no DOM: it runs in the page and in Node alike, and every answer depends only on what it is given.
-//
-// A setup is one camera position and its lighting: every shot with the same setup key (the slate's scene number and
-// letter, 1A, 1B). A and B cameras rolling together on one setup are one setup, as in the kit list.
-// All times are whole minutes, so the estimates add up exactly and the day can be written as HH:MM.
-
-// ---------- the defaults (every one can be overridden with opts.minutes) ----------
-// rigs: minutes to build, level and rehearse each kind of rig at a new setup. The six asked for, plus the other rigs
-//   TechVis has, so none of them falls to unknown: a slider and a gimbal are quick, a jib is about a dolly, and a cable
-//   cam, a Spidercam or a motion control arm takes a long time to rig and program.
-// turnaround: minutes added when the camera turns to face another way (lights, flags and crew move round).
-// takes: takes per shot. A take lasts max(takeMin, action seconds / 60 × takeFactor) minutes, then reset minutes.
-// lensChange: minutes for each lens change between shots within a setup.
-const DEFAULT_MINUTES = Object.freeze({
-  rigs: Object.freeze({ tripod: 15, dolly: 45, crane: 90, steadicam: 30, handheld: 10, drone: 30, 'car mount': 60, slider: 20, gimbal: 20, jib: 45, cable: 120, 'motion control': 120, unknown: 20 }),
-  turnaround: 30, takes: 4, takeMin: 1, takeFactor: 1.5, reset: 2, lensChange: 3,
-});
-// Directions: at most 3, and a direction holds headings no more than 90° apart. A shoot facing every way still gets
-// at most 3, because more would not change the advice (shoot one way, then turn round).
-const DEFAULT_DIRECTIONS = 3, DEFAULT_SPREAD = 90;
-
-const minutesOf = (m = {}) => ({ ...DEFAULT_MINUTES, ...m, rigs: { ...DEFAULT_MINUTES.rigs, ...(m.rigs || {}) } });
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const up = (x) => Math.ceil(x - 1e-9); // whole minutes, never rounding 12.0000001 up to 13
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
-// The kind of rig from the label a shot shows (SH.rigLabel: 'Dolly on straight track', 'Vehicle mount, hood mount',
-// 'Telescopic crane on track'). A label that is itself a key of rigs wins, so a project can add its own kinds.
-// The order matters: 'Motion control arm' is not a jib, and a crane on track is not a dolly.
-function rigKind(label, rigs = DEFAULT_MINUTES.rigs) {
-  const s = String(label || '').trim().toLowerCase();
-  if (s && Object.prototype.hasOwnProperty.call(rigs, s)) return s;
-  if (/motion control|\bmoco\b/.test(s)) return 'motion control';
-  if (/crane|techno/.test(s)) return 'crane';
-  if (/\bjib\b/.test(s)) return 'jib';
-  if (/spidercam|cable/.test(s)) return 'cable';
-  if (/drone/.test(s)) return 'drone';
-  if (/mount|camera car|low-loader|car rig/.test(s)) return 'car mount';
-  if (/steadicam/.test(s)) return 'steadicam';
-  if (/gimbal|ronin/.test(s)) return 'gimbal';
-  if (/handheld|hand-held|easyrig/.test(s)) return 'handheld';
-  if (/dolly|track/.test(s)) return 'dolly';
-  if (/slider/.test(s)) return 'slider';
-  if (/tripod|sticks|hi-?hat|high hat/.test(s)) return 'tripod';
-  return 'unknown';
-}
-
-// ---------- directions ----------
-const norm = (h) => ((h % 360) + 360) % 360;
-// The way a setup faces: the mean of its shots' headings taken on the circle, so 350° and 10° average to 0°, not 180°.
-function meanHeading(hs) {
-  const ok = hs.map(num).filter((h) => h != null);
-  if (!ok.length) return null;
-  let x = 0, y = 0; for (const h of ok) { x += Math.cos((h * Math.PI) / 180); y += Math.sin((h * Math.PI) / 180); }
-  if (Math.hypot(x, y) < 1e-9) return norm(ok[0]); // facing evenly every way: take the first
-  return norm((Math.atan2(y, x) * 180) / Math.PI);
-}
-// Headings into directions. Sorted round the circle, the headings are cut at the widest gaps between them: one cut
-// makes one direction (the circle opened out), k cuts make k. The fewest directions whose every spread is within
-// opts.spread is taken, up to opts.max. Wraparound comes free: 350° and 10° are 20° apart on the circle.
-// Returns a direction number for each heading (0, 1, 2 in order of first appearance), or null for a missing heading.
-function directionsOf(headings, opts = {}) {
-  const max = Math.max(1, opts.max ?? DEFAULT_DIRECTIONS), spread = opts.spread ?? DEFAULT_SPREAD;
-  const pts = []; headings.forEach((h, i) => { if (num(h) != null) pts.push({ i, h: norm(h) }); });
-  const out = headings.map(() => null);
-  if (!pts.length) return out;
-  pts.sort((a, b) => a.h - b.h || a.i - b.i);
-  const n = pts.length, gap = pts.map((p, j) => (j === n - 1 ? pts[0].h + 360 - p.h : pts[j + 1].h - p.h));
-  const wide = gap.map((g, j) => j).sort((a, b) => gap[b] - gap[a] || a - b);
-  let label = null;
-  for (let k = 1; k <= Math.min(max, n); k++) {
-    const cuts = new Set(wide.slice(0, k)), start = (Math.min(...cuts) + 1) % n, lab = new Array(n), spr = [0];
-    for (let t = 0, c = 0; t < n; t++) {
-      const j = (start + t) % n; lab[j] = c;
-      if (cuts.has(j)) { c++; spr.push(0); } else spr[c] += gap[j];
-    }
-    label = lab;
-    if (spr.every((s) => s <= spread + 1e-9)) break;
-  }
-  // Number the directions in the order the user first meets them, so direction 0 is where their list starts.
-  const seen = new Map(), byI = new Map(pts.map((p, j) => [p.i, label[j]]));
-  for (let i = 0; i < headings.length; i++) if (byI.has(i)) { const l = byI.get(i); if (!seen.has(l)) seen.set(l, seen.size); out[i] = seen.get(l); }
-  return out;
-}
-
-// ---------- shooting order ----------
-// Within a setup: shots on different cameras (A cam, B cam) roll together, so a pass of the setup takes as long as its
-// longest shot; shots on one camera are shot one after another. A shot with no camera is on the A camera.
-function setupTimes(list, M) {
-  const cams = new Map();
-  for (const sh of list) { const c = sh.cam || 'A cam'; (cams.get(c) || cams.set(c, []).get(c)).push(sh); }
-  const passes = Math.max(...[...cams.values()].map((l) => l.length));
-  const take = (sh) => Math.max(M.takeMin, ((num(sh.dur) || 0) / 60) * M.takeFactor) + M.reset;
-  let shooting = 0, lensChanges = 0;
-  for (let p = 0; p < passes; p++) {
-    let longest = 0, change = false;
-    for (const l of cams.values()) {
-      if (l[p]) longest = Math.max(longest, M.takes * take(l[p]));
-      if (p > 0 && l[p] && l[p - 1] && num(l[p].lens) !== num(l[p - 1].lens)) change = true;
-    }
-    shooting += longest; if (change) lensChanges++; // two cameras changing lens at once is one wait
-  }
-  return { shooting: up(shooting), lensChanges };
-}
-const widest = (list) => { const ls = list.map((s) => num(s.lens)).filter((l) => l != null); return ls.length ? Math.min(...ls) : Infinity; };
-const byLens = (a, b) => (num(a.lens) ?? Infinity) - (num(b.lens) ?? Infinity); // Array sort is stable: ties keep order
-
-// shots: [{ id, slate, setup, name, rig, lens, heading, dur, people, cam }]. opts: { keep, minutes, directions, spread }.
-// Returns the setups in shooting order: [{ setup, slate, shots, rig, kind, heading, direction, turnaround,
-// lensChanges, minutes: { setup, shooting, total }, reason }].
-function shootingOrder(shots, opts = {}) {
-  const M = minutesOf(opts.minutes), keep = !!opts.keep, groups = new Map();
-  for (const sh of shots || []) { const k = String(sh.setup ?? sh.slate ?? sh.id ?? ''); (groups.get(k) || groups.set(k, []).get(k)).push(sh); }
-  const setups = [...groups].map(([setup, list]) => {
-    const kinds = list.map((s) => rigKind(s.rig, M.rigs));
-    // Two cameras on two rigs are built at the same time by their own crews: the slower one sets the setup's time.
-    const kind = kinds.reduce((a, k) => ((M.rigs[k] ?? M.rigs.unknown) > (M.rigs[a] ?? M.rigs.unknown) ? k : a), kinds[0]);
-    const ordered = keep ? list.slice() : list.slice().sort(byLens); // the wide first, so the light is set for it
-    return { setup, slate: list[0].slate ?? setup, shots: ordered, rig: [...new Set(list.map((s) => s.rig || cap(kind)))].join(' + '), kind, heading: meanHeading(list.map((s) => s.heading)) };
-  });
-  const dirs = directionsOf(setups.map((s) => s.heading), { max: opts.directions, spread: opts.spread });
-  setups.forEach((s, i) => { s.direction = dirs[i]; });
-
-  let order = setups;
-  if (!keep) {
-    // Each direction as one block, in the order the user first meets them. A setup with no heading goes with the first.
-    const ids = [...new Set(dirs.filter((d) => d != null))], blocks = ids.length ? ids.map((d) => setups.filter((s) => s.direction === d)) : [[]];
-    blocks[0].push(...setups.filter((s) => s.direction == null));
-    order = []; let last = null;
-    for (const block of blocks) {
-      // Within a direction, one rig at a time; the rig already up from the last direction goes first, to keep it.
-      const kinds = [...new Set(block.map((s) => s.kind))];
-      if (last && kinds.includes(last)) kinds.sort((a, b) => (b === last) - (a === last));
-      for (const k of kinds) { order.push(...block.filter((s) => s.kind === k).sort((a, b) => widest(a.shots) - widest(b.shots))); last = k; }
-    }
-  }
-
-  let prevDir = null, prevKind = null;
-  return order.map((s, i) => {
-    const t = setupTimes(s.shots, M), turn = s.direction != null && prevDir != null && s.direction !== prevDir;
-    const setupMin = up((M.rigs[s.kind] ?? M.rigs.unknown) + (turn ? M.turnaround : 0) + t.lensChanges * M.lensChange);
-    const why = i === 0 ? ['first setup'] : [turn ? 'turnaround' : s.direction == null || prevDir == null ? 'direction not known' : 'same direction as before', s.kind === prevKind ? 'same rig' : `rig change to ${cap(s.kind)}`];
-    if (keep) why.unshift('your order');
-    if (s.direction != null) prevDir = s.direction;
-    prevKind = s.kind;
-    return { ...s, turnaround: turn, lensChanges: t.lensChanges, minutes: { setup: setupMin, shooting: t.shooting, total: setupMin + t.shooting }, reason: why.join(', ') };
-  });
-}
-
-// ---------- the day ----------
-const pad2 = (n) => String(n).padStart(2, '0');
-// Minutes from midnight to 'HH:MM'. A day running past midnight goes on counting (24:30, 25:10), as call sheets do.
-const clock = (m) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
-function minutesAt(s) {
-  const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(s).trim());
-  if (!m) throw new Error(`Not a time: ${s}. Write it as HH:MM, for example 08:00.`);
-  return +m[1] * 60 + +m[2];
-}
-
-// order: from shootingOrder (or anything with setup and minutes.total). opts: { start: '08:00', meal: { after: 360,
-// minutes: 60 } or false, wrap: '19:00' }. The meal comes at the last setup boundary before 6 hours of work, never
-// inside a setup; if the first setup alone is longer, straight after it. After a meal the count starts again, so a
-// long day gets a second meal 6 hours later. A wrap earlier than the start is the next morning (a night shoot).
-// Returns [{ kind: 'setup'|'meal', setup?, start, end, minutes, from, to, over }]: from and to are minutes from the
-// day's midnight, and over is true when the entry ends after the wrap.
-function daySchedule(order, opts = {}) {
-  const start = minutesAt(opts.start ?? '08:00');
-  const meal = opts.meal === false ? null : { after: 360, minutes: 60, ...(opts.meal || {}) };
-  let wrap = opts.wrap == null ? null : minutesAt(opts.wrap);
-  if (wrap != null && wrap <= start) wrap += 1440;
-  const out = [], put = (e, m) => { out.push({ ...e, start: clock(t), end: clock(t + m), minutes: m, from: t, to: t + m, over: wrap != null && t + m > wrap }); t += m; };
-  let t = start, worked = 0;
-  for (const s of order || []) {
-    const m = s.minutes.total;
-    if (meal && worked > 0 && worked + m > meal.after) { put({ kind: 'meal' }, meal.minutes); worked = 0; }
-    put({ kind: 'setup', setup: s.setup, shots: (s.shots || []).map(shotLabel), rig: s.rig, note: s.reason }, m);
-    worked += m;
-  }
-  return out;
-}
-const shotLabel = (sh) => [sh.name, sh.cam].filter(Boolean).join(' ');
-
-// ---------- CSV (RFC 4180) ----------
-// A field with a comma, a quote or a line break is quoted, its quotes doubled. A field that starts with = + - @ (or a
-// tab or return) gets a leading apostrophe, so a spreadsheet shows it as text and never runs it as a formula: shot
-// names come from project files that may come from someone else.
-const csvField = (v) => {
-  let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-// day: from daySchedule; order: from shootingOrder, to look setups up by key (the day's own copies are used without it).
-// CRLF line ends and a UTF-8 byte order mark first, so Excel reads accents and non-Latin names right.
-function scheduleCsv(day, order) {
-  const by = new Map((order || []).map((s) => [s.setup, s]));
-  const rows = [['Start', 'End', 'Setup', 'Shots', 'Rig', 'Minutes', 'Notes']];
-  for (const e of day || []) {
-    const s = e.kind === 'setup' ? by.get(e.setup) : null;
-    const notes = e.kind === 'meal' ? 'Meal break' : (s ? s.reason : e.note) || '';
-    rows.push([e.start, e.end, e.kind === 'meal' ? 'Meal' : e.setup, e.kind === 'meal' ? '' : (s ? s.shots.map(shotLabel) : e.shots || []).join(', '),
-      e.kind === 'meal' ? '' : (s ? s.rig : e.rig) || '', e.minutes, [notes, e.over ? 'runs past wrap' : ''].filter(Boolean).join('; ')]);
-  }
-  return '\uFEFF' + rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
-}
-
-// ---------- iCalendar (RFC 5545) ----------
-// TEXT values: backslash, semicolon and comma escaped, every kind of line break written as \n.
-const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
-const octets = (cp) => (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4);
-// Lines longer than 75 octets are folded: CRLF and a space, the space counting in the next line's 75. Octets are counted
-// in UTF-8 and a fold falls only between whole characters (for...of walks code points, so an emoji's two halves stay
-// together), as section 3.1 asks.
-function foldLine(line) {
-  const parts = []; let cur = '', n = 0, room = 75;
-  for (const ch of line) {
-    const b = octets(ch.codePointAt(0));
-    if (n + b > room) { parts.push(cur); cur = ''; n = 0; room = 74; }
-    cur += ch; n += b;
-  }
-  parts.push(cur);
-  return parts.join('\r\n ');
-}
-// A small 53-bit string hash (cyrb53), for UIDs that are the same every time from the same seed, date and setup.
-function hash(str) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
-}
-// The date and time of a minute of the day, in iCalendar's basic form. Minutes past 24:00 fall on the next date.
-function stamp(date, m) {
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
-  if (!d) throw new Error(`Not a date: ${date}. Write it as YYYY-MM-DD.`);
-  const day = new Date(Date.UTC(+d[1], +d[2] - 1, +d[3] + Math.floor(m / 1440)));
-  const mm = ((m % 1440) + 1440) % 1440;
-  return `${day.getUTCFullYear()}${pad2(day.getUTCMonth() + 1)}${pad2(day.getUTCDate())}T${pad2(Math.floor(mm / 60))}${pad2(mm % 60)}00`;
-}
-const utc = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`; };
-
-// day: from daySchedule. opts: { date: 'YYYY-MM-DD', tz: 'Europe/London' or null, title, location, uidSeed, now }.
-// With tz null the times are floating (local wherever the calendar is opened). With a tz they carry TZID=<the IANA
-// name>. No VTIMEZONE is written: RFC 5545 asks for one with each TZID, but it cannot be made offline without a
-// time zone database, and Google Calendar, Outlook and Apple Calendar all read IANA names without it.
-// now (a Date or milliseconds) is DTSTAMP, so the same day always gives the same file; without it, the time now.
-// An empty day is a calendar with no events: strictly RFC 5545 wants at least one component, but calendar apps
-// open it as an empty calendar.
-function scheduleIcs(day, opts = {}) {
-  const { date, tz = null, title = 'Shooting day', location = '', uidSeed = 'techvis' } = opts;
-  const dtstamp = utc(opts.now ?? Date.now());
-  const tzid = tz ? `;TZID=${/[:;,"]/.test(tz) ? `"${tz.replace(/"/g, '')}"` : tz}` : '';
-  const at = (e, k) => (typeof e[k === 'start' ? 'from' : 'to'] === 'number' ? e[k === 'start' ? 'from' : 'to'] : minutesAt(e[k]));
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TechVis//Shooting schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(title)}`];
-  if (tz) L.push(`X-WR-TIMEZONE:${tz}`);
-  let meals = 0;
-  for (const e of day || []) {
-    const key = e.kind === 'meal' ? `meal ${++meals}` : `setup ${e.setup}`;
-    const summary = e.kind === 'meal' ? 'Meal break' : [`Setup ${e.setup}`, (e.shots || []).join(', ')].filter(Boolean).join(': ');
-    const desc = e.kind === 'meal' ? title : [title, e.rig && `Rig: ${e.rig}`, e.note, e.over && 'Runs past wrap'].filter(Boolean).join('\n');
-    L.push('BEGIN:VEVENT', `UID:${hash(`${uidSeed}|${date}|${key}`)}-${String(date).replace(/-/g, '')}@techvis`, `DTSTAMP:${dtstamp}`,
-      `DTSTART${tzid}:${stamp(date, at(e, 'start'))}`, `DTEND${tzid}:${stamp(date, at(e, 'end'))}`, `SUMMARY:${icsText(summary)}`);
-    if (location) L.push(`LOCATION:${icsText(location)}`);
-    L.push(`DESCRIPTION:${icsText(desc)}`, 'END:VEVENT');
-  }
-  L.push('END:VCALENDAR');
-  return L.map(foldLine).join('\r\n') + '\r\n';
-}
-
-return { DEFAULT_MINUTES, DEFAULT_DIRECTIONS, rigKind, directionsOf, shootingOrder, clock, minutesAt, daySchedule, scheduleCsv, icsText, foldLine, scheduleIcs };
-})();
 // ---- src/editorial.js ----
 const __tvm_editorial = (() => {
 
@@ -15798,8 +16693,12 @@ const D = __tvm_data;
 const { inspectPly } = __tvm_ply;
 const VW = __tvm_viewer;
 const { cam, canvas, stage, view, RT, invalidate, spark } = __tvm_viewer;
-const { gradeUniforms } = __tvm_grade;
+const { gradeUniforms, paintPixels } = __tvm_grade;
 const IT = __tvm_items;
+const MS = __tvm_measure;
+const OUT = __tvm_outbox;
+const { fileSafe } = __tvm_outbox;
+const { storyboard, webPage } = __tvm_handout;
 const WK = __tvm_walks;
 const LK = __tvm_links;
 const TH = __tvm_thumbs;
@@ -15824,8 +16723,12 @@ const { find, selected, lookShot, optics, dofLimits, evalShot, travel, pathPoint
 // import { inspectPly } from './ply.js';
 // import * as VW from './viewer.js';
 // import { cam, canvas, stage, view, RT, invalidate, spark } from './viewer.js';
-// import { gradeUniforms } from './grade.js';
+// import { gradeUniforms, paintPixels } from './grade.js';
 // import * as IT from './items.js';
+// import * as MS from './measure.js';
+// import * as OUT from './outbox.js';
+// import { fileSafe } from './outbox.js';
+// import { storyboard, webPage } from './handout.js';
 // import * as WK from './walks.js';
 // import * as LK from './links.js';
 // import * as TH from './thumbs.js';
@@ -15863,6 +16766,22 @@ const store = { repo: ST.browserRepo, server: null, me: null, base: null, page: 
 const newPid = () => 'p-' + Date.now().toString(36) + '-' + uid();
 store.pid = newPid();
 let inspLive = []; // callbacks that refresh inspector readouts without rebuilding inputs
+// While a camera or a thing is being moved the panel keeps up: the plain numbers (f.quick) on every frame, the ones that take
+// working out (the speed of the move, room for the rig) as often as this computer has time for.
+let inspMoving = false, inspSlowAt = 0, inspCost = 0;
+function inspFollow() {
+  inspMoving = true;
+  try {
+    for (const f of inspLive) if (f.quick) f();
+    const now = performance.now(); if (now - inspSlowAt < Math.max(140, inspCost * 15)) return;
+    inspSlowAt = now; for (const f of inspLive) if (!f.quick) f(); inspCost = performance.now() - now;
+  } finally { inspMoving = false; }
+}
+// A row of figures with a word under each: set(i, text) changes only what is different.
+function figures(...names) {
+  const b = names.map(() => h('b')), el = h('div', { class: 'readout' }, names.map((n, i) => h('div', null, b[i], h('span', null, n))));
+  return { el, set: (i, v) => { if (b[i].textContent !== v) b[i].textContent = v; } };
+}
 
 // ---------- small UI kit ----------
 // A message over the view. With `act` it carries one button (Undo, mostly) and stays a little longer.
@@ -15876,7 +16795,17 @@ function toast(msg, ms = 2600, act) {
 // it does nothing while a video is being made or a Playbook picture has the scene.
 // Over the Playbook, the pictures it was taking are of the scene before the Undo, so they are taken again.
 const undoToast = (msg) => { toast(msg, 7000, { label: 'Undo', fn: () => { if (!U.recording) afterPreview(() => { undo(); if (pbOpen && modalOpen() && $('#modal .pbx')) playbookMenu(pbOpen, true); }); } }); toast.undo = true; };
-const fileSafe = (name) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim() || 'techvis';
+// One way out for every exported file: named the same way, saved in the folder chosen in Export (or in Downloads), and said
+// the same way, with a Share button on the message.
+const namedFor = () => ({ version: ui.xp.names === 'version' ? Math.max(1, S().cut.version || 1) : 0, date: ui.xp.names === 'date' ? new Date().toLocaleDateString('sv-SE') : '' });
+const outName = (what, ext, o) => OUT.fileName(S().name, what, ext, { ...namedFor(), ...o });
+// What a file is, said when it is made: the project may be another one, or have more shots, by the time it is shared.
+const stamped = (f, said = '') => Object.assign(f, { of: S().name, said: said || f.name }), cutWords = () => `${pl(cutShots().length, 'shot')}, ${runFmt(cutRuntime())} long`;
+async function sendOut(name, data, type, what, more = '', ms = 5000) {
+  const f = stamped(await OUT.save(name, data, type));
+  toast(`${what} saved ${OUT.whereWords(f)}.${more ? ` ${more}` : ''}`, ms, { label: 'Share', fn: () => passOn([f]) });
+  return f;
+}
 function field(label, ...ctl) { return h('div', { class: 'f' }, h('label', null, label), h('div', { class: 'ctl' }, ...ctl)); }
 function live() { rebuildHelpers(); syncFx(); for (const f of inspLive) f(); invalidate(); }
 function done() { if (commit()) { renderLeft(); renderSeq(); } }
@@ -15919,6 +16848,16 @@ function numSelect(list, get, set, name = String) {
 function check(label, get, set, title) {
   const i = h('input', { type: 'checkbox', checked: get(), onchange: () => set(i.checked) });
   return h('label', { class: 'chk', title }, i, label);
+}
+// Where something is, as three boxes that keep up with a drag in the view: X and Y along the floor, Z up, in the colours of
+// the arrows. The world's own axes are x, z along the floor and y up, so the order here is 0, 2, 1.
+function xyzRow(pos, onset, label = 'Position') {
+  const boxes = [['x', 0], ['y', 2], ['z', 1]].map(([n, i]) => { const p = { get v() { return pos()[i]; }, set v(x) { pos()[i] = x; } }; return [n, num(p, 'v', { step: 0.05, onset }), i]; });
+  const f = () => { for (const [, el, i] of boxes) if (document.activeElement !== el) { const v = String(+pos()[i].toFixed(2)); if (el.value !== v) el.value = v; } }; f.quick = true; inspLive.push(f); f();
+  return h('div', { class: 'f xyz' }, h('label', null, label), h('div', { class: 'ctl' }, boxes.map(([n, el]) => h('label', { class: 'ax a' + n, title: { x: 'X, along the floor, in metres', y: 'Y, along the floor, in metres', z: 'Z, up, in metres' }[n] }, h('b', null, n.toUpperCase()), el))));
+}
+function turnRow(label, obj, onset) {
+  const s = slider(obj, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset }), f = () => s[0].sync(); f.quick = true; inspLive.push(f); return field(label, ...s);
 }
 function text(obj, key, { cls, placeholder, area, keep } = {}) {
   const el = h(area ? 'textarea' : 'input', { type: area ? null : 'text', class: cls, placeholder, value: obj[key] || '', spellcheck: !!area });
@@ -15996,7 +16935,7 @@ function select(t, id) {
 const NEEDS_SCAN = new Set(['note', 'measure', 'place', 'rig', 'path', 'focus', 'aimpick', 'scalepick']);
 function toolHint(tool) {
   const ed = tool === 'path' ? editWalk() : null, veh = ed && !PR.catEntry(ed.pr.kind).isPerson;
-  return ({ note: 'Click the scan to drop a note', measure: 'Click the first point', place: `Click the floor to place: ${U.placeKind ? PR.catEntry(U.placeKind).name : ''}. To place several, press Place another below, or Shift-click`, focus: 'Click the subject to set focus', aimpick: 'Click the point the camera should stay locked on', scalepick: 'Click the first of two points whose real distance you know', rig: `Click the floor to place: ${U.placeRig ? U.placeRig.name : 'rig'}`,
+  return ({ note: 'Click the scan to drop a note', measure: measHint(), place: `Click the floor to place: ${U.placeKind ? PR.catEntry(U.placeKind).name : ''}. To place several, press Place another below, or Shift-click`, focus: 'Click the subject to set focus', aimpick: 'Click the point the camera should stay locked on', scalepick: 'Click the first of two points whose real distance you know', rig: `Click the floor to place: ${U.placeRig ? U.placeRig.name : 'rig'}`,
     path: `Click the floor, point by point, to lay out the ${veh ? 'route' : 'walk'}. Drag a point to move it, right-click one to remove it. Enter when done` })[tool] || '';
 }
 function setTool(tool) {
@@ -16004,9 +16943,9 @@ function setTool(tool) {
   if (NEEDS_SCAN.has(tool) && !RT.size) { toast(S().scans.length ? 'Load the scan first.' : 'Add a scan first, then you can work in it.', 3500); tool = 'select'; }
   const leavingPath = U.tool === 'path' && tool !== 'path';
   U.tool = tool;
-  IT.setPendingA(null);
+  IT.setPendingA(null); measClear();
   canvas.classList.toggle('tooling', tool !== 'select');
-  IT.setGizmoEnabled(tool === 'select');
+  IT.setGizmoEnabled(tool === 'select'); renderGizmoBar(); renderMeasBar();
   const hint = $('#hint'), words = toolHint(tool); hint.hidden = !words; hint.textContent = words;
   renderTools(); renderFoot();
   if (leavingPath) finishPath();
@@ -16025,7 +16964,7 @@ function enterLook(id) {
 function exitLook() {
   if (!U.look) return;
   if (U.tool === 'focus' || U.tool === 'aimpick') setTool('select'); // a pick that belonged to this camera goes with it
-  if (U.t < 0.001) grabThumb();
+  scheduleThumb(900);
   U.look = null; U.playing = false; U.lock = false;
   { // step back a little so the camera you just left is visible, but never through a wall
     const back = new THREE.Vector3(0, 0.25, 1.4).applyQuaternion(cam.quaternion), len = back.length(), dir = back.clone().normalize();
@@ -16096,7 +17035,7 @@ function absorbNav() {
     if (Math.abs(pan - c.pan) > 0.01) put('pan', pan);
     if (Math.abs(tilt - c.tilt) > 0.01) put('tilt', tilt);
   }
-  if (changed) { U.poseDirty = true; seqTick(); }
+  if (changed) { U.poseDirty = true; seqTick(); inspFollow(); }
 }
 
 // ---------- creating things ----------
@@ -16200,7 +17139,7 @@ function newRigShot(type, point, variant) {
   if (U.look) { U.look = null; }
   U.sel = null; select('shot', shot.id);
   const label = (SH.VARIANTS[`${type}:${variant}`] || def).name;
-  toast(type === 'mount' ? `${SH.MOUNTS[shot.rig.p.kind].name} on ${LK.propById(shot.follow.id).name}. It rides and turns with it; pick another mount in the panel. Press Enter to look through.` : def.op ? `${label} placed with its operator. Drag the handle to move the camera, then press Enter to look through.` : type === 'free' ? `Camera placed, facing ${U.plan ? 'up the plan' : 'the way you are looking'}. Drag its handle to move it, then press Enter to look through and frame it.` : `${label} placed with its camera. Drag the handle to position it, then press Enter to look through.`, 6000);
+  toast(type === 'mount' ? `${SH.MOUNTS[shot.rig.p.kind].name} on ${LK.propById(shot.follow.id).name}. It rides and turns with it; pick another mount in the panel. Press Enter to look through.` : def.op ? `${label} placed with its operator. Drag the arrows to move the camera, then press Enter to look through.` : type === 'free' ? `Camera placed, facing ${U.plan ? 'up the plan' : 'the way you are looking'}. Drag its arrows to move it, then press Enter to look through and frame it.` : `${label} placed with its camera. Drag the arrows to position it, then press Enter to look through.`, 6000);
   return shot;
 }
 function clampToRig(shot) {
@@ -16347,24 +17286,25 @@ async function removeSel() {
   }
   if (t === 'prop' && U.tool === 'path') setTool('select');
   if (t === 'shot' && U.look === id) { U.look = null; }
+  MS.letGoOf(S().measures, t, id);
   A.S[t + 's'] = A.S[t + 's'].filter((x) => x.id !== id);
   if (t === 'shot') for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => w.shot !== id); // walks made for that shot go with it
   if (t === 'shot' || t === 'prop') LK.unlinkAll(t, id);
   U.sel = null; commit(); refresh();
   undoToast(`${it.name || it.title || 'Item'} deleted.`);
 }
-function duplicateSel() {
+function duplicateSel({ here } = {}) { // here: in the same place and not kept yet, for a copy that is being dragged away (Alt and a handle)
   const it = selected(); if (!it || !U.sel) return;
   const t = U.sel.t; if (t === 'scan' || t === 'measure') return;
   const c = JSON.parse(JSON.stringify(it)); c.id = uid(); c.name = c.name ? c.name + ' copy' : c.name; if (c.title) c.title += ' copy';
-  if (t === 'prop') { c.name = nextName(S().props.filter((x) => x.kind === it.kind), it.name.replace(/ \d+$/, '')); const sz = IT.propSize(it.id), dx = (sz ? Math.max(sz.x, 0.5) : 0.6) + 0.2; c.pos[0] += dx; for (const w of c.walks || []) { w.id = uid(); for (const q of w.pts) q[0] += dx; } }
-  if (t === 'note') c.pos[0] += 0.3;
+  if (t === 'prop') { c.name = nextName(S().props.filter((x) => x.kind === it.kind), it.name.replace(/ \d+$/, '')); const sz = IT.propSize(it.id), dx = here ? 0 : (sz ? Math.max(sz.x, 0.5) : 0.6) + 0.2; c.pos[0] += dx; for (const w of c.walks || []) { w.id = uid(); for (const q of w.pts) q[0] += dx; } }
+  if (t === 'note' && !here) c.pos[0] += 0.3;
   if (t === 'shot' && A.T[it.id]) A.T[c.id] = A.T[it.id];
-  if (t === 'shot') { let k = 2; while (S().shots.some((x) => x.name === c.name)) c.name = `${it.name} copy ${k++}`; c.color = D.SHOT_COLORS[S().shots.length % D.SHOT_COLORS.length]; if (!SH.isFree(c)) { const side = new THREE.Vector3(1.2, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(c.rig.rotY)); c.rig.pos[0] += side.x; c.rig.pos[2] += side.z; } }
+  if (t === 'shot') { let k = 2; while (S().shots.some((x) => x.name === c.name)) c.name = `${it.name} copy ${k++}`; c.color = D.SHOT_COLORS[S().shots.length % D.SHOT_COLORS.length]; if (!SH.isFree(c) && !here) { const side = new THREE.Vector3(1.2, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(c.rig.rotY)); c.rig.pos[0] += side.x; c.rig.pos[2] += side.z; } }
   A.S[t + 's'].push(c);
   if (t === 'shot') for (const pr of S().props) for (const w of [...WK.walksOf(pr)]) if (w.shot === it.id) pr.walks.push({ ...JSON.parse(JSON.stringify(w)), id: uid(), shot: c.id }); // same action, another angle
-  commit();
-  if (t === 'shot' && U.look) enterLook(c.id); else select(t, c.id);
+  if (!here) commit();
+  if (t === 'shot' && U.look && !here) enterLook(c.id); else select(t, c.id);
 }
 let travels = 0; // for the tutorial's Travel step
 function flyTo(point, dist = 3) {
@@ -16377,7 +17317,7 @@ function flyTo(point, dist = 3) {
   const roll = cam.rotation.z; cam.lookAt(point); cam.rotation.z = roll;
   invalidate();
 }
-function itemPos(t, it) { return t === 'shot' ? (IT.shotPosition(it.id) || SH.evalShot(it, 0).pos).clone() : t === 'prop' ? IT.livePos(it).clone().add(new THREE.Vector3(0, 0.9, 0)) : t === 'note' ? V3(it.pos) : t === 'measure' ? V3(it.a).lerp(V3(it.b), 0.5) : null; }
+function itemPos(t, it) { return t === 'shot' ? (IT.shotPosition(it.id) || SH.evalShot(it, 0).pos).clone() : t === 'prop' ? IT.livePos(it).clone().add(new THREE.Vector3(0, 0.9, 0)) : t === 'note' ? V3(it.pos) : t === 'measure' ? MS.ptsOf(it).reduce((s, p, i, l) => s.addScaledVector(p, 1 / l.length), new THREE.Vector3()) : null; }
 function goToSel() { const it = selected(); if (!it) return; if (U.sel.t === 'scan') { VW.frameScan(it); refresh(); } else { const p = itemPos(U.sel.t, it); if (p) flyTo(p, 4); } }
 
 // ---------- focus ----------
@@ -16389,23 +17329,72 @@ function setFocus(shot, dist, { final = true } = {}) { if (shot.focusOn && LK.pr
 // cards and the shot list share them). With long, a saved frame: as big as the picture drawn, up to `size` on its longer side.
 // ready: the canvas already holds the finished frame (a motion blur), so it is not drawn again.
 const THUMB_W = 640;
-function grabFrame(size = THUMB_W, type = 'image/jpeg', long = false, ready = false) {
+function grabFrame(size = THUMB_W, type = 'image/jpeg', long = false, ready = false, q = 0.82) {
   const g = view.gate; if (!g) return null;
   const cv = ready ? canvas : VW.renderNow(), cr = view.crop; // cropped: the canvas is the frame alone (VW.cropGate)
   const k = cv.width / (cr ? cr.w : view.w), sc = long ? Math.min(k * 1.01, size / Math.max(g.w, g.h)) : size / g.w; // 1%: the canvas is whole pixels, so 3840 is not missed by one
   const w = Math.round(g.w * sc), hh = Math.round(g.h * sc);
   const out = h('canvas', { width: w, height: hh });
   out.getContext('2d').drawImage(cv, cr ? 0 : g.x * k, cr ? 0 : g.y * k, cr ? cv.width : g.w * k, cr ? cv.height : g.h * k, 0, 0, w, hh);
-  return out.toDataURL(type, 0.82);
+  return out.toDataURL(type, q);
 }
-function grabThumb() {
-  const shot = lookShot(); if (!shot || !RT.size || U.pbPreview || U.recording || U.cutOpen || frameBusy) return; // never while the view is borrowed
-  applyView();
-  const url = grabFrame(THUMB_W);
-  if (url && url !== A.T[shot.id]) { A.T[shot.id] = url; const img = document.querySelector(`#left img[data-shot="${shot.id}"]`); if (img) img.src = url; else renderLeft(); saveLocal(); }
+// Every shot has a picture of its first frame, whether or not anyone has looked through it: the ones missing, or showing
+// how the shot used to be, are drawn on the side while the view rests (viewer.js sidePicture). The screen does not change
+// and nothing waits. thumbSig: what each picture shows; thumbKept: pictures that came with the project, taken as they are.
+const thumbSig = new Map(), thumbKept = new Set();
+let thumbTimer = 0, thumbBusy = false, thumbFails = 0, thumbAsked = 0;
+const thumbCalm = () => (VW.softwareDrawn() ? 2200 : 400); // no change for this long first; without a graphics card a picture takes the page a moment, so longer
+function scheduleThumb(ms = 700) { thumbAsked = performance.now(); clearTimeout(thumbTimer); thumbTimer = setTimeout(drawThumbs, Math.max(ms, thumbCalm())); }
+function thumbEl(sh) {
+  const through = (e) => { e.stopPropagation(); select('shot', sh.id); enterLook(sh.id); };
+  return A.T[sh.id] ? h('img', { src: A.T[sh.id], 'data-shot': sh.id, alt: '', title: 'Look through this camera', onclick: through }) : h('div', { class: 'noimg' + (RT.size ? ' soon' : ''), title: 'Look through this camera', onclick: through }, icon('camera'));
 }
-let thumbTimer = 0;
-function scheduleThumb(ms = 700) { clearTimeout(thumbTimer); thumbTimer = setTimeout(grabThumb, ms); }
+function setThumb(sh, url, sig) {
+  thumbSig.set(sh.id, sig); thumbKept.delete(sh.id); if (!url || url === A.T[sh.id]) return;
+  A.T[sh.id] = url; const row = document.querySelector(`#left [data-id="shot:${sh.id}"]`), old = row && row.querySelector('img, .noimg');
+  if (old) { if (old.tagName === 'IMG') old.src = url; else old.replaceWith(thumbEl(sh)); }
+}
+function thumbsDue() {
+  if (!RT.size || VW.loadState.active) return [];
+  const scene = sceneSig(), sel = U.sel && U.sel.t === 'shot' ? U.sel.id : U.look, due = [];
+  for (const id of [...thumbSig.keys()]) if (!find('shot', id)) thumbSig.delete(id);
+  for (const sh of S().shots) {
+    const sig = frameSig(sh, scene);
+    if (A.T[sh.id] && thumbKept.has(sh.id)) { thumbKept.delete(sh.id); thumbSig.set(sh.id, sig); }
+    if (!A.T[sh.id] || thumbSig.get(sh.id) !== sig) due.push({ sh, sig, first: (A.T[sh.id] ? 2 : 0) + (sh.id === sel ? 0 : 1) }); // the ones with none first, and the shot in hand before the rest
+  }
+  return due.sort((a, b) => a.first - b.first);
+}
+// Not while the view is in someone's hands, or borrowed (a Playbook picture, the Cut, a video, a saved frame).
+const thumbsWait = () => !VW.sideReady() || press.down || handsOff() || frameBusy || U.cutOpen || document.hidden;
+async function sideFrame(sh, W = THUMB_W, abort) {
+  const w = W, hh = Math.max(2, Math.round(W / sh.aspect)), p = SH.evalShot(sh, 0), o = optics(sh, p.lens), g = gradeOf(sh), fish = fisheyeOf(sh);
+  const got = await VW.sidePicture({ w, h: hh, borrow: (fn) => IT.asPictured(sh, fn), abort: abort || (() => press.down || !VW.atRest() || handsOff() || U.cutOpen || frameBusy),
+    pose: { pos: p.pos, quat: p.quat, fov: deg(o.vf), focus: p.focus, aperture: sh.dof && U.dofPreview ? 2 * Math.atan(((p.lens / sh.tstop) / 1000 / 2) / Math.max(0.05, p.focus)) : 0 } });
+  if (!got) return null;
+  let pic = fish || graded(g) ? gradeUniforms(g) : null;
+  if (fish) { const f = hh / 2 / Math.tan(o.vf / 2), R = Math.hypot(w, hh) / 2; pic.fish = { cx: w / 2, cy: hh / 2, f, R, fp: R / (2 * Math.sin(Math.atan(R / f) / 2)) }; }
+  const cv = h('canvas', { width: w, height: hh }), cx = cv.getContext('2d'), img = cx.createImageData(w, hh);
+  paintPixels(got.data, w, hh, pic, img.data); cx.putImageData(img, 0, 0);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.82)); if (!blob) return null;
+  return new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(blob); });
+}
+async function drawThumbs() {
+  if (thumbBusy) return; if (!thumbsDue().length) return;
+  if (thumbsWait() || performance.now() - thumbAsked < thumbCalm() - 50) return scheduleThumb(600);
+  thumbBusy = true; let drew = 0;
+  try {
+    for (let due = thumbsDue(); due.length && !thumbsWait() && performance.now() - thumbAsked >= thumbCalm() - 50; due = thumbsDue()) {
+      const { sh, sig } = due[0], url = await sideFrame(sh);
+      if (!url) { if (++thumbFails > 40) { console.warn('Shot pictures cannot be drawn on the side here'); return; } break; } // called off, or it cannot be done: tried again at the next rest
+      if (find('shot', sh.id) !== sh) continue;
+      thumbFails = 0; drew++; setThumb(sh, url, sig); // changed meanwhile: its sign no longer fits, so it is drawn again
+      await sleep(VW.softwareDrawn() ? 250 : 30);
+    }
+  } catch (err) { thumbFails += 10; console.warn('Shot picture:', err); }
+  finally { thumbBusy = false; if (drew) saveLocal(); }
+  if (thumbFails <= 40 && thumbsDue().length) scheduleThumb(700);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // keep rendering for a moment so the splat sort and detail catch up with a new view
 const settle = async (ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { invalidate(); await new Promise((r) => requestAnimationFrame(r)); } };
@@ -16439,7 +17428,7 @@ const TOOLS = [
   { id: 'place', name: 'Library', key: 'L', icon: 'shelf', tip: 'Cameras on rigs, stand-in people, vehicles, furniture, lights, grip and your own 3D models. C saves the view you are in as a camera', action: () => openLibrary() },
   { id: 'playbook', name: 'Playbook', key: 'T', icon: 'book', tip: `${PB.TECH.length} film techniques, scene coverage and starter sets. Pick one, or type the shot you want, and it is built for you`, action: () => playbookMenu() },
   { id: 'note', name: 'Note', key: 'N', icon: 'note', tip: 'Pin a note for the crew to a spot in the scan' },
-  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Measure between two points in the scan' },
+  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Distances, heights, paths and areas in the scan, to people and cameras too' },
 ];
 const toolOn = (t) => (t.id === 'place' ? U.tool === 'place' || U.tool === 'rig' : U.tool === t.id); // a camera, a person or kit being placed all came from the Library
 // p: the size or type picked on the library card. Each pick places one, unless Place another is pressed (or Shift-click).
@@ -16829,7 +17818,7 @@ function playbookMenu(openId, again) {
   if (U.pbPick) { U.pbPick = null; renderFoot(); } // opening it again ends a pick that was left hanging
   if (!openId && !again && !$('#modal').hidden && $('#modal .pbx')) return closeModal();
   closeMenu();
-  if (openId && !again) { pbOpen = openId; pbQ = ''; if (PB.tech(openId)) pbCat = PB.tech(openId).g; }
+  if (openId && !again) { pbOpen = openId; pbQ = ''; if (PB.tech(openId)) pbCat = (PB.buildable(openId) ? '' : 'learn:') + PB.tech(openId).g; }
   else if (openId) pbOpen = openId;
   if (!pbBusy) pbScene = pbSceneNow(); // pictures kept from before only count if the scene is still the same
   const sel = selected();
@@ -16961,14 +17950,33 @@ function playbookMenu(openId, again) {
       h('div', { class: 'pb-ids' }, ids.map((id) => h('button', { class: 'pb-id', title: 'Open this one on its own', onclick: () => { pbOpen = id; draw(); } }, techName(id)))),
       canGo ? h('button', { class: 'btn sm pb-go', title: 'Builds every shot in the set on the chosen person. One Undo takes them all away', onclick: () => playbookBuildMany(ids.map((id) => ({ id })), st.name) }, 'Build all') : null);
   };
+  // Every list on a page is a dropdown: its name, how many are in it and the first few by name. It stays the way it was left.
+  // Its cards are drawn when it is first opened, so a page of a hundred opens at once.
+  const pbFolds = ui.pbFold || (ui.pbFold = {});
+  const isOpen = (f) => (f.force ? true : pbFolds[f.key] != null ? pbFolds[f.key] : !!f.open);
+  const fold = (f) => {
+    const list = f.list, card = f.card || techCard, box = h('div', { class: 'libx-cards pb-cards', hidden: true }); let drawn = false;
+    const head = h('button', { class: 'pb-fold-h' }, icon('down'), h('b', null, f.name), h('i', null, list.length), h('span', null, list.slice(0, 6).map((t) => t.name).join(', ') + (list.length > 6 ? ' and more' : '')));
+    const el = h('section', { class: 'pb-fold' + (f.learn ? ' learn' : ''), 'data-fold': f.key }, head, f.learn ? h('p', { class: 'pb-fold-p' }, 'To read about. Nothing is built from these: they are choices for the edit, the sound or the grade, or a way of looking at a frame.') : null, box);
+    el.set = (on, keep) => { if (on && !drawn) { drawn = true; box.append(...list.map(card)); } box.hidden = !on; el.classList.toggle('open', on); head.setAttribute('aria-expanded', String(on)); if (keep) { pbFolds[f.key] = on; saveUi(); } };
+    head.addEventListener('click', () => { el.set(box.hidden, !f.force); all(); });
+    const all = () => { const b = el.parentNode && el.parentNode.querySelector('.pb-all'); if (b) b.say(); };
+    el.set(isOpen(f)); return el;
+  };
+  const folds = (list) => {
+    const els = list.filter((f) => f.list.length).map(fold); if (els.length < 2) return els;
+    const b = h('button', { class: 'btn sm ghost pb-all', onclick: () => { const on = els.some((e) => !e.classList.contains('open')); for (const e of els) e.set(on, true); b.say(); } });
+    b.say = () => { b.textContent = els.some((e) => !e.classList.contains('open')) ? 'Open all' : 'Close all'; }; b.say();
+    return [h('div', { class: 'pb-tools' }, b), ...els];
+  };
   const quickPage = () => {
     const techs = (list) => (list || []).map((id) => PB.tech(id)).filter(Boolean);
     const cover = techs(PB.COVER), most = techs(PB.MOST_USED), starters = (PB.STARTERS || []).filter((st) => (st.ids || []).some((id) => PB.buildable(id)));
     return [
       h('p', { class: 'pb-hint' }, h('b', null, 'Type the shot you want'), ' in the search box and press Enter, for example ', h('em', null, 'low angle close-up, slow push in on a dolly'), ' or ', h('em', null, 'wide shot from the left, crane up'), '. Put ; between shots to build several.'),
-      cover.length ? [h('h3', null, 'Cover a scene'), h('div', { class: 'libx-cards pb-cards' }, cover.map(techCard))] : null,
-      starters.length ? [h('h3', null, 'Starter sets: a whole scene in one click'), h('div', { class: 'libx-cards pb-cards' }, starters.map(starterCard))] : null,
-      most.length ? [h('h3', null, 'Most used'), h('div', { class: 'libx-cards pb-cards' }, most.map(techCard))] : null,
+      ...folds([
+        { key: 'q:cover', name: 'Cover a scene', list: cover }, { key: 'q:sets', name: 'Starter sets: a whole scene in one click', list: starters, card: starterCard },
+        { key: 'q:most', name: 'Most used shots', list: most, open: true }]),
     ].flat().filter(Boolean);
   };
   // What was typed, read as a shot: the words understood, the ones left out, and one Build.
@@ -17009,13 +18017,22 @@ function playbookMenu(openId, again) {
   const draw = () => {
     drawCast(); // a car technique asks for a car, the rest for a person
     const q = pbQ.trim().toLowerCase(), all = PB.TECH, learn = (t) => !PB.buildable(t.id);
-    const inCat = (t) => pbCat === 'all' || (pbCat === 'build' ? PB.buildable(t.id) : pbCat === 'learn' ? learn(t) : pbCat.startsWith('mood:') ? t.moods.includes(pbCat.slice(5)) : t.g === pbCat);
-    // the ones that build come first in every list; those that only explain follow them, marked Learn only
+    const inCat = (t) => pbCat === 'all' || (pbCat === 'build' ? !learn(t) : pbCat === 'learn' ? learn(t) : pbCat.startsWith('learn:') ? learn(t) && t.g === pbCat.slice(6) : pbCat.startsWith('mood:') ? t.moods.includes(pbCat.slice(5)) : t.g === pbCat);
+    // the ones that build come first in every list; those that only explain are in a dropdown of their own
     const show = all.filter((t) => (q ? (t.name + ' ' + t.abbr + ' ' + t.al.join(' ') + ' ' + t.line + ' ' + t.id).toLowerCase().includes(q) : inCat(t))).map((t, i) => [t, i]).sort((a, b) => learn(a[0]) - learn(b[0]) || a[1] - b[1]).map((x) => x[0]);
-    const nb = (v, name, n, cls) => h('button', { class: (!q && pbCat === v ? 'on' : '') + (cls ? ' ' + cls : ''), onclick: () => { pbCat = v; pbQ = ''; search.value = ''; pbOpen = null; draw(); } }, h('span', null, name), h('i', null, n));
-    nav.replaceChildren(nb('quick', 'Quick start', ''), nb('build', 'Builds in the scan', all.filter((t) => PB.buildable(t.id)).length), nb('all', 'Everything', all.length), nb('learn', 'Learn', all.filter(learn).length),
-      h('h5', null, 'By craft'), ...PB.GROUPS.map(([id, name]) => nb(id, name, all.filter((t) => t.g === id).length)),
-      h('h5', null, 'By feeling'), ...PB.MOODS.map(([id, name, hint]) => { const b = nb('mood:' + id, name, all.filter((t) => t.moods.includes(id)).length); b.title = hint; return b; }));
+    const go = (v) => { pbCat = v; pbQ = ''; search.value = ''; pbOpen = null; draw(); };
+    const nb = (v, name, n, cls) => h('button', { class: (!q && pbCat === v ? 'on' : '') + (cls ? ' ' + cls : ''), onclick: () => go(v) }, h('span', null, name), h('i', null, n));
+    // The side list: three dropdowns. Opening one also shows its page; closing it leaves the page alone.
+    const navFold = (key, name, n, page, kids, first) => {
+      const has = !q && (pbCat === key || kids.some((k) => k.classList.contains('on'))), on = pbFolds['nav:' + key] != null ? pbFolds['nav:' + key] || has && pbCat !== key : first || has;
+      return h('div', { class: 'pb-nav' + (on ? ' open' : '') }, h('button', { class: 'pb-nav-h' + (page && !q && pbCat === page ? ' on' : ''), 'aria-expanded': String(!!on), onclick: () => { pbFolds['nav:' + key] = !on; saveUi(); if (!on && page) go(page); else draw(); } }, icon('down'), h('span', null, name), h('i', null, n)), on ? h('div', { class: 'pb-nav-b' }, kids) : null);
+    };
+    const inG = (id, l) => all.filter((t) => t.g === id && learn(t) === l).length, builds = all.filter((t) => !learn(t)).length, keepNav = nav.scrollTop;
+    nav.replaceChildren(nb('quick', 'Quick start', ''), nb('all', 'Everything', all.length),
+      navFold('build', 'Build in the scan', builds, 'build', PB.GROUPS.filter(([id]) => inG(id, false)).map(([id, name]) => nb(id, name, inG(id, false))), true),
+      navFold('mood', 'By feeling', PB.MOODS.length, null, PB.MOODS.map(([id, name, hint]) => { const b = nb('mood:' + id, name, all.filter((t) => t.moods.includes(id)).length); b.title = hint; return b; })),
+      navFold('learn', 'Learn', all.length - builds, 'learn', PB.GROUPS.filter(([id]) => inG(id, true)).map(([id, name]) => nb('learn:' + id, name, inG(id, true)))));
+    nav.scrollTop = keepNav;
     const open = pbOpen && PB.tech(pbOpen);
     count.textContent = open ? '' : q ? `${show.length} for "${pbQ.trim()}"` : pbCat.startsWith('mood:') ? (PB.MOODS.find((x) => x[0] === pbCat.slice(5)) || [])[2] || '' : '';
     if (open) { typedNow = []; const keepY = body.querySelector('.pb-detail') ? body.scrollTop : 0; body.replaceChildren(detail(open)); body.scrollTop = keepY; rePreview(200); return; }
@@ -17025,11 +18042,12 @@ function playbookMenu(openId, again) {
     if (show.length && typedNow.length === 1 && !SHOT_KEYS.some((k) => k !== 'rig' && k !== 'build' && typedNow[0].spec[k])) typedNow = []; // "steadicam" or "cross coverage" alone: the technique card says it better
     if (typedNow.length) count.textContent = show.length ? `and ${show.length} ${show.length === 1 ? 'technique' : 'techniques'} by that name` : '';
     if (!q && pbCat === 'quick') { body.replaceChildren(...quickPage()); body.scrollTop = 0; return; }
-    const bySec = new Map(); for (const t of show) (bySec.get(t.g) || bySec.set(t.g, []).get(t.g)).push(t);
-    body.replaceChildren(...(typedNow.length ? [typedBox(typedNow)] : []), ...(show.length ? [...bySec].flatMap(([g, list]) => [
-      (q || pbCat === 'all' || pbCat === 'build' || pbCat === 'learn' || pbCat.startsWith('mood:')) ? h('h3', null, (PB.GROUPS.find((x) => x[0] === g) || [])[1]) : null,
-      h('div', { class: 'libx-cards pb-cards' }, list.map(techCard)),
-    ]).filter(Boolean) : typedNow.length ? [] : [h('p', { class: 'libx-none' }, 'Nothing by that name. Try another word, or describe the shot: low angle close-up, push in.')]));
+    const make = show.filter((t) => !learn(t)), read = show.filter(learn), craft = (list, pre) => PB.GROUPS.map(([id, name]) => ({ key: pre + id, name, list: list.filter((t) => t.g === id) })).filter((f) => f.list.length).map((f, i) => ({ ...f, open: !i })); // the first one open, to show what is in them
+    const said = (PB.GROUPS.find((x) => x[0] === pbCat.replace('learn:', '')) || PB.MOODS.find((x) => 'mood:' + x[0] === pbCat) || [])[1];
+    const list = q ? [{ key: 's:build', name: 'Build in the scan', list: make, force: true }, { key: 's:learn', name: 'Learn only', list: read, force: true, learn: true }]
+      : pbCat === 'learn' ? craft(read, 'l:') : pbCat.startsWith('learn:') ? [{ key: 'one', name: said, list: read, force: true }]
+        : [...(pbCat === 'build' || pbCat === 'all' ? craft(make, 'b:') : [{ key: 'one', name: said, list: make, force: true }]), { key: 'learn', name: 'Learn only', list: read, learn: true, open: !make.length }];
+    body.replaceChildren(...(typedNow.length ? [typedBox(typedNow)] : []), ...(show.length ? folds(list) : typedNow.length ? [] : [h('p', { class: 'libx-none' }, 'Nothing by that name. Try another word, or describe the shot: low angle close-up, push in.')]));
     body.scrollTop = 0;
   };
   search.addEventListener('input', () => { pbQ = search.value; pbOpen = null; draw(); });
@@ -17069,7 +18087,7 @@ function renderBarRight() {
 }
 // After a newer change, an undo or a redo, the Undo toast no longer names what its Undo would do: it goes.
 function dropUndoToast() { if (toast.undo) { toast.undo = false; $('#toast').hidden = true; } }
-hooks.history = () => {
+hooks.history = () => { scheduleThumb(900);
   const b = $('#barRight').children; if (b.length > 1 && !U.recording) { b[0].disabled = !canUndo(); b[1].disabled = !canRedo(); }
   dropUndoToast();
   tourSaw();
@@ -17157,35 +18175,188 @@ function errorsLine(m) {
     h('button', { class: 'linkbtn', onclick: () => { try { localStorage.removeItem(ERR_KEY); } catch { /* private window */ } if (settingsOpen()) drawSettings(m); } }, 'Clear'));
 }
 // Everything that leaves the app, in one place.
+let xpWhat = 'cut'; // which video: the whole cut, every shot, or one shot's id
 function exportDialog() {
   if (U.recording) return;
   if (U.cutOpen) { // playback pauses and the card drawing hands the monitor back, so "Current frame" is the frame it names
     if (U.cutPlaying) { U.cutPlaying = false; U.playing = false; U.cutHold = false; U.cutHoldUntil = 0; renderCut(); }
     cutSettle();
   }
-  const s = S(), n = cutShots().length, has = RT.size > 0, shot = lookShot() || (U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null);
+  const s = S(), seq = cutShots(), n = seq.length, someOut = n > 0 && n < s.shots.length, has = RT.size > 0, shot = lookShot() || (U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null);
   const go = (fn) => () => { closeModal(); fn(); };
-  const B = (label, fn, off, cls = '') => h('button', { class: 'btn ' + cls, disabled: !!off, onclick: go(fn) }, label);
+  const B = (label, fn, off, cls = '', title = '') => h('button', { class: 'btn ' + cls, disabled: !!off, title, onclick: go(fn) }, label);
   const card = (title, body, ctl, off, wide) => h('div', { class: 'xp-card' + (off ? ' off' : '') + (wide ? ' wide' : '') }, h('h3', null, title), h('p', null, body), h('div', { class: 'btns' }, ctl));
-  const size = selectEl([{ v: 1080, name: '1920 × 1080' }, { v: 720, name: '1280 × 720' }], s.cut.size, (v) => { s.cut.size = Number(v); commit(); });
-  size.title = 'Size of the video';
+  const group = (name) => h('h4', { class: 'xp-g' }, name);
   // Motion blur from each shot's shutter, for the video and saved frames. A browser without WebCodecs records the cut as it
   // plays, and that cannot draw it; nor can graphics without floating-point pictures (the check is then off and greyed).
   const canBlur = VW.blur.can(), liveRec = !window.VideoEncoder, blurText = (on) => (on ? ', with its motion blur' : '');
   const frameNote = h('span', null, blurText(canBlur && blurWanted()));
   const blurChk = check('Motion blur from each shot\'s shutter', () => canBlur && blurWanted(), (v) => { if (v) delete s.cut.blur; else s.cut.blur = false; commit(); frameNote.textContent = blurText(v); },
-    canBlur ? 'Each moving frame is drawn several times across the moment its shutter is open and blended, as a real camera blurs movement. Saved frames get it too.' : 'This computer\'s graphics cannot draw motion blur, so frames are sharp.');
+    canBlur ? 'Each moving frame is drawn 8 times across the moment its shutter is open and blended, as a real camera blurs movement. The video takes several times longer to make. Saved frames get it too.' : 'This computer\'s graphics cannot draw motion blur, so frames are sharp.');
   if (!canBlur) blurChk.querySelector('input').disabled = true;
-  modal(h('div', { class: 'dlg wide' }, xBtn(closeModal),
+  // ---- the video
+  if (xpWhat !== 'cut' && xpWhat !== 'each' && !seq.some((x) => x.id === xpWhat)) xpWhat = 'cut';
+  const about = h('span', { class: 'xp-about' });
+  const picked = () => (xpWhat === 'cut' || xpWhat === 'each' ? seq : seq.filter((x) => x.id === xpWhat));
+  const tell = () => { const g = picked(), secs = g.reduce((a, x) => a + screenDur(x), 0), z = videoFrame(xpWhat === 'each' ? g.slice(0, 1) : g); about.textContent = g.length ? `${xpWhat === 'each' ? `${pl(g.length, 'file')}, ${runFmt(secs)} in all` : `${runFmt(secs)} long`}, ${z.W} × ${z.H}, about ${fmtMB((videoBits() * secs) / 8)}.${(videoBits() * secs) / 8 > 1.2e9 ? ' That is very big: choose a smaller size or quality if it cannot be made.' : ''}` : ''; };
+  const pick = (label, el, title) => { el.title = title; return h('label', { class: 'xp-f' }, h('span', null, label), el); };
+  const setCut = (k, v) => { s.cut[k] = v; commit(); tell(); };
+  const mark = h('input', { type: 'text', value: s.cut.mark || '', placeholder: 'For example: Draft, not for sharing', maxLength: 60, hidden: !s.cut.mark, 'aria-label': 'Watermark text', onchange: (e) => setCut('mark', e.target.value.trim()) });
+  const markChk = check('Watermark', () => !!s.cut.mark, (v) => { mark.hidden = !v; if (v) { mark.value = mark.value || 'Draft'; setCut('mark', mark.value); mark.focus(); mark.select(); } else setCut('mark', ''); }, 'Faint words across the middle of the video');
+  const videoCtl = [h('div', { class: 'xp-set' },
+    liveRec ? null : pick('Which shots', selectEl([{ v: 'cut', name: n === 1 ? 'The whole cut' : `The whole cut, ${n} shots` }, ...(n > 1 ? [{ v: 'each', name: 'Every shot, a file each' }, ...seq.map((x) => ({ v: x.id, name: slated(x), g: 'Only one shot' }))] : [])], xpWhat, (v) => { xpWhat = v; tell(); }), 'The whole cut as one video, every shot as a file of its own, or one shot'),
+    pick('Size', selectEl(VIDEO_SIZES, videoTall(), (v) => setCut('size', Number(v))), 'Size of the video'),
+    pick('Quality', selectEl(VIDEO_QUALITY, s.cut.quality || 'good', (v) => setCut('quality', v)), 'Better quality makes a bigger file'),
+    pick('Frame', selectEl([{ v: 'wide', name: 'Wide, 16:9' }, { v: 'shot', name: 'The shot\'s own shape' }], s.cut.shape || 'wide', (v) => setCut('shape', v)), 'Wide has black bars where a shot is another shape. The shot\'s own shape has none: a 9:16 shot fills a phone')),
+  h('div', { class: 'xp-checks' }, check('Shot name, lens and timecode', () => s.cut.burn, (v) => { s.cut.burn = v; commit(); invalidate(); }, 'In the corners of the picture, on screen and in the video'), blurChk, markChk, mark),
+  h('div', { class: 'xp-go' }, B('Export video', () => exportCut({ what: xpWhat }), !n || !has, 'pri'), about)];
+  tell();
+  // ---- the pack
+  const packs = PACK.map((p) => { const can = p.can(), c = check(p.name, () => can && ui.xp.pack[p.id] !== false, (v) => { ui.xp.pack[p.id] = v; saveUi(); }, can ? p.about : p.not); if (!can) c.querySelector('input').disabled = true; return c; });
+  modal(h('div', { class: 'dlg wide export' }, xBtn(closeModal),
     h('span', { class: 'eyebrow' }, 'Export'), h('h2', null, 'Take it to the crew'),
-    h('p', { class: 'sub' }, `${s.name}: ${pl(s.shots.length, 'shot')}${n ? (n < s.shots.length ? `, ${n} of them in the cut (${runFmt(cutRuntime())})` : `, ${runFmt(cutRuntime())} in the cut`) : ''}. Files are saved to your Downloads folder.`),
+    h('p', { class: 'sub' }, `${s.name}: ${pl(s.shots.length, 'shot')}${n ? (n < s.shots.length ? `, ${n} of them in the cut (${runFmt(cutRuntime())})` : `, ${runFmt(cutRuntime())} in the cut`) : ''}.`),
+    saveToBar(),
     h('div', { class: 'xp' },
-      card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : `${n === 1 ? 'Your shot' : `All ${n} shots in order`} as one MP4, ${liveRec ? 'recorded as the cut plays' : 'rendered frame by frame'} at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion. ${liveRec ? 'This browser records the cut as it plays, so the video has no motion blur. Chrome renders it frame by frame, with motion blur.' : canBlur ? 'Motion blur draws each moving frame 8 times, so the video takes several times longer to make.' : ''}`, [size, blurChk, B('Export video', exportCut, !n || !has, 'pri')], !n || !has, true),
-      card('Shot list', 'A frame of every shot with its slate, lens, frame rate, height, rig and move, then the floor plan, the kit list and your notes.', [B('Print or save as PDF', () => openSheet().then(() => { if (sheetOpen()) setTimeout(() => window.print(), 400); }), false, 'pri'), B('Spreadsheet (CSV)', exportCsv, !s.shots.length)]),
-      card('Shooting day', n ? `The ${n === 1 ? 'setup' : `${countSetups()} setups`} in the order to shoot them, on the clock from the call to the wrap, with the sun at each. A call sheet to print, a spreadsheet, or a calendar.` : 'Add a camera first: every shot in the cut is a setup on the day.', [B('Plan the day', dayDialog, false, 'pri'), B('Calendar (.ics)', saveDayIcs, !n)]),
-      card('For the editor', n ? `The cut as an edit list for Premiere, Resolve, Avid or Final Cut, lined up with the previs video at 24 frames a second, each shot's camera details as notes.` : 'Add a camera first. The edit list follows the shots in the Cut.', [B('EDL', () => saveEditorial('edl'), !n), B('Final Cut XML', () => saveEditorial('fcpxml'), !n), B('Camera notes', () => saveEditorial('notes'), !n)], !n),
+      card('Previs video', !has ? 'Load the scan to render the video.' : !n ? 'Add a camera first. Every shot you make lines up in the Cut tab, and this renders them as one video.' : liveRec ? 'The cut as one video, recorded as it plays, so it has no motion blur. Chrome and Edge render it frame by frame, with motion blur.' : 'Your shots as MP4 video, rendered frame by frame at 24 frames a second, each in its own colour. Shots filmed faster play in slow motion.', videoCtl, !n || !has, true),
+      group('To show people'),
+      card('Web page for stakeholders', has && n ? `One file with ${window.VideoEncoder ? 'the video, ' : ''}every shot${someOut ? ' in the cut' : ''} and the floor plan inside it. It opens in any browser, on a phone too. Nobody needs TechVis.${window.VideoEncoder ? '' : ' This browser cannot put the video in it: Chrome and Edge can.'}` : 'Load the scan and add a camera first.', [B('Make the web page', tried('The web page', saveWebPage), !n || !has, '', 'An HTML file to send, or to put on a drive')], !n || !has),
+      card('Storyboard', s.shots.length ? `${someOut ? `The ${pl(n, 'shot')} in the cut` : 'Every shot'} on paper, six to a page: the picture, the lens, the move and your notes. A PDF to print or send.` : 'Add a camera first.', [B('Save as PDF', tried('The storyboard', saveBoard), !s.shots.length || !has)], !s.shots.length || !has),
+      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has), B('Copy picture', () => saveFramePng(true), !shot || !has, '', 'To paste into a message, a mail or a document'), store.server && store.rev && !store.readOnly ? B('Draw it on the server', () => serverStill(shot), !shot, '') : null], !shot || !has),
+      card('A picture of every shot', has && n ? `How each shot${someOut ? ' in the cut' : ''} starts, and how it ends where something moves. 3840 pixels on the longer side, together in a ZIP.` : 'Load the scan and add a camera first.', [B('Save the pictures', tried('The pictures', saveStills), !n || !has || liveRec)], !n || !has),
+      group('For the shooting day'),
+      card('Shot list', 'A frame of every shot with its slate, lens, frame rate, height, rig and move, then the floor plan, the kit list and your notes.', [B('Print or save as PDF', () => openSheet().then(() => { if (sheetOpen()) setTimeout(() => window.print(), 400); })), B('Spreadsheet (CSV)', exportCsv, !s.shots.length)]),
+      card('Shooting day', n ? `The ${n === 1 ? 'setup' : `${countSetups()} setups`} in the order to shoot them, on the clock from the call to the wrap, with the sun at each. A call sheet to print, a spreadsheet, or a calendar.` : 'Add a camera first: every shot in the cut is a setup on the day.', [B('Plan the day', dayDialog), B('Calendar (.ics)', saveDayIcs, !n)]),
       card('Floor plan', has ? 'The scan from straight above, with every camera, person and note labelled.' : 'Load the scan to draw the floor plan.', [B('Save as PNG', savePlanPng, !has)], !has),
-      card('Current frame', !has ? 'Load the scan to save frames.' : shot ? [`What ${slated(shot)} sees, 3840 pixels on its longer side, in its own colour`, frameNote, '.'] : 'Look through a camera, or select one, to save what it sees.', [B('Save as PNG', saveFramePng, !shot || !has), store.server && store.rev && !store.readOnly ? B('Draw it on the server', () => serverStill(shot), !shot, '') : null], !shot || !has))), { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
+      card('Measurements', s.measures.length ? `${pl(s.measures.length, 'measurement')} with the distance, the rise and the slope of each.` : 'Measure something first: the Measure tool, or M.', [B('Spreadsheet (CSV)', saveMeasures, !s.measures.length), B('Copy as text', () => measCopy(s.measures), !s.measures.length)], !s.measures.length),
+      group('For the edit, and to keep'),
+      card('For the editor', n ? `The cut as an edit list for Premiere, Resolve, Avid or Final Cut, lined up with the previs video at 24 frames a second, each shot's camera details as notes.` : 'Add a camera first. The edit list follows the shots in the Cut.', [B('EDL', () => saveEditorial('edl'), !n), B('Final Cut XML', () => saveEditorial('fcpxml'), !n), B('Camera notes', () => saveEditorial('notes'), !n)], !n),
+      card('Project file', 'The whole project, to open in TechVis on another computer. The scan is a file of its own: send it along.', [B('Save a copy', () => saveProject(true))]),
+      group('All of it at once'),
+      h('div', { class: 'xp-card wide' }, h('h3', null, 'Crew pack'), h('p', null, 'One ZIP with what you tick, ready to send or to put on a drive.'), h('div', { class: 'xp-pack' }, packs), h('div', { class: 'btns' }, B('Make the crew pack', tried('The crew pack', crewPack)))),
+      OUT.recent.length ? [group('Exported since you opened TechVis'), h('div', { class: 'xp-card wide xp-recent' }, OUT.recent.map((f) => h('div', { class: 'xp-was' }, h('b', null, f.name), h('span', null, `${fmtMB(f.size)}, ${f.folder || 'Downloads'}, ${new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`), h('button', { class: 'btn sm', onclick: () => passOn([f]) }, 'Share'), h('button', { class: 'btn sm', title: 'Save another copy, anywhere', onclick: () => keepCopy(f) }, 'Save as…'))))] : null)),
+  { onClose: () => { if (U.cutOpen && !U.recording) scheduleFrames(800); } }); // the cards carry on drawing
+}
+// Where the files go and what they are called, at the top of Export. It redraws itself, the window stays as it is.
+function saveToBar() {
+  const el = h('div', { class: 'xp-to' });
+  const draw = () => {
+    const dir = OUT.folderName(), v = Math.max(1, S().cut.version || 1);
+    const choose = async () => { try { if (await OUT.pickFolder()) draw(); } catch (err) { toast(`That folder cannot be used: ${err.message}`, 6000); } };
+    const names = selectEl([{ v: 'plain', name: 'Project and what it is' }, { v: 'date', name: 'With today\'s date' }, { v: 'version', name: 'With a version number' }], ui.xp.names, (x) => { ui.xp.names = x; saveUi(); draw(); });
+    names.title = 'How exported files are named';
+    el.replaceChildren(
+      h('div', { class: 'xp-where' }, icon('folder'), h('div', null, h('span', null, 'Files are saved to'), h('b', null, dir || 'Your Downloads folder')),
+        OUT.canFolder() ? btn(dir ? 'Change…' : 'Choose a folder…', choose, '', 'Every export goes there from now on, until you change it') : null,
+        dir ? btn('Use Downloads', async () => { await OUT.useDownloads(); draw(); }, 'ghost') : null,
+        OUT.canFolder() ? null : h('em', null, 'To choose another folder, open TechVis in Chrome or Edge.')),
+      h('div', { class: 'xp-where' }, h('div', null, h('span', null, 'File names'), h('b', null, outName('previs', 'mp4'))), names,
+        ui.xp.names === 'version' ? h('input', { type: 'number', min: 1, max: 999, step: 1, value: v, title: 'The version of this project', 'aria-label': 'Version number', onchange: (e) => { S().cut.version = clamp(Math.round(+e.target.value) || 1, 1, 999); commit(); draw(); } }) : null));
+  };
+  draw(); OUT.loadFolder().then((d) => { if (d) draw(); });
+  return el;
+}
+// ---------- after a file is made: look at it, share it, save another copy ----------
+async function keepCopy(f) { try { const to = await OUT.saveAs(f); if (to) toast(`Another copy saved: ${to}.`, 4000); } catch (err) { toast(`It could not be saved there: ${err.message}`, 6000); } }
+const shareWords = (files) => `${files[0].of || S().name}: ${files.length > 1 ? `${pl(files.length, 'video')}, one for each shot` : files[0].said || files[0].name}.`;
+// Straight to the computer's own share window where the browser can pass the file on; else the window with the other ways.
+async function passOn(files) {
+  if (OUT.canShare(files)) { const did = await OUT.share(files, { title: files[0].of || S().name, text: shareWords(files) }); if (did !== 'refused') return; }
+  madeWindow(files, { title: 'Pass it on' });
+}
+function madeWindow(files, { title, note = '' }) {
+  const can = OUT.canShare(files), urls = [], url = (f) => { const u = URL.createObjectURL(f.blob); urls.push(u); return u; }, one = files[0];
+  const words = h('textarea', { rows: 2, value: shareWords(files), 'aria-label': 'Message' });
+  const link = (label, make, tip) => h('a', { class: 'btn', target: '_blank', rel: 'noopener', title: tip, href: make(), onclick: (e) => { e.currentTarget.href = make(); } }, label); // the words as they are when it is clicked
+  const video = files.find((f) => /^video\//.test(f.blob.type)), pic = !video && files.find((f) => /^image\//.test(f.blob.type));
+  const play = video ? h('video', { src: url(video), controls: true, muted: true, loop: true, autoplay: true, playsInline: true }) : null;
+  const row = (f) => h('div', { class: 'xp-was' }, h('b', null, f.name), h('span', null, [f.secs ? `${runFmt(f.secs)} long` : '', f.W ? `${f.W} × ${f.H}` : '', fmtMB(f.size)].filter(Boolean).join(', ')),
+    play && files.length > 1 ? h('button', { class: 'btn sm', onclick: () => { play.src = url(f); play.play().catch(() => {}); } }, 'Play') : null, h('button', { class: 'btn sm', title: 'Save another copy, anywhere', onclick: () => keepCopy(f) }, 'Save as…'));
+  modal(h('div', { class: 'dlg made' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Export'), h('h2', null, title),
+    h('p', { class: 'sub' }, `Saved ${OUT.whereWords(one)}.${note ? ` ${note}` : ''}`),
+    play || (pic ? h('img', { src: url(pic), alt: '' }) : null),
+    h('div', { class: 'xp-recent' }, files.map(row)),
+    h('label', { class: 'xp-msg' }, h('span', null, 'Message to go with it'), words),
+    h('div', { class: 'btns' },
+      can ? btn('Share…', async () => { if ((await OUT.share(files, { title: one.of || S().name, text: words.value })) === 'refused') toast(`This browser would not pass ${files.length > 1 ? 'them' : 'it'} on. Attach ${files.length > 1 ? 'the files' : 'the file'} in the app instead.`, 6000); }, 'pri', 'Opens this computer\'s share window: WhatsApp, Mail, Teams, nearby devices and whatever else is installed') : null,
+      link('WhatsApp', () => OUT.whatsappLink(words.value), 'Opens WhatsApp with the message written'), link('Email', () => OUT.mailLink(one.of || S().name, words.value), 'Opens your mail app with the message written'),
+      btn('Copy message', async () => toast((await copyText(words.value)) ? 'Message copied.' : 'This browser would not copy it.', 2500))),
+    h('p', { class: 'tip' }, `${can ? 'Share… passes the file on by itself. ' : ''}WhatsApp and Email open with the message written: attach ${files.length > 1 ? 'the files' : one.name} there from ${one.folder ? `the folder ${one.folder}` : 'your Downloads folder'}.`)),
+  { onClose: () => { if (play) { play.pause(); play.removeAttribute('src'); } for (const u of urls) URL.revokeObjectURL(u); if (U.cutOpen && !U.recording) scheduleFrames(800); } });
+}
+const videoDone = (files, note) => madeWindow(files, { title: files.length > 1 ? `${files.length} videos are ready` : 'Your video is ready', note });
+// ---------- the makers: each gives finished files, for the card of its own and for the crew pack ----------
+// The view is borrowed for a moment to draw what is missing; nothing is pressed meanwhile.
+async function borrowed(fn) {
+  sheetBusy = true; $('#app').classList.add('busy');
+  try { return await outsideCut(fn); } finally { sheetBusy = false; if (!U.recording) $('#app').classList.remove('busy'); renderFoot(); }
+}
+const shotWords = (r) => [`${r.lens}, ${r.tstop}, ${r.frame}, ${r.height} high`, r.move && r.move[0].toUpperCase() + r.move.slice(1), r.action].filter(Boolean);
+async function makeBoard() {
+  if (U.tool !== 'select') setTool('select');
+  await borrowed(ensureThumbs);
+  const list = cutShots().length ? cutShots() : S().shots, pages = await storyboard({ title: S().name, sub: `Storyboard, scene ${sceneNo()}. ${pl(list.length, 'shot')}, ${runFmt(cutRuntime())}. ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+    cards: list.map((sh) => { const r = shotRow(sh); return { picture: A.T[sh.id], slate: r.slate, name: r.name, lines: shotWords(r), note: r.notes }; }) });
+  const jpegs = await Promise.all(pages.map(async (cv) => ({ w: cv.width, h: cv.height, jpeg: new Uint8Array(await (await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer()) })));
+  return OUT.pdf(jpegs, { title: `${S().name} storyboard` });
+}
+async function makeStills() { // null when it was cancelled or could not be done
+  const seq = cutShots(), files = [], add = async (shot, tn, end) => { if (!(await shutterFrame(shot, tn, blurWanted() && VW.blur.can() ? BLUR_N.frame : 1, { wait: 1000, abort: () => !!U.stopRec }))) return; const url = grabFrame(FRAME_PX, 'image/jpeg', true, true, 0.92); VW.freezeShow(); if (url) files.push({ name: `${fileSafe(`${slated(shot)}${end}`)}.jpg`, blob: await picBlob(url) }); };
+  const { err, stopped } = await studio(seq[0], async () => {
+    rec = { offline: true, what: 'the pictures' };
+    for (let i = 0; i < seq.length && !U.stopRec; i++) {
+      studioAt(i / seq.length); await studioShot(seq[i], FRAME_PX, FRAME_PX); await add(seq[i], 0, '');
+      if (!U.stopRec && shotMoves(seq[i])) { U.t = 1; poseAt(1); await VW.settleView(900, () => U.stopRec); await add(seq[i], 1, ', end'); }
+    }
+  });
+  if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return null; }
+  if (err || files.length < seq.length) { console.warn('Pictures:', err); toast('The pictures could not be drawn. Try again.', 6000); return null; }
+  return files;
+}
+let pageMovie = null; // the small video in the web page, kept until something changes
+async function makeWebPage() {
+  const seq = cutShots(), split = frameSplit(seq, 24); let at = 0;
+  const now = JSON.stringify([store.pid, S(), [...RT.keys()]]); // the project itself, not a count of edits: an earlier version, or someone else's save, is another video
+  if (!pageMovie || pageMovie.now !== now) {
+    const made = window.VideoEncoder ? await makeVideos([seq], { size: 720, quality: 'small' }) : false;
+    if (made === null) return null;
+    pageMovie = { now, blob: made ? made[0].blob : null };
+  }
+  await borrowed(ensureThumbs);
+  const plan = await capturePlan();
+  return webPage({ title: S().name, sub: `Scene ${sceneNo()}. ${pl(seq.length, 'shot')}, ${runFmt(cutRuntime())}. ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`, video: pageMovie.blob, plan, foot: 'Made with TechVis. A preview for planning: check measurements on site.',
+    shots: seq.map((sh, i) => { const r = shotRow(sh), o = { picture: A.T[sh.id], slate: r.slate, name: r.name, lines: shotWords(r), note: r.notes, at: at / 24 }; at += split[i]; return o; }) });
+}
+const canStudio = () => !U.recording && !planBusy && !sheetBusy && !frameBusy && !VW.loadState.active;
+const tried = (what, fn) => async () => { try { await fn(); } catch (err) { console.warn(what, err); toast(`${what} could not be made: ${err.message}`, 7000); } };
+async function saveBoard() { if (!canStudio()) return; await OUT.ready(); toast('Drawing the storyboard…', 8000); await sendOut(outName('storyboard', 'pdf'), await makeBoard(), 'application/pdf', 'The storyboard'); }
+async function saveStills() { if (!canStudio()) return; await OUT.ready(); const files = await makeStills(); if (files) madeWindow([stamped(await OUT.save(outName('frames', 'zip'), await OUT.zip(files)), 'a picture of every shot')], { title: `${pl(files.length, 'picture')} saved` }); }
+async function saveWebPage() { if (!canStudio()) return; await OUT.ready(); const page = await makeWebPage(); if (page) { const film = !!pageMovie.blob; $('#toast').hidden = true; madeWindow([stamped(await OUT.save(outName('web page', 'html'), page), film ? `the previs as a web page, ${cutWords()}` : `the shots as a web page, ${pl(cutShots().length, 'shot')}`)], { title: 'Your web page is ready', note: `${film ? '' : 'There is no video in it: this browser could not make one. Chrome and Edge can. '}Open it to see what they will see.` }); } }
+async function saveMeasures() { await OUT.ready(); await sendOut(outName('measurements', 'csv'), MS.csv(S().measures), 'text/csv;charset=utf-8', 'The measurements', 'It opens in Excel, Numbers or Google Sheets.'); }
+// The crew pack: what can go in it. make gives [{ name, blob }], or null to stop (cancelled, and it has said so).
+const inCut = () => cutShots().length > 0, asFile = (name, data, type) => ({ name, blob: data instanceof Blob ? data : new Blob([data], { type }) });
+const PACK = [
+  { id: 'video', name: 'Previs video', about: 'With the settings above', not: 'Needs the scan and a camera, in Chrome or Edge', can: () => inCut() && RT.size > 0 && !!window.VideoEncoder, make: async () => { const m = await makeVideosFit([cutShots()]); if (m === false) return []; if (!m) return null; const name = outName('previs', 'mp4'); lastMovie = { pid: store.pid, name }; return [asFile(name, m[0].blob)]; } },
+  { id: 'board', name: 'Storyboard', about: 'A PDF, six shots to a page', not: 'Needs the scan and a camera', can: () => S().shots.length > 0 && RT.size > 0, make: async () => [asFile(outName('storyboard', 'pdf'), await makeBoard())] },
+  { id: 'frames', name: 'A picture of every shot', about: '3840 pixels on the longer side', not: 'Needs the scan and a camera', can: () => inCut() && RT.size > 0, make: async () => { const f = await makeStills(); return f && f.map((x) => ({ ...x, name: `Frames/${x.name}` })); } },
+  { id: 'list', name: 'Shot list', about: 'A spreadsheet', not: 'Add a camera first', can: () => S().shots.length > 0, make: () => [asFile(outName('shot list', 'csv'), shotCsv(), 'text/csv;charset=utf-8')] },
+  { id: 'day', name: 'Shooting day', about: 'A spreadsheet and a calendar', not: 'Add a camera first', can: inCut, make: () => { const p = dayPlan(); return p.day.length ? [asFile(dayFile(p, 'csv'), dayCsv(p), 'text/csv;charset=utf-8'), asFile(dayFile(p, 'ics'), dayIcs(p), 'text/calendar;charset=utf-8')] : []; } },
+  { id: 'plan', name: 'Floor plan', about: 'A picture from above', not: 'Load the scan first', can: () => RT.size > 0, make: async () => { const u = await capturePlan('image/png'); return u ? [asFile(outName('floor plan', 'png'), await picBlob(u))] : []; } },
+  { id: 'measures', name: 'Measurements', about: 'A spreadsheet', not: 'Measure something first', can: () => S().measures.length > 0, make: () => [asFile(outName('measurements', 'csv'), MS.csv(S().measures), 'text/csv;charset=utf-8')] },
+  { id: 'editor', name: 'For the editor', about: 'EDL, Final Cut XML and camera notes', not: 'Add a camera first', can: inCut, make: () => { const c = cutForEditor(); return Object.values(EDITORIAL).map((k) => asFile(outName(k.what, k.ext), k.make(c), k.type)); } },
+  { id: 'project', name: 'Project file', about: 'To open in TechVis. The scan is not in it', not: '', can: () => true, make: () => [asFile(`${fileSafe(S().name)}.techvis.json`, projectJson(true), 'application/json')] },
+];
+async function crewPack() {
+  if (!canStudio()) return;
+  const want = PACK.filter((p) => p.can() && ui.xp.pack[p.id] !== false), files = [], left = [];
+  if (!want.length) return toast('Tick what should go in the pack first.', 3500);
+  await OUT.ready();
+  if (U.tool !== 'select') setTool('select');
+  for (const p of want) { toast(`Crew pack: ${p.name.toLowerCase()}…`, 60000); const got = await p.make(); if (!got) return; if (!got.length) left.push(p.name.toLowerCase()); files.push(...got); }
+  const someOut = inCut() && cutShots().length < S().shots.length, has = (re) => files.some((f) => re.test(f.name)), lines = [[/\.mp4$/, 'previs .mp4: the shots in order, as they will be cut'], [/storyboard/, `storyboard .pdf: every shot${someOut ? ' in the cut' : ''} on paper`], [/^Frames\//, `Frames: a picture of every shot${someOut ? ' in the cut' : ''}`], [/shot list/, `shot list .csv: every shot with its camera${someOut ? ', also those left out of the cut' : ''}, for Excel, Numbers or Google Sheets`], [/shooting day.*csv/, 'shooting day .csv and .ics: the order of the day, as a spreadsheet and for a calendar'], [/floor plan/, 'floor plan .png: the location from above'], [/measurements/, 'measurements .csv: distances and heights read from the scan'], [/\.edl$/, 'cut .edl, .fcpxml and camera notes .json: for the editor'], [/techvis\.json$/, '.techvis.json: the project, to open in TechVis (the scan is a separate file)']].filter(([re]) => has(re)).map(([, t]) => `- ${t}`);
+  files.push(asFile('Read me.txt', [S().name, `Scene ${sceneNo()}, ${new Date().toLocaleString()}`, '', 'In this pack:', ...lines, '', 'Heights and distances are read from the scan. Verify critical clearances on site.', ''].join('\r\n'), 'text/plain;charset=utf-8'));
+  $('#toast').hidden = true;
+  madeWindow([stamped(await OUT.save(outName('crew pack', 'zip'), await OUT.zip(files)), 'the crew pack')], { title: 'The crew pack is ready', note: `${pl(files.length, 'file')} in one ZIP.${left.length ? ` Not in it, because it could not be made here: ${left.join(', ')}.` : ''}` });
 }
 $('#projName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
@@ -17214,12 +18385,11 @@ function renderLeft() {
   });
   const shots = s.shots.map((sh) => {
     const sel = U.sel && U.sel.t === 'shot' && U.sel.id === sh.id;
-    const through = (e) => { e.stopPropagation(); select('shot', sh.id); enterLook(sh.id); };
     // Show only this camera, as a button you can see (Alt-click on the eye still does it). Pressed again, they all come back.
     const solo = s.shots.length > 1 && !sh.hidden && s.shots.every((x) => x === sh || x.hidden);
     const soloBtn = s.shots.length > 1 ? h('button', { class: 'ic cam-solo' + (solo ? ' keep' : ''), 'aria-label': solo ? 'Show every camera' : 'Show only this camera', title: solo ? 'Show every camera again' : 'Show only this camera in the scan. The others hide; their shots stay.', onclick: (e) => { e.stopPropagation(); for (const x of s.shots) x.hidden = solo ? false : x !== sh; commit(); refresh(); invalidate(); } }, 'Only') : null;
     return h('div', { class: `row shot${sel ? ' sel' : ''}${U.look === sh.id ? ' live' : ''}${sh.hidden ? ' off' : ''}`, 'data-id': 'shot:' + sh.id, onclick: () => select('shot', sh.id), ondblclick: () => enterLook(sh.id), title: 'Click the picture, or double-click, to look through' },
-      A.T[sh.id] ? h('img', { src: A.T[sh.id], 'data-shot': sh.id, alt: '', title: 'Look through this camera', onclick: through }) : h('div', { class: 'noimg', title: 'Look through this camera', onclick: through }, icon('camera')),
+      thumbEl(sh),
       h('div', { class: 'two' }, h('span', { class: 'nm' }, sh.name), h('span', { class: 'meta' }, `${Math.round(SH.chan(sh, 'lens', 0))}mm  ${SH.rigOf(sh).short}${SH.animated(sh).length ? ', keyed' : ''}  ${sh.dur}s`)),
       soloBtn,
       h('button', { class: 'ic cam-eye' + (sh.hidden ? ' keep' : ''), title: sh.hidden ? 'Show this camera in the scan' : 'Hide this camera in the scan. The shot stays. Alt-click: show only this one.', onclick: (e) => { e.stopPropagation(); if (e.altKey) { for (const x of s.shots) x.hidden = x !== sh; } else sh.hidden = !sh.hidden; commit(); refresh(); invalidate(); } }, icon(sh.hidden ? 'eyeoff' : 'eye')),
@@ -17231,7 +18401,8 @@ function renderLeft() {
   const people = s.props.filter((x) => PR.catEntry(x.kind).isPerson).map(propRow);
   const gear = s.props.filter((x) => !PR.catEntry(x.kind).isPerson).map(propRow);
   const notes = s.notes.map((n) => rowEl('note', n, { label: n.title || 'Note', meta: D.catById(n.cat).name, color: D.catById(n.cat).color, dbl: () => flyTo(V3(n.pos)) }));
-  const meas = s.measures.map((m) => rowEl('measure', m, { label: m.name, meta: fmtLen(V3(m.a).distanceTo(V3(m.b))), dbl: () => flyTo(itemPos('measure', m)) }));
+  const meas = s.measures.map((m) => rowEl('measure', m, { label: m.name, meta: MS.headline(MS.read(m)), cls: m.hidden ? 'off ' : '', extra: eyeBtn(!m.hidden, () => { m.hidden = !m.hidden; if (!m.hidden) delete m.hidden; commit(); renderLeft(); invalidate(); }), dbl: () => flyTo(itemPos('measure', m)) }));
+  const measBtn = s.measures.length ? [h('button', { class: 'ic', title: 'Copy them all, to paste in a message', onclick: () => measCopy(s.measures) }, icon('copy')), h('button', { class: 'ic' + (IT.measShow.on ? '' : ' keep'), title: IT.measShow.on ? 'Hide every measurement in the view' : 'Show the measurements in the view', onclick: () => { IT.measShow.on = !IT.measShow.on; ui.measShow = IT.measShow.on; saveUi(); renderLeft(); invalidate(); } }, icon(IT.measShow.on ? 'eye' : 'eyeoff'))] : null;
   // Only what the project has: an empty People or Notes heading is one more thing to read.
   $('#left').replaceChildren(...[
     section('Scans', '', () => pickFile('scan'), scans, 'No scan yet. Drop a .ply file anywhere in this window.', 'Add a scan'),
@@ -17240,7 +18411,7 @@ function renderLeft() {
     people.length || RT.size ? section('People', people.length || '', () => armPlace('person'), people, 'No one yet. + adds a stand-in: click the floor where they stand.', 'Add a person, then click the floor') : null,
     gear.length ? section('Set and kit', gear.length, () => openLibrary(libCat === 'Cameras on rigs' || libCat === 'People' ? 'all' : null), gear, '', 'Open the library (L): vehicles, furniture, lights, grip, your own models') : null,
     notes.length ? section('Notes', s.notes.length, () => setTool('note'), notes, '', 'Add a note (N)') : null,
-    meas.length ? section('Measurements', s.measures.length, () => setTool('measure'), meas, '', 'Measure (M)') : null,
+    meas.length ? section('Measurements', s.measures.length, () => setTool('measure'), meas, '', 'Measure (M)', measBtn) : null,
   ].filter(Boolean));
 }
 
@@ -17268,6 +18439,7 @@ function renderRight() {
 const UI_KEY = 'techvis103.ui';
 const ui = (() => { try { return JSON.parse(readOld(UI_KEY, 'techvis102.ui', 'techvis.ui')) || {}; } catch { return {}; } })();
 ui.fold = ui.fold || {};
+ui.xp = { names: 'plain', ...(ui.xp || {}) }; ui.xp.pack = ui.xp.pack || {}; // Export: how files are named, and what goes in the crew pack
 for (const k of ['stick', 'guides', 'labels']) if (ui[k] != null) U[k] = ui[k]; // how you like to work is remembered between visits
 document.documentElement.classList.toggle('big', !!ui.big);
 if (ui.quality) U.quality = ui.quality; // picture quality belongs to this computer, not to the project: Auto until chosen
@@ -17304,6 +18476,9 @@ function footButtons(...extra) {
 const paceWord = (v) => (v < 0.4 ? 'a slow creep' : v < 1.1 ? 'a stroll' : v < 1.8 ? 'walking pace' : v < 2.6 ? 'a brisk walk' : v < 4 ? 'a jog' : v < 7 ? 'a run' : v < 14 ? 'bicycle speed' : 'vehicle speed');
 function heightOf(pos) { const g = VW.groundBelow(V3(pos)); return g == null ? null : pos[1] - g; }
 // Lens height is measured from the floor the rig stands on, whichever level that is.
+// The same while the camera moves, off the floor map alone (a ray into a big scan takes too long for every frame): past the
+// edge of the floor the last ground seen holds until the camera stops.
+function lensHeightNow(shot, pose, last) { if (!SH.isFree(shot) && shot.rig.type !== 'cable' && shot.rig.type !== 'spidercam') return lensHeight(shot, pose); const g = VW.floorBelow(pose.pos.x, pose.pos.z, pose.pos.y - 0.15); if (g != null) last.g = g; return last.g == null ? null : pose.pos.y - last.g; }
 function lensHeight(shot, pose) { return !SH.isFree(shot) && shot.rig.type !== 'cable' && shot.rig.type !== 'spidercam' ? pose.pos.y - shot.rig.pos[1] : heightOf(pose.pos.toArray()); }
 
 // The ring marks the project's lens kit. With a set of primes a drag steps from one lens in the set to the next; with a
@@ -17491,11 +18666,11 @@ function shotPanel(shot) {
   const looking = U.look === shot.id, rig = SH.rigOf(shot);
   const lensNow = () => SH.chan(shot, 'lens', tSec(shot)), focusNow = () => SH.chan(shot, 'focus', tSec(shot));
   const mmIn = h('input', { type: 'number', min: 8, max: 400, step: 1, value: +lensNow().toFixed(1) });
-  const fovEl = h('div', { class: 'fov' });
+  const fovEl = h('div', { class: 'fov' }), txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   const ring = lensRing(lensNow, (f) => setCh(shot, 'lens', f, { final: false }), endEdit);
   mmIn.addEventListener('input', () => { const v = parseFloat(mmIn.value); if (v >= 8 && v <= 400) setCh(shot, 'lens', v, { final: false }); });
   mmIn.addEventListener('change', endEdit);
-  const ro = h('div', { class: 'readout' }), dofRo = h('div', { class: 'readout' }), fitEl = h('p', { class: 'tip' }), speedEl = h('p', { class: 'tip' }), checkEl = h('p', { class: 'tip' });
+  const ro = figures('lens height', 'tilt', 'heading'), dofRo = figures('near', 'far', 'in focus'), fovA = h('div'), fovB = h('div'), fitEl = h('p', { class: 'tip' }), speedEl = h('p', { class: 'tip' }), checkEl = h('p', { class: 'tip' });
   // Drones: the highest the move goes above the ground under it, checked along the whole move, once per change.
   let airSig = '', airPk = null;
   const airPeak = () => {
@@ -17558,28 +18733,24 @@ function shotPanel(shot) {
     if (document.activeElement !== rollIn) rollIn.value = v;
     rollVal.textContent = `${v.toFixed(1)}°`; if (rollKb.className !== cls) rollKb.className = cls;
   };
-  drawRoll(); inspLive.push(drawRoll);
-  const cache = { h: undefined, at: '' };
+  drawRoll.quick = true; drawRoll(); inspLive.push(drawRoll);
+  const cache = { h: undefined, at: '', g: null, lens: 0 };
+  fovEl.append(fovA, fovB);
   function drawOptics() {
     const pose = IT.poseOf(shot), o = optics(shot, pose.lens);
-    fovEl.replaceChildren(h('div', null, `H ${deg(o.hf).toFixed(1)}°  V ${deg(o.vf).toFixed(1)}°`), h('div', null, `uses ${o.uw.toFixed(1)} × ${o.uh.toFixed(1)} mm`));
-    const sig = pose.pos.toArray().map((v) => v.toFixed(2)).join();
-    if (cache.at !== sig) { cache.at = sig; cache.h = lensHeight(shot, pose); }
+    txt(fovA, `H ${deg(o.hf).toFixed(1)}°  V ${deg(o.vf).toFixed(1)}°`); txt(fovB, `uses ${o.uw.toFixed(1)} × ${o.uh.toFixed(1)} mm`);
+    if (inspMoving) { cache.at = ''; cache.h = lensHeightNow(shot, pose, cache); }
+    else { const sig = pose.pos.toArray().map((v) => v.toFixed(2)).join(); if (cache.at !== sig) { cache.at = sig; cache.h = lensHeight(shot, pose); cache.g = cache.h == null ? null : pose.pos.y - cache.h; } }
     const a = tiltPanRoll(pose.quat.toArray());
-    ro.replaceChildren(
-      h('div', null, h('b', null, cache.h == null ? 'n/a' : fmtLen(cache.h)), h('span', null, 'lens height')),
-      h('div', null, h('b', null, `${a.tilt >= 0 ? '+' : ''}${a.tilt.toFixed(0)}°`), h('span', null, 'tilt')),
-      h('div', null, h('b', null, `${a.pan.toFixed(0)}°`), h('span', null, 'heading')));
-    const dl = dofLimits(shot, pose.lens, pose.focus);
-    dofRo.replaceChildren(
-      h('div', null, h('b', null, fmtLen(dl.near)), h('span', null, 'near')),
-      h('div', null, h('b', null, Number.isFinite(dl.far) ? fmtLen(dl.far) : '∞'), h('span', null, 'far')),
-      h('div', null, h('b', null, Number.isFinite(dl.far) ? fmtLen(dl.far - dl.near) : '∞'), h('span', null, 'in focus')));
-    if (document.activeElement !== mmIn) mmIn.value = +pose.lens.toFixed(1);
-    ring.draw();
-    focusVal.textContent = fmtLen(pose.focus);
-    if (document.activeElement !== focusSl) focusSl.value = toS(pose.focus);
+    ro.set(0, cache.h == null ? 'n/a' : fmtLen(cache.h)); ro.set(1, `${a.tilt >= 0 ? '+' : ''}${a.tilt.toFixed(1)}°`); ro.set(2, `${(a.pan % 360).toFixed(1)}°`);
+    const dl = dofLimits(shot, pose.lens, pose.focus), inf = !Number.isFinite(dl.far);
+    dofRo.set(0, fmtLen(dl.near)); dofRo.set(1, inf ? '∞' : fmtLen(dl.far)); dofRo.set(2, inf ? '∞' : fmtLen(dl.far - dl.near));
+    if (document.activeElement !== mmIn && +mmIn.value !== +pose.lens.toFixed(1)) mmIn.value = +pose.lens.toFixed(1);
+    if (cache.lens !== pose.lens) { cache.lens = pose.lens; ring.draw(); }
+    txt(focusVal, fmtLen(pose.focus));
+    if (document.activeElement !== focusSl) { const v = toS(pose.focus); if (Math.abs(focusSl.value - v) > 5e-4) focusSl.value = v; }
   }
+  drawOptics.quick = true;
   function drawFit() {
     if (shot.rig.type === 'free' || shot.rig.type === 'mount') { fitEl.hidden = true; return; }
     const fit = RT.size ? IT.rigFit(shot) : null;
@@ -17623,7 +18794,7 @@ function shotPanel(shot) {
         S().shots.length > 1 ? check('Show other cameras in this frame', othersOn, setOthers, OTHERS_TIP) : null) : null,
       h('div', { class: 'lensline' }, mmIn, h('span', { class: 'unit' }, 'mm'), fovEl),
       ring.el,
-      ro,
+      ro.el,
       h('div', { class: 'f stack' }, h('label', null, 'Frame guides', h('kbd', { title: 'G steps through them' }, 'G')), h('div', { class: 'ctl' }, seg(IT.GUIDES.map((g) => ({ ...g, title: GUIDE_TIPS[g.v] })), () => IT.guideOf(shot), (v) => setGuide(shot, v))))),
     adjustGroup(shot),
     h('div', { class: 'grp' }, h('h4', null, 'Rig'),
@@ -17636,7 +18807,7 @@ function shotPanel(shot) {
           return selectEl(opts.map(([v, name]) => ({ v, name })), known ? shot.rig.p[k] : crane ? 'custom' : '', (v) => { if (v === '') return; shot.rig.p[k] = v; if (d.set) d.set(shot.rig.p, v, shot); clampToRig(shot); commit(); refresh(); });
         })())
         : field(d.label, ...slider(shot.rig.p, k, { min: d.min, max: d.max, step: d.step, fmt: (v) => (d.unit === 'm' ? fmtLen(v) : `${+v.toFixed(1)}${d.unit}`), onset: floorEdit(k) }))),
-      !SH.isFree(shot) ? field('Turn the rig', ...slider(shot.rig, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset: rigEdit })) : null,
+      !SH.isFree(shot) ? [xyzRow(() => shot.rig.pos, rigEdit, 'Rig stands at'), turnRow('Turn the rig', shot.rig, rigEdit)] : null,
       rig.hgt && rig.hgt[1] < 100 ? h('p', { class: 'tip', style: { margin: '0 0 4px' } }, (() => { const l = SH.heightLimits(shot); return `Lens works from ${fmtLen(l[0])} to ${fmtLen(l[1])} over the floor it is on.`; })()) : null,
       fitEl, speedEl, checkEl,
       field('Aim', seg([{ v: 'keys', name: 'By hand', title: 'The operator pans and tilts the head: key it, or use the quick moves' }, { v: 'target', name: 'Point', title: 'Locked on one point in the location, wherever the camera goes' }, { v: 'prop', name: 'Follow', title: 'The operator keeps someone, or something, in frame as they move' }], aimMode, setAim)),
@@ -17646,12 +18817,12 @@ function shotPanel(shot) {
       SH.isFree(shot) ? field(rig.mount ? 'Mounted on' : 'Travels with', selectEl([{ v: '', name: rig.mount ? 'Choose a vehicle' : 'Nobody' }, ...subjects().filter((x) => !rig.mount || (LK.canMove(x) && !LK.isPerson(x))).map((x) => ({ v: x.id, name: x.name }))], shot.follow && LK.propById(shot.follow.id) ? shot.follow.id : '', (v) => { if (v) shot.follow = { id: v, turn: !!rig.mount }; else delete shot.follow; commit(); refresh(); scheduleThumb(600); })) : null,
       SH.isFree(shot) && shot.follow && LK.propById(shot.follow.id) ? h('p', { class: 'tip' }, rig.mount ? `The camera is fixed to ${LK.propById(shot.follow.id).name}: it goes where it goes and turns when it turns. Give the vehicle a path and the shot drives itself.` : `The camera keeps its distance from ${LK.propById(shot.follow.id).name} as they go. Your own keyframes add on top.`) : null,
       shot.rig.type === 'free' && SH.moves(shot) ? h('div', { class: 'btns' }, btn('Lay track under the move', () => layTrack(shot), 'sm')) : null,
-      !SH.isFree(shot) && !looking ? h('p', { class: 'tip' }, 'Drag the handle in the view to place the rig. The camera rides on it.') : null),
+      !SH.isFree(shot) && !looking ? h('p', { class: 'tip' }, 'Drag the arrows in the view to place the rig: the camera rides on it. Snap to ground, over the view, keeps it on the floor as it moves.') : null),
     h('div', { class: 'grp' }, h('h4', null, 'Focus'),
       field('Focus on', selectEl([{ v: '', name: 'Set by hand' }, ...subjects().map((x) => ({ v: x.id, name: `Hold on ${x.name}` }))], shot.focusOn && LK.propById(shot.focusOn) ? shot.focusOn : '', (v) => { if (v) { shot.focusOn = v; } else { const d = IT.poseOf(shot).focus; delete shot.focusOn; if (!SH.keysOf(shot, 'focus').length) shot.base.focus = +d.toFixed(2); } commit(); refresh(); scheduleThumb(600); })),
       h('div', { class: 'focusline' }, focusBar, btn('Pick in frame', () => { if (!looking) enterLook(shot.id); setTool('focus'); }, 'sm', 'Then click the subject in the view. Double-clicking the subject does the same.')),
       field('T-stop', numSelect(D.TSTOPS, () => shot.tstop, (v) => { shot.tstop = v; live(); done(); renderRight(); scheduleThumb(); }, (v) => `T${v}`)),
-      dofRo,
+      dofRo.el,
       h('div', { style: { marginTop: '8px' } }, check('Show depth of field in the frame', () => shot.dof, (v) => { shot.dof = v; done(); invalidate(); scheduleThumb(); renderRight(); })),
       shot.dof ? h('p', { class: 'tip' }, 'Only the scan goes soft. Stand-ins and kit stay sharp: check them against the near and far distances above.') : null),
     h('div', { class: 'grp' }, h('h4', null, 'Camera'),
@@ -17678,7 +18849,7 @@ function shotPanel(shot) {
       })())),
     store.server && (store.rev || store.review) ? reviewGroup(shot) : null,
     h('div', { class: 'grp', 'data-open': shot.notes ? '1' : null }, h('h4', null, 'Notes for this shot'), text(shot, 'notes', { area: true, placeholder: 'Blocking, rigging, lens swaps, time of day' })),
-    footButtons(btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // A quick move keys from the playhead to the end of the shot, then plays it.
@@ -17686,7 +18857,7 @@ function runPreset(shot, p, amount) {
   const t0 = SH.applyPreset(shot, p.id, amount, tSec(shot));
   if (t0 == null) return toast(p.id === 'dzIn' ? 'Too close to the subject for a dolly zoom. Focus on something further away first.' : `${p.name} cannot move any further here.`, 5000);
   U.keySel = null; U.seqGuard = performance.now(); commit(); refresh();
-  U.t = t0 / shot.dur; grabThumb(); U.playing = true; renderSeq(); // the picture is the first frame, taken before it plays
+  U.t = t0 / shot.dur; U.playing = true; renderSeq();
 }
 function quickMenu(anchor, shot) {
   menu(anchor, (m) => {
@@ -17742,16 +18913,18 @@ function propPanel(pr) {
     LK.canMove(pr) ? walkGroup(pr) : null,
     linkGroup(pr),
     h('div', { class: 'grp' }, h('h4', null, 'Position'),
+      xyzRow(() => pr.pos, () => { setupGizmo(); reb(); }),
       IT.onWalk(pr) ? h('p', { class: 'tip', style: { margin: '0 0 6px' } }, pr.link && !WK.walkFor(pr, activeShot()) ? 'Being carried along right now. The position below is where it starts from: go to the start of the shot to move it.' : 'On a path in this shot. Edit the path to change where it goes; the position below is where it stands in shots without one.') : null,
-      field('Facing', ...slider(pr, 'rotY', { min: -180, max: 180, step: 1, fmt: (v) => `${v.toFixed(0)}°`, onset: () => { setupGizmo(); reb(); } })),
+      turnRow('Facing', pr, () => { setupGizmo(); reb(); }),
       (() => { // height is read off the floor under it, whichever level that is
-        const floor = RT.size ? VW.groundBelow(V3(pr.pos).add(new THREE.Vector3(0, 0.7, 0))) : null, g0 = floor == null ? 0 : floor;
-        const lift = { get v() { return pr.pos[1] - g0; }, set v(x) { pr.pos[1] = +(g0 + x).toFixed(3); } };
-        return field(floor == null ? 'Height' : 'Off the floor', num(lift, 'v', { min: -50, max: 200, step: 0.05, onset: () => { setupGizmo(); reb(); } }), h('span', { class: 'unit' }, 'm'),
-          floor != null && Math.abs(pr.pos[1] - floor) > 0.005 ? btn('Drop to floor', () => { pr.pos[1] = floor; commit(); refresh(); }, 'sm') : null);
+        const under = () => (RT.size ? VW.groundBelow(V3(pr.pos).add(new THREE.Vector3(0, 0.7, 0))) : null), floor = under(); let g0 = floor == null ? 0 : floor;
+        const lift = { get v() { return pr.pos[1] - g0; }, set v(x) { pr.pos[1] = +(g0 + x).toFixed(3); } }, box = num(lift, 'v', { min: -50, max: 200, step: 0.05, onset: () => { setupGizmo(); reb(); } });
+        const drop = floor != null ? btn('Drop to ground', dropGround, 'sm', `Put it down on the ground under it${activeShot() ? '' : ' (End)'}`) : null; const see = () => { if (floor != null) { const g = under(); if (g != null) g0 = g; } if (document.activeElement !== box) box.value = +lift.v.toFixed(2); if (drop) drop.disabled = Math.abs(lift.v) < 0.005; };
+        see(); inspLive.push(see);
+        return field(floor == null ? 'Height' : 'Off the ground', box, h('span', { class: 'unit' }, 'm'), drop);
       })(),
-      h('p', { class: 'tip' }, 'Dragged around, it rides the floor and keeps this height off it. The up arrow lifts it.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
+      h('p', { class: 'tip' }, 'Drag the arrows in the view, or type here. It goes exactly where you put it: turn on Snap to ground, over the view, to keep it on the floor as it moves.')),
+    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // One click, one shot: the same build as the Playbook's, on this person, with the nearest other person (within 8 m) as the second one.
@@ -17935,21 +19108,28 @@ function notePanel(n) {
       field('Department', selectEl(D.NOTE_CATS.map((c) => ({ v: c.id, name: c.name })), n.cat, (v) => { n.cat = v; U.lastCat = v; commit(); refresh(); })),
       h('div', { class: 'f col' }, text(n, 'text', { area: true, placeholder: 'What the crew needs to know about this spot' })),
       h('p', { class: 'tip' }, 'Notes show in the view, on the floor plan and in the shot list.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', duplicateSel, '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 function measurePanel(m) {
-  const a = V3(m.a), b = V3(m.b);
-  const horiz = Math.hypot(b.x - a.x, b.z - a.z);
+  const kind = MS.kindOf(m), big = h('b'), ro = kind === 'line' ? figures('along floor', 'rise', 'angle') : kind === 'path' ? figures('length', m.closed ? 'area' : 'end to end', 'climb') : null, note = h('p', { class: 'tip', style: { margin: '8px 0 0' } }), legs = h('div', { class: 'legs' }), ends = h('div');
+  const draw = () => {
+    const r = MS.read(m), t = MS.headline(r); if (big.textContent !== t) big.textContent = t;
+    if (kind === 'line') { ro.set(0, fmtLen(r.level)); ro.set(1, fmtLen(Math.abs(r.rise))); ro.set(2, MS.fmtAngle(r.angle)); }
+    if (kind === 'path') { ro.set(0, fmtLen(r.total)); ro.set(1, r.closed ? MS.fmtArea(r.area) : fmtLen(r.ahead)); ro.set(2, fmtLen(r.climb)); const w = r.legs.map((v, i) => `${i + 1}  ${fmtLen(v)}`).join('|'); if (legs.dataset.w !== w) { legs.dataset.w = w; legs.replaceChildren(...r.legs.map((v, i) => h('span', null, h('i', null, i + 1), fmtLen(v)))); } }
+    const s = kind === 'line' ? MS.slopeWord(r) : kind === 'height' ? 'Straight up from the floor.' : ''; if (note.textContent !== s) note.textContent = s; note.hidden = !s;
+  };
+  draw(); draw.quick = true; inspLive.push(draw);
+  if (kind === 'line') for (const [k, word] of [['a', 'From'], ['b', 'To']]) { const on = MS.holds(m, k); if (on) ends.append(field(word, h('span', { class: 'holds' }, find(on.t, on.id).name), btn('Let go', () => { m[k] = MS.endAt(m, k).toArray(); delete m.on[k]; if (!m.on.a && !m.on.b) delete m.on; commit(); refresh(); }, 'sm', 'This end stays where it is now, and no longer goes with them'))); }
   return [
-    head('Measure', m),
+    head(MS.kindInfo(kind).name === 'Path' && m.closed ? 'Area' : MS.kindInfo(kind).name, m),
     h('div', { class: 'grp' },
-      h('div', { class: 'readout', style: { marginTop: 0 } },
-        h('div', null, h('b', null, fmtLen(a.distanceTo(b))), h('span', null, 'distance')),
-        h('div', null, h('b', null, fmtLen(horiz)), h('span', null, 'along floor')),
-        h('div', null, h('b', null, fmtLen(Math.abs(b.y - a.y))), h('span', null, 'rise'))),
-      h('p', { class: 'tip keep' }, 'Accuracy follows the scan. Check critical clearances on site.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it')),
+      h('div', { class: 'bignum' }, big, btn([icon('copy'), 'Copy'], () => measCopy([m]), 'sm', 'Copy it in words, to paste in a message')),
+      ro ? ro.el : null, kind === 'path' ? legs : null, note, ends,
+      kind === 'path' && m.pts && m.pts.length > 2 ? h('div', { class: 'opts' }, check('Back to the start, for the area inside', () => !!m.closed, (v) => { if (v) m.closed = true; else delete m.closed; commit(); refresh(); })) : null,
+      h('div', { class: 'opts' }, check('Show it in the view', () => !m.hidden, (v) => { if (v) delete m.hidden; else m.hidden = true; commit(); renderLeft(); invalidate(); })),
+      h('p', { class: 'tip keep' }, `Drag ${kind === 'path' ? 'its points' : 'its ends'} in the view to change it${kind === 'line' ? '. An end put on someone goes where they go' : ''}. Accuracy follows the scan: check critical clearances on site.`)),
+    footButtons(btn('Measure another', () => setTool('measure'), '', 'Measure (M)'), btn('Go to', goToSel, '', 'Fly the view to it')),
   ];
 }
 function scanPanel(sc) {
@@ -18022,15 +19202,14 @@ async function convertOnServer(sc, kind, fraction) {
 async function serverStill(shot) {
   if (!store.server || !shot) return;
   try {
-    await flush();
+    await OUT.ready(); await flush();
     let j = await sendJson('POST', 'api/jobs', { type: 'render-still', project: store.pid, shot: shot.id, t: U.t });
     if (!j.id) throw new Error(j.error || 'The server did not take the job.');
     toast(`The server is drawing ${slated(shot)}…`, 120000);
     while (j.state === 'queued' || j.state === 'running') { await sleep(1000); const r = await fetch(`api/jobs/${j.id}`, { cache: 'no-store', credentials: 'same-origin' }); j = await r.json(); if (!r.ok) throw new Error(j.error || `The server said ${r.status}.`); }
     if (j.state !== 'done') throw new Error(j.error || 'The job did not finish.');
     const r = await fetch(`api/jobs/${j.id}/result`, { credentials: 'same-origin' }); if (!r.ok) throw new Error(`The server said ${r.status}.`);
-    download(j.result.name || `${fileSafe(`${S().name} ${slated(shot)}`)}.png`, await r.blob());
-    toast(`Frame of ${slated(shot)}, drawn on the server${j.result.gl ? ` (${j.result.gl})` : ''}, saved to your Downloads folder.`, 5000);
+    await sendOut(j.result.name || outName(slated(shot), 'png'), await r.blob(), 'image/png', `Frame of ${slated(shot)}, drawn on the server${j.result.gl ? ` (${j.result.gl})` : ''},`);
   } catch (err) { toast(`The server did not draw the frame: ${err.message}`, 7000); }
 }
 async function loadConverted(a) {
@@ -18133,7 +19312,7 @@ function applyScale(sc, a, k, withItems) {
       for (const w of pr.walks || []) if (Array.isArray(w.pts)) w.pts = w.pts.map(map);
     }
     for (const nt of S().notes) if (onIt(nt.pos[0], nt.pos[2])) nt.pos = map(nt.pos);
-    for (const m of S().measures) if (onIt(m.a[0], m.a[2]) && onIt(m.b[0], m.b[2])) { m.a = map(m.a); m.b = map(m.b); }
+    for (const m of S().measures) if (onIt(m.a[0], m.a[2]) && onIt(m.b[0], m.b[2])) { m.a = map(m.a); m.b = map(m.b); if (Array.isArray(m.pts)) m.pts = m.pts.map(map); }
   }
   sc.pos = map(sc.pos);
   VW.applyScan(sc); VW.refreshStats(); if (withItems) { for (const pr of S().props) IT.invalidateProp(pr.id); rebuildHelpers(); } commit(); refresh();
@@ -18296,7 +19475,7 @@ function keyDiamond(shot, ch, k) {
 }
 
 // ---------- curve view: one channel drawn as value over time ----------
-const XYZ = ['X', 'Y', 'Z'];
+const XYZ = ['X', 'Z', 'Y'], XYZ_C = [0, 2, 1]; // kept as x, up, z; shown as the arrows in the view are: X red, Y green, Z blue and up
 function curveChannel(shot) {
   const ok = SH.keyable(shot);
   if (ok.includes(U.curveCh)) return U.curveCh;
@@ -18327,13 +19506,13 @@ function curveGraph(shot, H) {
   }
   const el = h('div', { class: 'seq-graph', style: { height: H + 'px' }, 'data-ch': ch }, svg);
   const comps = def.vec ? [0, 1, 2] : [-1];
-  for (const cI of comps) svg.append(h('path', { class: 'cur' + (cI >= 0 ? ' c' + cI : ''), d: line(ch, (v) => (cI >= 0 ? v[cI] : v), r) }));
+  for (const cI of comps) svg.append(h('path', { class: 'cur' + (cI >= 0 ? ' c' + XYZ_C[cI] : ''), d: line(ch, (v) => (cI >= 0 ? v[cI] : v), r) }));
   const fmt = (fv) => `${+r.inv(fv).toFixed(def.digits ?? 2)}${def.unit === '°' ? '°' : ' ' + (def.unit || 'm')}`;
   for (const gv of grid) el.append(h('span', { class: 'cv-lab', style: { top: Y(gv) - 7 + 'px' } }, fmt(gv)));
-  el.append(h('span', { class: 'cv-name' }, def.name, def.vec ? XYZ.map((n, i) => h('b', { class: 'c' + i }, n)) : null));
+  el.append(h('span', { class: 'cv-name' }, def.name, def.vec ? ['X', 'Y', 'Z'].map((n, i) => h('b', { class: 'c' + i }, n)) : null));
   for (const k of SH.keysOf(shot, ch)) for (const cI of comps) {
     const v = cI >= 0 ? k.v[cI] : k.v;
-    const dot = h('button', { class: 'ck' + (cI >= 0 ? ' c' + cI : '') + (isKeySel(k) ? ' sel' : '') + (k.e && k.e !== 'auto' ? ' ' + k.e : ''), style: { left: SX(k.t / dur), top: Y(r.f(v)) + 'px' }, title: `${def.name}${cI >= 0 ? ' ' + XYZ[cI] : ''} ${+v.toFixed(def.digits ?? 2)} at ${k.t.toFixed(2)} s. Drag sideways to retime, up and down to change the value` });
+    const dot = h('button', { class: 'ck' + (cI >= 0 ? ' c' + XYZ_C[cI] : '') + (isKeySel(k) ? ' sel' : '') + (k.e && k.e !== 'auto' ? ' ' + k.e : ''), style: { left: SX(k.t / dur), top: Y(r.f(v)) + 'px' }, title: `${def.name}${cI >= 0 ? ' ' + XYZ[cI] : ''} ${+v.toFixed(def.digits ?? 2)} at ${k.t.toFixed(2)} s. Drag sideways to retime, up and down to change the value` });
     dot._key = { ch, k };
     dot.addEventListener('pointerdown', (e) => keyPointer(e, shot, ch, k, cI));
     dot.addEventListener('contextmenu', (e) => keyMenu(e, shot, ch, k));
@@ -18534,7 +19713,7 @@ function seqTick() {
     const v = r.locked ? (r.ch === 'focus' ? ev.focus : r.ch === 'pos' ? ev.pos.toArray() : r.ch === 'pan' ? pose.pan : pose.tilt) /* a mounted camera's position rides with the vehicle */ : SH.chan(shot, r.ch, t), n = SH.keysOf(shot, r.ch).length;
     const cls = 'kb' + (SH.keyAt(shot, r.ch, t) >= 0 ? ' on' : '') + (n ? ' some' : '');
     if (r.kb.className !== cls) r.kb.className = cls;
-    if (r.def.vec) r.inp.textContent = v.map((x) => x.toFixed(2)).join('  ');
+    if (r.def.vec) r.inp.textContent = [v[0], v[2], v[1]].map((x) => x.toFixed(2)).join('  ');
     else if (document.activeElement !== r.inp) r.inp.value = +v.toFixed(r.def.digits);
   }
 }
@@ -18819,7 +19998,7 @@ async function buildCutFrames() {
       out[tn ? 'b' : 'a'] = grabFrame(THUMB_W); // thumbnail width: a shot that has no thumbnail yet takes this one (below)
     }
     cutFrames.set(sh.id, out);
-    if (out.a && !A.T[sh.id]) A.T[sh.id] = out.a; // the outline and the shot list get a frame too
+    if (out.a && !A.T[sh.id]) setThumb(sh, out.a, out.sig); // the outline and the shot list get a frame too
     U.framing.n++;
     renderCut(); renderViewTag();
   }
@@ -18926,7 +20105,7 @@ function renderCut() {
     check('Burn-in', () => S().cut.burn, (v) => { S().cut.burn = v; commit(); invalidate(); }, 'Slate and shot name, lens, timecode and project name in the corners, on screen and in the video'),
     check('Show other cameras', othersOn, setOthers, OTHERS_TIP),
     h('button', { class: 'btn' + (ui.cutSide !== false ? ' on' : ''), title: 'Colour and frame rate of the shot on the monitor, and the colour of every shot', onclick: () => setCutSide(ui.cutSide === false) }, 'Colour and frame rate'),
-    (() => { const s = selectEl([{ v: 1080, name: '1920 × 1080' }, { v: 720, name: '1280 × 720' }], S().cut.size, (v) => { S().cut.size = Number(v); commit(); }); s.title = 'Size of the exported video'; return s; })());
+    (() => { const s = selectEl(VIDEO_SIZES, videoTall(), (v) => { S().cut.size = Number(v); commit(); }); s.title = 'Size of the exported video'; return s; })());
   const noShots = () => h('div', { class: 'none' }, 'No shots yet. Go to the Scene tab and add a camera: every shot you make lines up here.');
   const strip = h('div', { class: 'cut-strip' }, U.cutBoard ? null : cards.length ? cards : noShots());
   if (U.cutBoard) { const sc = boardEl.scrollTop; boardEl.replaceChildren(...(cards.length ? cards : [noShots()])); boardEl.scrollTop = sc; el.replaceChildren(...(seq.length ? [bar, tl] : [bar])); }
@@ -19097,8 +20276,14 @@ function drawRec(shot, tSec) {
   const dx = (W - dw) / 2, dy = (H - dh) / 2;
   if (view.crop) ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, dx, dy, dw, dh); // the canvas is the frame alone (VW.cropGate)
   else ctx.drawImage(canvas, g.x * k, g.y * k, g.w * k, g.h * k, dx, dy, dw, dh);
+  const mark = (S().cut.mark || '').trim();
+  if (mark) { // across the middle, faint, so the picture still reads
+    ctx.save(); ctx.translate(dx + dw / 2, dy + dh / 2); ctx.rotate(-Math.atan2(dh, dw) * 0.6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let ms = Math.min(dw, dh) / 7; ctx.font = `700 ${ms}px Inter, "Segoe UI", system-ui, sans-serif`; const wide = ctx.measureText(mark).width, room = Math.min(dw, dh * 1.6) * 0.86; if (wide > room) { ms *= room / wide; ctx.font = `700 ${ms}px Inter, "Segoe UI", system-ui, sans-serif`; }
+    ctx.lineWidth = Math.max(1, ms / 30); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.strokeText(mark, 0, 0); ctx.fillText(mark, 0, 0); ctx.restore();
+  }
   if (!S().cut.burn) return;
-  const fs = Math.round(H / 36), pad = fs * 0.8;
+  const fs = Math.round(Math.min(H, W * 0.75) / 36), pad = fs * 0.8;
   ctx.font = `600 ${fs}px Inter, "Segoe UI", system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 6; ctx.fillStyle = '#EEF1F3';
   const lens = IT.getLiveLens();
   ctx.textAlign = 'left'; ctx.fillText(slateName(shot), dx + pad, dy + pad);
@@ -19116,78 +20301,138 @@ function recFrame() { // real-time fallback path
 }
 // Renders the cut frame by frame at 24 fps and encodes it to MP4, so the file runs exactly as
 // long as the cut whatever the speed of the machine. Falls back to live capture without WebCodecs.
-async function exportCut() {
+// Sizes are the longer side of a wide frame; quality is how much room the picture gets, in megabits a second.
+const VIDEO_SIZES = [{ v: 2160, name: '4K, 3840 × 2160' }, { v: 1080, name: 'Full HD, 1920 × 1080' }, { v: 720, name: 'HD, 1280 × 720' }];
+const VIDEO_MBITS = { 2160: { small: 18, good: 45, best: 80 }, 1080: { small: 5, good: 14, best: 24 }, 720: { small: 2.5, good: 8, best: 14 } };
+const VIDEO_QUALITY = [{ v: 'small', name: 'Small, for messages' }, { v: 'good', name: 'Good' }, { v: 'best', name: 'Best, for a big screen' }];
+const videoTall = (o = S().cut) => (VIDEO_MBITS[o.size] ? o.size : 1080);
+const videoBits = (o = S().cut) => Math.round((VIDEO_MBITS[videoTall(o)][o.quality] || VIDEO_MBITS[videoTall(o)].good) * 1e6);
+// The frame: 16:9 with bars, or the first shot's own shape (Export, "The shot's own shape"), so a tall 9:16 cut fills a phone.
+function videoFrame(seq, o) {
+  const H = videoTall(o), W = Math.round((H * 16) / 9), a = seq.length ? seq[0].aspect : 16 / 9, even = (v) => Math.max(2, Math.round(v / 2) * 2);
+  if (S().cut.shape !== 'shot') return { W, H };
+  return a >= 1 ? { W, H: even(W / a) } : { W: even(W * a), H: W };
+}
+async function videoConfig({ W, H }, o) {
+  const cfg = { width: W, height: H, bitrate: videoBits(o), framerate: 24 };
+  for (const codec of ['avc1.640028', 'avc1.640033', 'vp09.00.40.08', 'vp09.00.51.08']) { // plays everywhere first; the second of each allows bigger pictures
+    const sup = await VideoEncoder.isConfigSupported({ ...cfg, codec }).catch(() => null);
+    if (sup && sup.supported) return { cfg: { ...cfg, codec }, mux: codec.startsWith('avc') ? 'avc' : 'vp9' };
+  }
+  return null;
+}
+// The view stands aside while frames are drawn into files (the video, a picture of every shot): nothing else can be
+// pressed, each shot is drawn alone at the size it is wanted, and whatever happens the app comes back whole.
+async function studio(first, work, back = true) { // back: to the tab it was started from; the video itself ends on the Cut
+  const was = document.title, inCutNow = U.cutOpen; let err = null, stopped = false, awake = null;
+  if (!U.cutOpen) openCut();
+  cutSettle();
+  U.recording = true; U.stopRec = false; U.cutOpen = false; U.recProgress = 0; U.recFrom = performance.now(); $('#toast').hidden = true; // an Undo toast must not be pressed while the frames are drawn
+  $('#app').classList.remove('clean'); $('#app').classList.add('busy'); // nothing else can be pressed while the frames are drawn
+  IT.setGizmoEnabled(false);
+  VW.holdView(() => true); // every frame is drawn here, the frame loop stands aside
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (U.recording) awake = w; else w.release(); }, () => {}); } catch { /* the computer may sleep, as before */ }
+  try {
+    letGo(); cutLook(first.id); // the Cut strip goes (now, not after a box just ticked) and the view grows taller: the view takes
+    VW.applyResolution(); applyView(); // its new size before the frozen picture is taken, or that picture would be stretched and each new frame drawn in the wrong place
+    updateBurn(); // the paused monitor's slate and timecode leave the screen now: the held frame loop would not clear them
+    U.recRatio = 1; // the scan's full detail, as for a still frame; the size is the frame's own (below)
+    U.cutPlaying = true; U.playing = true; U.cutHold = true; U.cutHoldUntil = Infinity;
+    await work();
+    stopped = !!U.stopRec;
+  } catch (e) { err = e; stopped = !!U.stopRec; }
+  finally { // whatever happened, the app comes back whole, on the Cut tab, at the first shot
+    U.recording = false; U.recRatio = 0; rec = null; U.stopRec = false; if (!VW.uncrop()) VW.applyQualityNow(); VW.holdView(null); VW.blur.free(); IT.setGizmoEnabled(true);
+    $('#app').classList.remove('busy'); document.title = was; if (awake) awake.release().catch(() => {});
+    U.cutOpen = true; U.cutBoard = false;
+    const top = cutShots()[0]; if (top) { U.cutIdx = 0; U.look = top.id; U.sel = { t: 'shot', id: top.id }; U.t = 0; }
+    stopCut(); if (back && !inCutNow) closeCut();
+  }
+  return { err, stopped };
+}
+// The studio turns to a shot. Only the frame is drawn, at the size it is wanted: a tall shot is not drawn as a wide picture many times its size.
+async function studioShot(shot, W, H) {
+  U.cutIdx = Math.max(0, cutShots().indexOf(shot)); cutLook(shot.id); U.t = 0; poseAt(0);
+  let dw = W, dh = W / shot.aspect; if (dh > H) { dh = H; dw = H * shot.aspect; }
+  const g = view.gate, px = Math.round(Math.max(dw, dh));
+  VW.cropGate(U.maxRecRatio && g ? Math.min(px, Math.round(Math.max(g.w, g.h) * U.maxRecRatio)) : px);
+  await VW.settleView(1400, () => U.stopRec); // detail settles on the new angle
+}
+function studioAt(k) { U.recProgress = k; renderViewTag(); document.title = `${Math.round(k * 100)}%, ${S().name}`; } // the tab says how far it is
+// Renders groups of shots frame by frame at 24 fps, one MP4 a group, so each file runs exactly as long as the shots do
+// whatever the speed of the machine. Gives [{ blob, n, W, H }], or null after saying what happened.
+async function makeVideos(groups, o, back = true) {
+  const FPS = 24, sizes = groups.map((g) => videoFrame(g, o)), cfgs = []; let encErr = null, done = 0, enc = null; const made = [];
+  for (const z of sizes) { const c = await videoConfig(z, o); if (!c) return false; cfgs.push(c); }
+  if (U.recording) return null; // a second press while the encoder was being checked
+  const splits = groups.map((seq) => frameSplit(seq, FPS)), total = splits.flat().reduce((a, b) => a + b, 0);
+  const { err, stopped } = await studio(groups[0][0], async () => {
+    const blurN = blurWanted() && VW.blur.can() ? BLUR_N.video : 1; // motion blur from each shot's shutter (the Export dialog's check)
+    for (let k = 0; k < groups.length && !U.stopRec && !encErr; k++) {
+      const { W, H } = sizes[k], out = h('canvas', { width: W, height: H });
+      const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: cfgs[k].mux, width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+      enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
+      enc.configure(cfgs[k].cfg);
+      rec = { ctx: out.getContext('2d'), W, H, done: 0, offline: true };
+      let n = 0;
+      for (let i = 0; i < groups[k].length && !U.stopRec && !encErr; i++) {
+        const shot = groups[k][i], frames = splits[k][i]; // slow motion: more frames for the same action
+        await studioShot(shot, W, H);
+        for (let f = 0; f < frames && !U.stopRec && !encErr; f++) {
+          const tn = frames > 1 ? f / (frames - 1) : 0; U.t = tn;
+          if (!(await shutterFrame(shot, tn, blurN, { abort: () => !!U.stopRec }))) break; // waits for the splat sort, as every frame does
+          drawRec(shot, n / FPS); VW.freezeShow();
+          const vf = new VideoFrame(out, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+          enc.encode(vf, { keyFrame: n % (FPS * 2) === 0 }); vf.close();
+          n++; done++;
+          if (done % 6 === 0) studioAt(done / total);
+          await sleep(0); // Esc and the progress get their turn
+          while (enc.encodeQueueSize > 6) await nextFrame();
+        }
+      }
+      if (!U.stopRec && !encErr) { await enc.flush(); muxer.finalize(); made.push({ blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), n, W, H }); }
+      enc.close(); enc = null;
+    }
+  }, back);
+  try { if (enc) enc.close(); } catch { /* already closed */ }
+  if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return null; }
+  if (err || encErr || made.length < groups.length || made.some((m) => !m.blob.size)) { console.warn('Video:', err || encErr); toast('The video could not be made on this computer. Try HD, 1280 × 720 in Export.', 7000); return null; }
+  return made;
+}
+// At the size asked for, or the biggest below it this computer can make (a square 4K frame is too big for most): made.note
+// then says so. Gives false when it can make none, null when it was cancelled or went wrong.
+async function makeVideosFit(groups, back) {
+  let made = await makeVideos(groups, undefined, back);
+  for (const z of VIDEO_SIZES.filter((x) => x.v < videoTall())) {
+    if (made !== false) break;
+    made = await makeVideos(groups, { size: z.v, quality: S().cut.quality }, back);
+    if (made) made.note = `This computer cannot make it at ${VIDEO_SIZES.find((x) => x.v === videoTall()).name.split(',')[0]} in this shape, so it is ${z.name.split(',')[0]}.`;
+  }
+  return made;
+}
+// Export, Previs video: the whole cut, one shot of it, or every shot as a file of its own. Gives the first video's blob.
+async function exportCut({ what = 'cut' } = {}) {
   const seq = cutShots();
   if (!seq.length) return toast('No shots in the cut yet. Add a camera first.', 3500);
   if (!RT.size) return toast('Load the scan first.');
   if (U.recording || VW.loadState.active) return;
   closeModal(); closeMenu();
   if (U.tool !== 'select') setTool('select');
-  const FPS = 24, H = S().cut.size === 720 ? 720 : 1080, W = Math.round((H * 16) / 9);
+  await OUT.ready(); // may ask about the folder: only possible straight after the click, not when the video is done
   if (!window.VideoEncoder) return exportCutLive();
-  let cfg = { codec: 'avc1.640028', width: W, height: H, bitrate: H === 720 ? 8e6 : 14e6, framerate: FPS }, muxCodec = 'avc';
-  let sup = await VideoEncoder.isConfigSupported(cfg).catch(() => null);
-  if (!sup || !sup.supported) { cfg = { ...cfg, codec: 'vp09.00.40.08' }; muxCodec = 'vp9'; sup = await VideoEncoder.isConfigSupported(cfg).catch(() => null); }
-  if (!sup || !sup.supported) return exportCutLive();
-  if (U.recording) return; // a second press while the encoder was being checked
-  const out = h('canvas', { width: W, height: H });
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: muxCodec, width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
-  let encErr = null, n = 0, blob = null, stopped = false;
-  const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
-  enc.configure(cfg);
-  rec = { ctx: out.getContext('2d'), W, H, done: 0, offline: true };
-  if (!U.cutOpen) openCut();
-  cutSettle();
-  U.recording = true; U.stopRec = false; U.cutOpen = false; U.recProgress = 0; $('#toast').hidden = true; // an Undo toast must not be pressed while the frames are drawn
-  $('#app').classList.remove('clean'); $('#app').classList.add('busy'); // nothing else can be pressed while the frames are drawn
-  IT.setGizmoEnabled(false);
-  VW.holdView(() => true); // every frame is drawn here, the frame loop stands aside
-  try {
-    letGo(); cutLook(seq[0].id); // the Cut strip goes (now, not after a box just ticked) and the view grows taller: the view takes
-    VW.applyResolution(); applyView(); // its new size before the frozen picture is taken, or that picture would be stretched and each new frame drawn in the wrong place
-    updateBurn(); // the paused monitor's slate and timecode leave the screen now: the held frame loop would not clear them
-    const blurN = blurWanted() && VW.blur.can() ? BLUR_N.video : 1; // motion blur from each shot's shutter (the Export dialog's check)
-    U.recRatio = 1; // the scan's full detail, as for a still frame; the size is the frame's own (below)
-    U.cutPlaying = true; U.playing = true; U.cutHold = true; U.cutHoldUntil = Infinity;
-    const split = frameSplit(seq, FPS), total = split.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < seq.length && !U.stopRec && !encErr; i++) {
-      const shot = seq[i];
-      U.cutIdx = i; cutLook(shot.id); U.t = 0; poseAt(0);
-      // Only the frame is drawn, at the size it has in the video: a tall shot is not drawn as a wide picture many times its size.
-      let dw = W, dh = W / shot.aspect; if (dh > H) { dh = H; dw = H * shot.aspect; }
-      const g = view.gate, px = Math.round(Math.max(dw, dh));
-      VW.cropGate(U.maxRecRatio && g ? Math.min(px, Math.round(Math.max(g.w, g.h) * U.maxRecRatio)) : px);
-      await VW.settleView(1400, () => U.stopRec); // detail settles on the new angle
-      const frames = split[i]; // slow motion: more frames for the same action
-      for (let f = 0; f < frames && !U.stopRec && !encErr; f++) {
-        const tn = frames > 1 ? f / (frames - 1) : 0; U.t = tn;
-        if (!(await shutterFrame(shot, tn, blurN, { abort: () => !!U.stopRec }))) break; // waits for the splat sort, as every frame does
-        drawRec(shot, n / FPS); VW.freezeShow();
-        const vf = new VideoFrame(out, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
-        enc.encode(vf, { keyFrame: n % (FPS * 2) === 0 }); vf.close();
-        n++;
-        if (n % 6 === 0) { U.recProgress = n / total; renderViewTag(); }
-        await sleep(0); // Esc and the progress get their turn
-        while (enc.encodeQueueSize > 6) await nextFrame();
-      }
-    }
-    stopped = !!U.stopRec;
-    if (!stopped && !encErr) { await enc.flush(); muxer.finalize(); blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }); }
-  } catch (e) { encErr = encErr || e; }
-  finally { // whatever happened, the app comes back whole, on the Cut tab, at the first shot
-    try { enc.close(); } catch { /* already closed */ }
-    U.recording = false; U.recRatio = 0; rec = null; U.stopRec = false; if (!VW.uncrop()) VW.applyQualityNow(); VW.holdView(null); VW.blur.free(); IT.setGizmoEnabled(true);
-    $('#app').classList.remove('busy');
-    U.cutOpen = true; U.cutBoard = false;
-    const first = cutShots()[0]; if (first) { U.cutIdx = 0; U.look = first.id; U.sel = { t: 'shot', id: first.id }; U.t = 0; }
-    stopCut();
-  }
-  if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return null; }
-  if (encErr || !blob || !blob.size) { toast('The video could not be made on this computer. Try 1280 × 720 in Export.', 7000); return null; }
-  download(`${fileSafe(S().name)} previs.mp4`, blob);
-  toast(`Video saved to your Downloads folder: ${runFmt(n / FPS)} long, ${(blob.size / 1e6).toFixed(1)} MB.`, 6000);
-  return blob;
+  const groups = what === 'each' ? seq.map((x) => [x]) : seq.some((x) => x.id === what) ? [seq.filter((x) => x.id === what)] : [seq];
+  const names = groups.map((g) => outName(what === 'cut' || groups[0].length > 1 ? 'previs' : slated(g[0]), 'mp4'));
+  const made = await makeVideosFit(groups, false);
+  if (made === false && what !== 'cut') { toast('This browser can only make a video of the whole cut. Chrome and Edge can make one of each shot.', 7000); return null; }
+  if (made === false) return exportCutLive();
+  if (!made) return null;
+  const files = [];
+  for (let i = 0; i < made.length; i++) files.push(Object.assign(stamped(await OUT.save(names[i], made[i].blob, 'video/mp4'), groups[i].length === 1 && what !== 'cut' ? `${slated(groups[i][0])}, ${runFmt(made[i].n / 24)} long` : `the previs, ${cutWords()}`), { secs: made[i].n / 24, W: made[i].W, H: made[i].H }));
+  if (what === 'cut') lastMovie = { pid: store.pid, name: files[0].name };
+  videoDone(files, made.note);
+  return made[0].blob;
 }
+let lastMovie = null; // the previs last made of this project: the edit list points at it by name
 // How many video frames each shot of the cut gets. The cuts fall on the frame nearest to where each shot ends on the
 // running clock, so the rounding never adds up: four 0.5 s shots shot at 25 fps (0.52 s each on screen at 24 fps) make
 // 13, 12, 13 and 12 frames, 50 in all, 2.083 s as the cut runs, not 4 × 13 = 52 (TV-08). Every shot keeps one frame at least.
@@ -19199,12 +20444,12 @@ function frameSplit(seq, fps) {
 function exportCutLive() {
   const seq = cutShots();
   if (!window.MediaRecorder) return toast('This browser cannot record video. Use Chrome.');
-  const H = S().cut.size === 720 ? 720 : 1080, W = Math.round((H * 16) / 9);
+  const { W, H } = videoFrame(seq);
   const out = h('canvas', { width: W, height: H });
   const ctx = out.getContext('2d');
   const stream = out.captureStream(0);
   const mime = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-  const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: H === 720 ? 8e6 : 14e6 });
+  const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: videoBits() });
   const chunks = []; mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   return new Promise((resolve) => {
     rec = { ctx, W, H, done: 0, track: stream.getVideoTracks()[0], mr, mime, chunks, resolve, started: false, ending: false };
@@ -19233,7 +20478,7 @@ function finishRec() {
     const ext = r.mime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(r.chunks, { type: r.mime.split(';')[0] });
     if (stopped) { toast('Export cancelled. Nothing was saved.', 4000); return r.resolve(null); }
-    if (blob.size) { download(`${fileSafe(S().name)} previs.${ext}`, blob); toast(`Video saved to your Downloads folder as ${ext.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB.${blurWanted() ? ' It was recorded as the cut played, so it has no motion blur.' : ''}`, 6000); } // this browser cannot draw the video frame by frame
+    if (blob.size) OUT.save(outName('previs', ext), blob).then((f) => videoDone([{ ...stamped(f, `the previs, ${cutWords()}`), secs: cutRuntime(), W: r.W, H: r.H }], blurWanted() ? 'It was recorded as the cut played, so it has no motion blur.' : '')); // this browser cannot draw the video frame by frame
     else toast('Nothing was recorded.');
     r.resolve(blob);
   };
@@ -19283,13 +20528,14 @@ async function capturePlan(type = 'image/jpeg') {
   }
   return url;
 }
+const picBlob = async (dataUrl) => (await fetch(dataUrl)).blob();
 async function savePlanPng() {
   if (!RT.size) return toast('Load the scan first.');
   if (planBusy) return;
   toast('Drawing the floor plan…', 5000);
+  await OUT.ready();
   const url = await capturePlan('image/png'); if (!url) return;
-  download(`${fileSafe(S().name)} floor plan.png`, await (await fetch(url)).blob());
-  toast('Floor plan saved to your Downloads folder.', 4000);
+  await sendOut(outName('floor plan', 'png'), await picBlob(url), 'image/png', 'Floor plan');
 }
 function kitList() {
   const m = new Map();
@@ -19365,10 +20611,155 @@ function layTrack(shot) {
   }
 }
 
+// ---------- the bar over the view: move, rotate, scale, and what snaps ----------
+// Laid out as Unreal's is. It is there while something that can be moved is selected. Everything on it has a word or a
+// tip, and nothing snaps until it is switched on here.
+Object.assign(IT.gizmoSet, ui.gizmo || {});
+IT.gizmo.mode = ui.gizmoMode === 'turn' ? 'turn' : 'move';
+const gizBar = h('div', { id: 'gizbar', role: 'toolbar', 'aria-label': 'Move, rotate and scale', hidden: true }), gizRead = h('div', { id: 'gizread', 'aria-hidden': 'true', hidden: true }, h('b'), h('span'));
+stage.append(gizBar, gizRead);
+const GRID_M = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5], GRID_FT = [1 / 12, 0.25, 0.5, 1, 2, 5, 10].map((v) => v * 0.3048), ANGLES = [1, 5, 10, 15, 30, 45, 90], SIZES = [0.1, 0.25, 0.5];
+const gridWord = (v) => (S().units === 'ft' ? (v < 0.3 ? `${Math.round(v / 0.0254)} in` : `${+(v / 0.3048).toFixed(1)} ft`) : v < 1 ? `${Math.round(v * 100)} cm` : `${v} m`);
+function setGizmo(o) { Object.assign(IT.gizmoSet, o); ui.gizmo = { ...IT.gizmoSet }; saveUi(); setupGizmo(); renderGizmoBar(); }
+function gizmoMode(m) {
+  const held = IT.gizmoHeld(); if (!held) return;
+  if (m === 'size' && !held.can.size) return toast('Only your own 3D models can be resized here. Everything else is its real size: change it in the panel on the right.', 4500);
+  if (m === 'turn' && !held.can.turn) return toast('This one has nothing to turn.', 2500);
+  IT.gizmo.mode = m; if (m !== 'size') { ui.gizmoMode = m; saveUi(); } renderGizmoBar(); invalidate();
+}
+function dropGround() { const d = IT.dropToGround(); if (d == null) return toast('There is no floor under it in the scan.', 3000); toast(Math.abs(d) < 0.005 ? 'It is on the ground already.' : `${d > 0 ? 'Down' : 'Up'} ${fmtLen(Math.abs(d))}, onto the ground.`, 2500); }
+let gizSig = '';
+function renderGizmoBar() {
+  const held = !U.cutOpen && !U.recording && !U.pbPreview ? IT.gizmoHeld() : null, s = IT.gizmoSet, sig = held ? JSON.stringify([held.mode, held.can, held.t, IT.canGround(), s, S().units, !!activeShot()]) : '';
+  if (sig === gizSig) return; gizSig = sig; gizBar.hidden = !held; if (!held) return;
+  const b = (ic, label, on, go, title, cls = '') => h('button', { class: `gb${on ? ' on' : ''} ${cls}`, 'aria-pressed': on == null ? null : String(!!on), title, 'aria-label': label, onclick: go }, icon(ic), h('span', { class: 'lb' }, label));
+  const mode = (m, ic, name, key, tip, can = true) => b(ic, name, held.mode === m, () => gizmoMode(m), `${name} (${key}). ${tip}`, can ? '' : 'off');
+  const step = (ic, name, on, word, list, words, put, tip) => h('div', { class: 'gsplit' + (on ? ' on' : '') }, b(ic, name, on, () => put({ on: !on }), `${tip} ${on ? 'On' : 'Off'}: click to turn it ${on ? 'off' : 'on'}. Hold Ctrl in a drag to do the opposite for a moment`),
+    h('button', { class: 'gb gv', title: `${name}: how far each step is`, 'data-menu': 'giz' + ic, onclick: (e) => { const a = e.currentTarget; if (menu.close) return closeMenu(); menu(a, (m) => { for (const v of list) mitem(m, words(v), () => put({ on: true, v }), Math.abs(v - word) < 1e-6 ? 'check' : null); mitem(m, 'Off', () => put({ on: false }), on ? null : 'check'); }); } }, words(word), icon('down')));
+  const grid = S().units === 'ft' ? GRID_FT : GRID_M;
+  gizBar.replaceChildren(...[
+    h('div', { class: 'gg' }, mode('move', 'move', 'Move', 'W', 'Drag an arrow, a square between two arrows, or the ball in the middle'), mode('turn', 'rotate', 'Rotate', 'E', 'Drag an arc to turn it', held.can.turn), mode('size', 'scale', 'Scale', 'R', held.can.size ? 'Drag to make it bigger or smaller' : 'For your own 3D models only: everything else is its real size', held.can.size)),
+    h('div', { class: 'gg' }, b(s.space === 'local' ? 'box' : 'globe', s.space === 'local' ? 'Local' : 'World', null, () => setGizmo({ space: s.space === 'local' ? 'world' : 'local' }), s.space === 'local' ? 'Local: the arrows follow the way it faces. Click for World' : 'World: the arrows follow the scan. Click for Local, the way it faces')),
+    h('div', { class: 'gg' },
+      step('grid', 'Grid', s.gridOn, s.grid, grid, gridWord, (o) => setGizmo({ gridOn: o.on, ...(o.v ? { grid: o.v } : {}) }), 'Move in even steps.'),
+      step('angle', 'Angle', s.angleOn, s.angle, ANGLES, (v) => `${v}°`, (o) => setGizmo({ angleOn: o.on, ...(o.v ? { angle: o.v } : {}) }), 'Turn in even steps.'),
+      held.can.size ? step('scale', 'Size', s.scaleOn, s.scale, SIZES, (v) => `${v}×`, (o) => setGizmo({ scaleOn: o.on, ...(o.v ? { scale: o.v } : {}) }), 'Resize in even steps.') : null),
+    IT.canGround() ? h('div', { class: 'gg' },
+      b('ground', 'Snap to ground', s.ground, () => { setGizmo({ ground: !s.ground }); }, `Snap to ground: ${s.ground ? 'on. It stays standing on the floor as you move it, up ramps and steps. Click to turn it off' : 'off. It goes exactly where you drag it. Click to keep it standing on the floor as it moves'}`),
+      b('drop', 'Drop to ground', null, dropGround, `Put it down on the ground under it, once${activeShot() ? '' : ' (End)'}`)) : null].filter(Boolean));
+}
+// The numbers of the drag, beside the handles.
+IT.gizmoHooks.readout = (o) => { gizRead.hidden = !o; if (!o) return; gizRead.className = o.axis ? 'r' + o.axis : ''; const [a, c] = gizRead.children; if (a.textContent !== o.big) a.textContent = o.big; if (c.textContent !== o.small) c.textContent = o.small; };
+function placeRead() { if (gizRead.hidden) return; const m = IT.gizmo.middle(); if (!m) return; gizRead.style.transform = `translate(${Math.round(clamp(m.x + 26, 8, view.w - 190))}px, ${Math.round(clamp(m.y + 22, 8, view.h - 60))}px)`; }
+IT.gizmoHooks.duplicate = () => { const t = U.t, shot = U.sel && U.sel.t === 'shot'; duplicateSel({ here: true }); if (shot && U.t !== t) { U.t = t; refresh(); } }; // the playhead stays: the copy goes from where the camera is now
+IT.gizmoHooks.undup = (id, t, from) => { A.S[t + 's'] = A.S[t + 's'].filter((x) => x.id !== id); if (t === 'shot') for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => w.shot !== id); U.sel = { t, id: from }; };
+
+// ---------- measuring ----------
+// Distance, Height, or a path with its area (measure.js). The number shows while the pointer moves, before the second
+// click. An end put on a person, a thing or a camera stays with it. Shift, or Straight, keeps it level or straight up.
+const MD = IT.measuring; MD.on = []; MD.straight = false; MD.kind = MS.KINDS.some((k) => k.id === ui.measKind) ? ui.measKind : 'line';
+IT.measShow.on = ui.measShow !== false;
+let measAsk = null, measNext = 0; // where the pointer last was, and when it may be looked up again
+const measBarEl = h('div', { id: 'measbar', class: 'viewbar', role: 'toolbar', 'aria-label': 'Measure', hidden: true }); stage.append(measBarEl);
+const measHint = () => { const k = MS.kindInfo(MD.kind), n = MD.pts.length; return k.hint[Math.min(n, k.hint.length - 1)]; };
+function measWords() { const el = $('#hint'); if (U.tool !== 'measure') return; el.hidden = false; el.textContent = measHint(); }
+function measClear() { measAsk = null; MD.pts = []; MD.on = []; MD.hover = null; MD.words = ''; invalidate(); }
+function measKind(k) { MD.kind = k; ui.measKind = k; saveUi(); measClear(); renderMeasBar(); measWords(); if (U.tool !== 'measure') setTool('measure'); }
+function renderMeasBar() {
+  canvas.classList.toggle('naming', U.tool === 'measure' && MD.kind !== 'path'); // the names of people, things and cameras can be clicked then
+  const on = U.tool === 'measure' && RT.size > 0; measBarEl.hidden = !on; if (!on) return;
+  const b = (ic, label, is, go, title) => h('button', { class: 'gb' + (is ? ' on' : ''), 'aria-pressed': is == null ? null : String(!!is), title, 'aria-label': label, onclick: go }, ic ? icon(ic) : null, h('span', { class: 'lb' }, label));
+  measBarEl.replaceChildren(
+    h('div', { class: 'gg' }, MS.KINDS.map((k) => b(k.icon, k.name, MD.kind === k.id, () => measKind(k.id), k.tip))),
+    h('div', { class: 'gg' }, b('ground', 'Straight', MD.straight, () => { MD.straight = !MD.straight; renderMeasBar(); }, 'Keeps the line level, or straight up, whichever is nearer. Holding Shift does the same')),
+    h('div', { class: 'gg' }, b(null, S().units === 'ft' ? 'Feet' : 'Metres', null, () => { S().units = S().units === 'ft' ? 'm' : 'ft'; commit(); refresh(); renderMeasBar(); }, 'Metres or feet and inches, for the whole project')),
+    h('div', { class: 'gg' }, b('check', 'Done', null, () => setTool('select'), 'Stop measuring (Esc)')));
+}
+// What is under the pointer: a person, a thing or a rig if it is nearer than the scan, else the scan. quick: while the
+// pointer moves, from a sample of the scan; a click asks all of it.
+function measUnder(e, quick) {
+  const it = IT.pickItem(e.clientX, e.clientY), hit = VW.pickAt(e.clientX, e.clientY, { precise: !quick, beside: quick ? 4 : 12 });
+  if (it && (!hit || it.distance <= hit.distance + 0.05)) return { p: it.point, on: { t: it.t, id: it.id } };
+  return hit ? { p: hit.point.clone(), on: null } : null;
+}
+const straightNow = (e) => MD.straight || !!(e && e.shiftKey);
+// How high something is off the floor under it; or, clicked on the floor itself, how much room there is above it.
+function measHeight(p) {
+  const near = VW.floorNear(p.x, p.z, p.y);
+  if (near != null && Math.abs(near - p.y) < 0.12) { const up = VW.castRay(new THREE.Vector3(p.x, near + 0.25, p.z), new THREE.Vector3(0, 1, 0), { far: 200 }); return up ? { a: new THREE.Vector3(p.x, near, p.z), b: up.point.clone().setX(p.x).setZ(p.z) } : null; }
+  const g = VW.groundBelow(p.clone()); return g == null ? null : { a: new THREE.Vector3(p.x, g, p.z), b: p.clone() };
+}
+function measKeep(m) { // made: kept, selected, and ready for the next one
+  S().measures.push(m); measClear(); commit(); select('measure', m.id); measWords();
+}
+function measTake(w, e) { // a point, from a click on the view or on a name in it
+  const kind = MD.kind; let p = w.p.clone();
+  if (kind === 'height') { const r = measHeight(p); if (!r) return toast('Nothing above or below that spot to measure to.', 3000); return measKeep({ id: uid(), name: nextName(S().measures, 'Height'), kind, a: r.a.toArray(), b: r.b.toArray() }); }
+  if (MD.pts.length && straightNow(e)) p = MS.straighten(MD.pts[MD.pts.length - 1], p);
+  if (kind === 'path') {
+    if (MD.pts.length > 2 && e && nearPx(MD.pts[0], e, 16)) return measPath(true);
+    MD.pts.push(p); MD.hover = null; measWords(); invalidate(); renderFoot(); return;
+  }
+  MD.on.push(w.on && !(MD.pts.length && straightNow(e)) ? { ...w.on, off: MS.offsetFrom(w.on.t, w.on.id, p) } : null); MD.pts.push(p); MD.hover = null; measWords(); invalidate(); renderFoot();
+  if (MD.pts.length < 2) return;
+  const [a, b] = MD.pts, m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: b.toArray() }, on = {}; if (MD.on[0]) on.a = MD.on[0]; if (MD.on[1]) on.b = MD.on[1]; if (on.a || on.b) m.on = on;
+  if (on.a && on.b && on.a.t === on.b.t && on.a.id === on.b.id) delete m.on; // both on the same thing: its own size
+  measKeep(m);
+}
+function measPath(closed) { // Enter, a double click, or a click on the first point
+  if (MD.pts.length < 2) return measClear();
+  const p = MD.pts.map((v) => v.toArray()); measKeep({ id: uid(), name: nextName(S().measures, closed ? 'Area' : 'Path'), kind: 'path', a: p[0], b: p[p.length - 1], pts: p, ...(closed ? { closed: true } : {}) });
+}
+const nearPx = (v, e, px) => { const r = canvas.getBoundingClientRect(), q = v.clone().project(cam); return q.z < 1 && Math.hypot(r.left + (q.x * 0.5 + 0.5) * r.width - e.clientX, r.top + (-q.y * 0.5 + 0.5) * r.height - e.clientY) < px; };
+// While the pointer moves: the line to where it is, as often as this computer can look into the scan without the view waiting for it.
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (U.tool === 'measure') { if (!e.buttons) measAsk = e; } else if (U.sel && U.sel.t === 'measure' && !e.buttons) { const g = !!IT.measEndAt(e.clientX, e.clientY); if (g !== !!measHot) { measHot = g; canvas.style.cursor = g ? 'grab' : ''; } } });
+canvas.addEventListener('pointerleave', () => { measAsk = null; if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } });
+let measHot = false;
+function measFollow() { // every frame
+  if (!measAsk || U.tool !== 'measure') return; const now = performance.now(); if (now < measNext || VW.inMotion()) return;
+  const e = measAsk; measAsk = null; const w = measUnder(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400);
+  if (!w) { if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } return; }
+  let p = w.p; if (MD.pts.length && straightNow(e)) p = MS.straighten(MD.pts[MD.pts.length - 1], p);
+  MD.hover = p; MD.words = ''; if (!MD.pts.length) { const g = VW.floorNear(p.x, p.z, p.y), f = g != null && Math.abs(g - p.y) < 0.12 ? 0 : (() => { const q = VW.floorBelow(p.x, p.z, p.y - 0.05); return q == null ? null : p.y - q; })(); MD.words = w.on ? find(w.on.t, w.on.id).name : f == null ? '' : f === 0 ? 'Floor' : `${fmtLen(f)} up`; }
+  invalidate();
+}
+// The ends of the selected measurement are dragged to where they should be.
+function measGrab(e) {
+  if (!e || e.button > 0 || !(U.tool === 'select' || U.tool === 'measure') || MD.pts.length) return false;
+  const g = IT.measEndAt(e.clientX, e.clientY, e.pointerType === 'touch' ? 26 : 14); if (!g) return false;
+  const m = g.m, i = g.i, k = i === 0 ? 'a' : 'b', kind = MS.kindOf(m), was = JSON.stringify(m); let last = e, due = true, raf = 0, moved = false;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic press */ } canvas.style.cursor = 'grabbing';
+  const put = (quick) => {
+    const pts = MS.ptsOf(m), other = pts[kind === 'path' ? (i ? i - 1 : 1) : 1 - i]; let p = null, on = null;
+    if (kind === 'height') { // up and down its own line
+      const r = canvas.getBoundingClientRect(), o = cam.position, d = new THREE.Vector3(((last.clientX - r.left) / r.width) * 2 - 1, -((last.clientY - r.top) / r.height) * 2 + 1, 0.5).unproject(cam).sub(o).normalize(), w = pts[i].clone().sub(o), den = 1 - d.y * d.y; if (den < 1e-3) return;
+      p = pts[i].clone(); p.y += (d.y * w.dot(d) - w.y) / den;
+    } else { const w = measUnder(last, quick); if (!w) return; p = straightNow(last) && other ? MS.straighten(other, w.p) : w.p.clone(); on = straightNow(last) ? null : w.on; }
+    if (kind === 'path') { m.pts[i] = p.toArray(); m.a = m.pts[0]; m.b = m.pts[m.pts.length - 1]; }
+    else { m[k] = p.toArray(); if (m.on) { delete m.on[k]; if (!m.on.a && !m.on.b) delete m.on; } if (on && kind === 'line') m.on = { ...(m.on || {}), [k]: { ...on, off: MS.offsetFrom(on.t, on.id, p) } }; }
+    for (const f of inspLive) f(); invalidate();
+  };
+  const step = () => { raf = 0; if (!due) return; due = false; const t = performance.now(); put(true); measNext = performance.now() + (performance.now() - t) * 3; };
+  const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; last = ev; if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return; moved = true; due = true; if (!raf && performance.now() >= measNext) raf = requestAnimationFrame(step); };
+  const up = (ev) => {
+    if (ev.pointerId !== e.pointerId) return; for (const [n, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) canvas.removeEventListener(n, f); cancelAnimationFrame(raf); canvas.style.cursor = ''; if (!moved && ev.type === 'pointerup') { if (U.tool === 'measure') measTake({ p: MS.ptsOf(m)[i], on: (m.on && m.on[k]) || null }, ev); return; } // only clicked: the next one begins at that very point
+    if (ev.type === 'pointercancel') { for (const x of Object.keys(m)) delete m[x]; Object.assign(m, JSON.parse(was)); } else if (moved) { last = ev; put(false); }
+    commit(); renderLeft(); renderRight(); invalidate();
+  };
+  canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  return true;
+}
+const copyText = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { const a = h('textarea', { style: { position: 'fixed', opacity: 0 } }); a.value = t; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed */ } a.remove(); return ok; } };
+async function measCopy(list) { toast(await copyText(list.map(MS.inWords).join('\n')) ? (list.length > 1 ? `${list.length} measurements copied. Paste them anywhere.` : 'Copied. Paste it anywhere.') : 'This browser would not copy it.', 2500); }
+
 // ---------- overlays ----------
+function timeLeft() { // from how long it took so far
+  const k = U.recProgress || 0, s = k ? ((performance.now() - U.recFrom) / 1000 / k) * (1 - k) : 0;
+  return s < 50 ? `about ${Math.max(5, Math.ceil(s / 5) * 5)} seconds left` : `about ${pl(Math.max(1, Math.round(s / 60)), 'minute')} left`;
+}
 function renderViewTag() {
   const el = $('#viewTag'), shot = lookShot(), kids = [];
-  if (U.recording) { const pct = Math.round((U.recProgress || 0) * 100), off = rec && rec.offline; kids.push(h('span', { class: 'vtag live' }, h('i', { class: 'dot' }), h('b', null, off ? `Making the video  ${pct}%` : 'Recording the video'), off ? h('i', { class: 'meter' }, h('i', { style: { width: pct + '%' } })) : null)); }
+  if (U.recording) { const pct = Math.round((U.recProgress || 0) * 100), off = rec && rec.offline; kids.push(h('span', { class: 'vtag live' }, h('i', { class: 'dot' }), h('b', null, off ? `Making ${rec.what || 'the video'}  ${pct}%` : 'Recording the video'), off ? h('i', { class: 'meter' }, h('i', { style: { width: pct + '%' } })) : null, off && pct >= 3 ? h('span', null, timeLeft()) : null)); }
   else if (U.cutOpen) {
     const f = framingNow(), b = cutBlur.job;
     if (f) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Drawing the cards'), h('span', null, `${Math.min(f.of, f.n + 1)} of ${f.of}`)));
@@ -19377,8 +20768,7 @@ function renderViewTag() {
   else if (U.plan && !shot) kids.push(h('span', { class: 'vtag' }, h('b', null, 'Plan')),
     // the same Cut away the roof setting as in the Scene panel: one switch, one height
     h('button', { class: 'btn' + (S().look.roofOn !== false ? ' on' : ''), title: 'Cut away the roof so you can see inside. Its height is under Roof in the panel on the right, with nothing selected', onclick: () => { S().look.roofOn = S().look.roofOn === false; commit(); refresh(); } }, S().look.roofOn !== false ? `Roof off at ${fmtLen(VW.roofHeight(), undefined, 1)}${(U.planLevel ?? VW.planFloor()) - VW.planFloor() > 1.2 ? ', upper level' : ''}` : 'Roof on'));
-  // The handle on the selected thing shows its arrows (move) and its ring (turn) together, so there is no mode to pick here.
-  el.replaceChildren(...kids);
+  el.replaceChildren(...kids); renderGizmoBar();
 }
 // The Plan's scale bar, bottom left: a round length (1, 2 or 5 times a power of ten; feet and inches when Units are feet)
 // about 80 to 160 pixels long. The plan camera looks straight down, so at the floor of the level the plan is of, one
@@ -19438,7 +20828,7 @@ function updateBurn() {
 }
 // ---------- footer: where you stand, and the one thing to do next ----------
 let statusT = 0, statEls = null, footSig = '';
-const TOOL_WORDS = { note: 'Adding a note: click the spot it is about.', measure: 'Measuring: click two points. Esc when you are done.', focus: 'Setting the focus: click what should be sharp.', aimpick: 'Click what the camera should stay on.', path: 'Drawing a path: click the floor, point by point.', scalepick: 'Setting the scale: click two points whose real distance you know.' };
+const TOOL_WORDS = { note: 'Adding a note: click the spot it is about.', measure: 'Measuring. The number shows as you move; click to keep it. Esc when you are done.', focus: 'Setting the focus: click what should be sharp.', aimpick: 'Click what the camera should stay on.', path: 'Drawing a path: click the floor, point by point.', scalepick: 'Setting the scale: click two points whose real distance you know.' };
 const ADD_TIP = 'Saves the view you are standing in as a camera (C). Then pick its rig (tripod, dolly, crane and more) under Camera on, or start from the Library (L).';
 // One click makes a camera of the view you are in. From the plan there is no such view, so the rig picker opens instead.
 const addCamAct = (act, cls) => (U.plan ? act('Add a camera', cameraMenu, cls, 'Pick a rig, then click where it stands') : act('Add a camera here', newShot, cls, ADD_TIP));
@@ -19446,7 +20836,7 @@ function cancelPick() { if (!U.pbPick) return; const back = U.pbPick.open; U.pbP
 function footState() {
   const s = S(), shot = lookShot();
   const act = (label, fn, cls = '', title = '', off = false) => ({ label, fn, cls, title, off });
-  if (U.recording) return { dot: 'live', msg: 'Making the video. Keep this tab in front until it is done.', acts: [act('Cancel', () => { U.stopRec = true; }, '', 'Stop, and save nothing (Esc)')] };
+  if (U.recording) return { dot: 'live', msg: `Making ${(rec && rec.what) || 'the video'}. Keep this tab in front until it is done.`, acts: [act('Cancel', () => { U.stopRec = true; }, '', 'Stop, and save nothing (Esc)')] };
   if (planBusy || sheetBusy) return { dot: 'go', msg: planBusy ? 'Drawing the floor plan…' : 'Getting the shot list ready…', acts: [] }; // hands off: the view is borrowed
   if (VW.loadState.active) return { dot: 'go', msg: 'Loading the scan. A big one can take a minute or two.', acts: [] };
   if (U.pbPick) return { dot: 'go', msg: U.pbPick.car ? 'Click the vehicle to build on.' : 'Click the character this shot is for.', acts: [act('Cancel', cancelPick, '', 'Back to the Playbook (Esc)')] };
@@ -19460,14 +20850,14 @@ function footState() {
     const n = cutShots().length, fr = framingNow(), id = fr ? fr.look : U.look;
     return { dot: n ? 'ok' : '', msg: !n ? 'No shots in the cut yet.' : U.cutPlaying ? 'Playing the cut.' : 'Space plays the cut. Drag the timeline to scrub. Drag a card to move it in the cut, double-click it to edit the shot.',
       acts: [id && find('shot', id) ? act('Edit this shot', () => { const f = framingNow(), cur = f ? f.look : U.look; if (cur) closeCut(cur); }, '', 'Back to the Scene, looking through this shot (Enter)') : null,
-        act('Export video', exportCut, 'pri', `Render the cut to an MP4 video${blurWanted() && window.VideoEncoder && VW.blur.can() ? ', with each shot\'s motion blur' : ''}`, !n || !RT.size)] };
+        act('Export video', () => exportCut(), 'pri', `Render the cut to an MP4 video${blurWanted() && window.VideoEncoder && VW.blur.can() ? ', with each shot\'s motion blur' : ''}`, !n || !RT.size)] };
   }
   if (!RT.size) return { dot: '', msg: s.scans.length ? 'Load the scan to carry on.' : 'Add a scan to begin.', acts: [] };
   if (shot) return { dot: 'live', msg: U.lock ? `Looking through ${shot.name}. The framing is locked.` : `Looking through ${shot.name}. Move as usual to reframe it.`,
     acts: [act(U.lock ? 'Unlock framing' : 'Lock framing', () => { U.lock = !U.lock; renderFoot(); renderRight(); }, U.lock ? 'on' : '', U.lock ? 'Moving around moves the camera again' : 'Moving around the view leaves this camera where it is'),
       act('Save frame', saveFramePng, '', 'Save what this camera sees as a PNG'), act('Exit camera', exitLook, 'pri', 'Back to the free view (Esc)')] };
   const sel = U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null;
-  if (sel) return { dot: 'ok', msg: `${sel.name} is selected. Drag its handle to move it.`,
+  if (sel) return { dot: 'ok', msg: `${sel.name} is selected. Drag its arrows to move it, or turn it with Rotate, over the view.`,
     acts: [addCamAct(act, ''), act('Look through', () => { const x = U.sel && U.sel.t === 'shot' ? find('shot', U.sel.id) : null; if (x) enterLook(x.id); }, 'pri', 'See what this camera sees (Enter)')] };
   const msg = U.plan ? 'Plan: the scene from straight above. Drag to slide it, scroll to zoom.' : s.shots.length ? 'W A S D to move, drag to look, double-click to travel there.' : 'Scan loaded. Move around with W A S D and drag to look, then add your first camera.';
   return { dot: 'ok', msg, acts: [addCamAct(act, 'pri')] };
@@ -19548,7 +20938,7 @@ function showHelp() {
   const G = [
     ['Getting around', [['W A S D', 'Move'], ['Q  E', 'Down, up'], ['Drag', 'Look around'], ['Right-drag or Shift-drag', 'Slide sideways and up'], ['Alt-drag', 'Orbit the point under the pointer'], ['Scroll', 'Push in and out'], ['Shift, Alt', 'Faster, slower'], ['[  ]', 'Change speed'], ['Double-click the scan', 'Travel to that spot'], ['P', 'Plan: the scene from above'], ['F', 'Go to the selected item'], ['H', 'Hide or show the panels']]],
     ['Cameras', [['C', 'Save the view you are in as a camera'], ['Click a camera, person or item', 'Select it'], ['Double-click a camera', 'Look through it'], ['Enter', 'Look through the selected camera'], ['Esc', 'Step out of the camera, or cancel a tool'], [',  .', 'Previous, next shot'], [`${MOD} + scroll`, 'Zoom the lens, while in a camera'], ['Alt + scroll', 'Pull focus, while in a camera'], ['F, or double-click the subject', 'Focus on it, while in a camera'], ['G', 'Frame guides: off, thirds, centre, golden, diagonals']]],
-    ['Tools', [['V', 'Look around and select'], ['L', 'Library'], ['T', 'Playbook: pick a technique, or type the shot you want'], ['N', 'Note'], ['M', 'Measure'], ['Delete', 'Delete the selected item'], [`${MOD} + D`, 'Duplicate it'], [`${MOD} + Z`, 'Undo'], [`${MOD} + Shift + Z`, 'Redo'], [`${MOD} + S`, 'Save the project file']]],
+    ['Tools', [['V', 'Look around and select'], ['L', 'Library'], ['T', 'Playbook: pick a technique, or type the shot you want'], ['N', 'Note'], ['M', 'Measure: a distance, a height, or a path and its area. Shift keeps it straight, Backspace takes back a point'], ['W  E  R', 'With something selected, a tap: Move, Rotate, Scale (or 1, 2, 3). Held, W and E still fly'], ['Alt-drag an arrow', 'Drag a copy away'], ['Ctrl while dragging', 'Snap for a moment, or stop snapping'], ['End', 'Drop the selected item to the ground'], ['F', 'Go to the selected item'], ['Delete', 'Delete the selected item'], [`${MOD} + D`, 'Duplicate it'], [`${MOD} + Z`, 'Undo'], [`${MOD} + Shift + Z`, 'Redo'], [`${MOD} + S`, 'Save the project file']]],
     ['Timeline', [['K', 'Add a keyframe at the playhead'], ['Space', 'Play the shot'], ['←  →', 'Step one frame (Shift: jump to the next keyframe)'], ['Home  End', 'Start and end of the shot'], ['Double-click a row', 'Add a keyframe there'], ['Shift-click, or drag a box', 'Select several keyframes'], [`${MOD} + C  X  V`, 'Copy, cut and paste keyframes'], [`${MOD} + A`, 'Select every keyframe'], ['Alt + ←  →', 'Slide the selected keyframes one frame'], ['Right-click a keyframe', 'Smooth, linear or hold, copy, paste, delete'], ['Delete', 'Delete the selected keyframes']]],
     ['Cut', [['X', 'Open the Cut, and leave it'], ['Space', 'Play or pause'], ['←  →', 'Step a frame'], [',  .', 'Previous, next shot'], ['B', 'Board: every shot at once'], ['Enter', 'Edit the shot on the monitor']]],
   ];
@@ -19565,7 +20955,7 @@ function refresh() {
   sunSync();
   rebuildHelpers(); syncFx(); setupGizmo();
   renderTabs(); renderTools(); renderBarRight(); renderLeft(); renderRight(); renderSeq(); renderCut(); renderViewTag(); renderEmpty(); renderStatus();
-  invalidate();
+  invalidate(); scheduleThumb(900);
 }
 // ---------- redraws that would pull a control out from under the user ----------
 // A box's change fires on the press that leaves it, or in the middle of a Tab. Redrawing the panels right then
@@ -19686,13 +21076,24 @@ VW.viewerHooks.scansChanged = () => {
   else refresh();
 };
 VW.viewerHooks.error = (m) => toast(m, 12000);
-IT.gizmoHooks.changed = (end) => { for (const f of inspLive) f(); if (U.seqMode === 'curves') U.seqStale = true; seqTick(); if (end) { renderLeft(); renderRight(); renderSeq(); } };
+IT.gizmoHooks.changed = (end) => { if (end) for (const f of inspLive) f(); else inspFollow(); if (U.seqMode === 'curves') U.seqStale = true; seqTick(); if (end) { renderLeft(); renderRight(); renderSeq(); } };
 const handsOff = () => planBusy || sheetBusy || U.pbPreview || U.recording; // the view is borrowed: labels in it are not buttons
-IT.labelHooks.click = (w) => { if (!handsOff()) select(w.t, w.id); };
+const measSpot = (w) => { const it = find(w.t, w.id); return w.t === 'shot' ? IT.shotPosition(w.id).clone() : IT.livePos(it).clone().add(new THREE.Vector3(0, PR.catEntry(it.kind).isPerson ? PR.eyeHeight(it.p) : ((IT.propSize(it.id) || { y: 1 }).y) / 2, 0)); };
+IT.labelHooks.over = (w) => { if (handsOff() || U.tool !== 'measure' || !(w.t === 'prop' || w.t === 'shot') || MD.kind === 'path') return; measAsk = null; MD.hover = measSpot(w); MD.words = MD.pts.length ? '' : find(w.t, w.id).name; invalidate(); };
+IT.labelHooks.click = (w) => {
+  if (handsOff() || w.id === 'new') return;
+  if (U.tool === 'measure' && (w.t === 'prop' || w.t === 'shot') && MD.kind !== 'path') { // measured from or to them: a camera's lens, a person's eyes, the middle of a thing
+    return measTake({ p: measSpot(w), on: { t: w.t, id: w.id } });
+  }
+  select(w.t, w.id);
+};
 IT.labelHooks.dbl = (w) => { if (handsOff()) return; if (w.t === 'shot') enterLook(w.id); else { const it = find(w.t, w.id); if (it) flyTo(itemPos(w.t, it)); } };
 
 // ---------- navigation hooks ----------
-VW.navHooks.blocked = (e) => (e ? IT.gizmoAt(e) : IT.gizmoBusy()) || pathGrab(e);
+VW.navHooks.blocked = (e) => (e ? IT.gizmoAt(e) : IT.gizmoBusy()) || pathGrab(e) || measGrab(e);
+VW.navHooks.dragging = () => IT.gizmo.busy; // the keys wait until it is let go
+VW.navHooks.tapped = () => !!IT.gizmoHeld(); // W and E mean Move and Rotate when tapped with something selected, as in Unreal
+VW.navHooks.tap = (code) => gizmoMode(code === 'KeyW' ? 'move' : 'turn');
 VW.navHooks.moved = absorbNav;
 hooks.settle = VW.endMove;
 VW.navHooks.moveEnd = () => {
@@ -19732,6 +21133,7 @@ VW.navHooks.click = (e) => {
     if (shot) { setFocus(shot, d); toast(`Focus pulled to ${fmtLen(d)}`); }
     setTool('select'); refresh(); return;
   }
+  if (tool === 'measure') { const w = measUnder(e, false); return w ? measTake(w, e) : toast('Nothing there. Click on the scan.'); }
   const hit = VW.pickAt(e.clientX, e.clientY);
   if (!hit) return toast('Nothing there. Click on the scan.');
   if (tool === 'path') {
@@ -19742,14 +21144,6 @@ VW.navHooks.click = (e) => {
   else if (tool === 'rig') { if (newRigShot(U.placeRig.type, onFloor(hit.point), U.placeRig.variant)) setTool('select'); } // a miss keeps the tool, to try again
   else if (tool === 'aimpick') { const sh = activeShot(); if (sh) { sh.aim = { mode: 'target', target: hit.point.toArray() }; delete sh.tracks.pan; delete sh.tracks.tilt; commit(); scheduleThumb(600); } setTool('select'); refresh(); }
   else if (tool === 'scalepick') scalePick(hit.point); // the scan's scale from a known distance
-  else if (tool === 'measure') {
-    const a = IT.getPendingA();
-    if (!a) { IT.setPendingA(hit.point); $('#hint').textContent = 'Click the second point'; }
-    else {
-      const m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: hit.point.toArray() };
-      S().measures.push(m); IT.setPendingA(null); commit(); select('measure', m.id); $('#hint').textContent = 'Click the first point';
-    }
-  }
 };
 VW.navHooks.dblclick = (e) => {
   if (U.tool === 'path') { // double-click lands the last point and finishes
@@ -19757,6 +21151,7 @@ VW.navHooks.dblclick = (e) => {
     if (p && p.length > 2 && Math.hypot(p[p.length - 1][0] - p[p.length - 2][0], p[p.length - 1][2] - p[p.length - 2][2]) < 0.25) p.pop();
     return setTool('select');
   }
+  if (U.tool === 'measure' && MD.kind === 'path' && MD.pts.length > 1) { const p = MD.pts, n = p.length; if (n > 2 && p[n - 1].distanceTo(p[n - 2]) < 0.15) p.pop(); return measPath(false); }
   if (U.tool !== 'select' || U.cutOpen || U.recording || U.pbPick) return;
   const { it, hit } = pickUnder(e), shot = lookShot();
   if (shot) { // inside a camera: focus on what was clicked
@@ -19804,14 +21199,15 @@ VW.frameHooks.pre = (dt) => {
   IT.updateRigs();
   IT.updatePeople();
   IT.syncGizmo();
+  measFollow(); // here, not after a picture is drawn: a view at rest draws none
 };
 VW.frameHooks.post = () => {
   if (U.recording) recFrame();
-  updateLabels();
+  updateLabels(); placeRead();
   if (U.look) updateBurn();
   updateScaleBar(); // the Plan's scale follows its zoom; out of the Plan it hides
   const now = performance.now();
-  if (now - statusT > 250) { statusT = now; renderStatus(); }
+  if (now - statusT > 250) { statusT = now; renderStatus(); renderGizmoBar(); } // the bar goes when whoever is selected sets off on a path
 };
 
 // ---------- keyboard ----------
@@ -19826,6 +21222,7 @@ window.addEventListener('keydown', (e) => {
     if (!typing && !mod && !e.altKey && e.key && e.key.length === 1 && e.key !== ' ') { const q = $('#modal input[type=search]'); if (q) q.focus(); }
     return;
   }
+  if (IT.gizmo.busy) { if (e.code === 'Escape' || (mod && e.code === 'KeyZ')) { e.preventDefault(); IT.gizmo.cancel(); } else if (!mod) e.preventDefault(); return; } // in the middle of a drag only Esc means anything: it puts the thing back
   if (U.recording) { if (e.code === 'Escape') U.stopRec = true; if (e.code === 'Space' || (mod && /^Key[ZYSDA]$/.test(e.code))) e.preventDefault(); return; } // only Cancel while the video is made
   if (U.pbPreview || planBusy || sheetBusy || frameBusy) { if (mod || e.code === 'Space') e.preventDefault(); return; } // a Playbook picture, the floor plan, the shot list or a saved frame has the view: a moment
   if (mod && (e.code === 'KeyZ' || e.code === 'KeyY')) { e.preventDefault(); if (typing) t.blur(); const back = e.code === 'KeyZ' && !e.shiftKey; if (!(back ? undo() : redo())) toast(back ? 'Nothing to undo.' : 'Nothing to redo.', 1500); return; }
@@ -19843,6 +21240,7 @@ window.addEventListener('keydown', (e) => {
     if (U.pbPick) return cancelPick();
     if (U.cutPlaying) return stopCut();
     if (U.cutOpen) return closeCut();
+    if (U.tool === 'measure' && MD.pts.length) { measClear(); measWords(); return renderFoot(); } // first the one being made, then the tool
     if (U.tool !== 'select') return setTool('select');
     if (U.keySel) { U.keySel = null; return renderSeq(); }
     if (U.look) return exitLook();
@@ -19887,9 +21285,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyH': toggleClean(); break;
     case 'KeyG': cycleGuide(); break; // the shot's frame guides: off, thirds, centre, golden, diagonals
     case 'KeyK': { const s = activeShot(); if (s) keyAllHere(s); else toast('Select a camera first. Then K adds a keyframe at the playhead.', 3500); break; }
-    case 'Enter': { if (U.tool === 'path') { setTool('select'); break; } const s = activeShot(); if (s && !U.look) enterLook(s.id); break; }
+    case 'Enter': { if (U.tool === 'path') { setTool('select'); break; } if (U.tool === 'measure') { if (MD.kind === 'path' && MD.pts.length > 1) measPath(false); else setTool('select'); break; } const s = activeShot(); if (s && !U.look) enterLook(s.id); break; }
     case 'Home': { const s = activeShot(); if (s) { e.preventDefault(); setTime(s, 0); } break; }
-    case 'End': { const s = activeShot(); if (s) { e.preventDefault(); setTime(s, s.dur); } break; }
+    case 'End': { const s = activeShot(); if (s) { e.preventDefault(); setTime(s, s.dur); } else if (IT.gizmoHeld() && IT.canGround()) { e.preventDefault(); dropGround(); } break; } // with no timeline open: down onto the ground, as in Unreal
     case 'ArrowLeft': case 'ArrowRight': { // step a frame, or jump between keyframes with Shift
       const s = activeShot(); if (!s) break; e.preventDefault();
       const tt = tSec(s), dir = e.code === 'ArrowRight' ? 1 : -1;
@@ -19903,7 +21301,9 @@ window.addEventListener('keydown', (e) => {
     }
     case 'KeyF': { if (U.look) { setTool(U.tool === 'focus' ? 'select' : 'focus'); break; } goToSel(); break; }
     case 'Space': e.preventDefault(); if (U.cutPlaying) stopCut(); else togglePlay(); break;
-    case 'Digit1': case 'Digit2': break; // were Move and Turn: the handle shows both now, so these do nothing
+    case 'Digit1': gizmoMode('move'); break;
+    case 'Digit2': gizmoMode('turn'); break;
+    case 'Digit3': case 'KeyR': gizmoMode('size'); break; // W and E, tapped, come from the view (navHooks.tap): held, they fly
     case 'BracketLeft': U.speed = clamp(U.speed / 1.3, 0.3, 30); renderStatus(); break;
     case 'BracketRight': U.speed = clamp(U.speed * 1.3, 0.3, 30); renderStatus(); break;
     case 'Comma': case 'Period': {
@@ -19913,6 +21313,7 @@ window.addEventListener('keydown', (e) => {
       enterLook(list[i < 0 ? 0 : n].id); break;
     }
     case 'Delete': case 'Backspace': {
+      if (U.tool === 'measure' && MD.pts.length) { MD.pts.pop(); MD.on.pop(); measWords(); invalidate(); break; } // step back one point
       const s = activeShot(), ed = U.tool === 'path' ? editWalk() : null;
       if (ed) { if (ed.w.pts.length > 1) { ed.w.pts.pop(); commit(); rebuildHelpers(); for (const f of inspLive) f(); renderSeq(); } } // step back one point of the path
       else if (s && selKeys(s).length) deleteKeys(s, selKeys(s));
@@ -20611,8 +22012,8 @@ async function exportAllProjects() {
     for (const id of modelIds(r.data)) if (!models[id]) { const b = await dbGet('assets', id); if (b) models[id] = { b64: await b64of(b) }; else missing++; }
   }
   const nm = Object.keys(models).length;
-  download(`TechVis projects ${new Date().toISOString().slice(0, 10)}.techvis-projects.json`, new Blob([JSON.stringify({ format: BUNDLE, version: 1, made: new Date().toISOString(), projects, models })], { type: 'application/json' }));
-  toast(`${pl(projects.length, 'project')}${nm ? ` and ${nm} 3D model${nm === 1 ? '' : 's'}` : ''} saved as one file. Where they go, choose File, Bring in projects, then this file. Scans are not in it: keep their files.${missing ? ` ${missing} model${missing === 1 ? ' was' : 's were'} not in this browser and ${missing === 1 ? 'is' : 'are'} not in the file.` : ''}`, 12000);
+  const f = await OUT.save(`TechVis projects ${new Date().toISOString().slice(0, 10)}.techvis-projects.json`, new Blob([JSON.stringify({ format: BUNDLE, version: 1, made: new Date().toISOString(), projects, models })], { type: 'application/json' }));
+  toast(`${pl(projects.length, 'project')}${nm ? ` and ${nm} 3D model${nm === 1 ? '' : 's'}` : ''} saved as one file ${OUT.whereWords(f)}. Where they go, choose File, Bring in projects, then this file. Scans are not in it: keep their files.${missing ? ` ${missing} model${missing === 1 ? ' was' : 's were'} not in this browser and ${missing === 1 ? 'is' : 'are'} not in the file.` : ''}`, 12000);
   return { projects: projects.length, models: nm };
 }
 // What chosen files hold: files of all projects, or single projects' files. Each project: { key, id, name, data, models, from }.
@@ -20845,7 +22246,7 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
     if (ol.clipOn != null && ol.roofOn == null) { A.S.look.roofOn = true; if (ol.clipOn && Number.isFinite(ol.clipY)) { A.S.look.roofAt = ol.clipY; A.S.look.roofH = clamp(ol.clipY, 0.5, 30); } }
     delete A.S.look.clipOn; delete A.S.look.clipY;
     if (!Number.isFinite(A.S.look.roofH)) A.S.look.roofH = 2.3;
-    A.T = thumbs && typeof thumbs === 'object' ? thumbs : {};
+    A.T = thumbs && typeof thumbs === 'object' ? thumbs : {}; thumbSig.clear(); thumbKept.clear(); for (const k of Object.keys(A.T)) thumbKept.add(k);
     // Tripods, dollies, jibs and sliders an older project placed as kit become camera rigs (shots.js kitToRigs), on the project
     // camera; a camera that took one gets a new picture.
     kit = SH.kitToRigs(A.S, (name) => ({ id: uid(), name, color: D.SHOT_COLORS[A.S.shots.length % D.SHOT_COLORS.length], ...projCam() }));
@@ -20858,7 +22259,7 @@ function openProject(raw, { silent, pid, rev, file, viewOnly } = {}) {
   }
   RT.clear();
   for (const sc of A.S.scans) { const i = old.findIndex((o) => sameLoaded(sc, o)); if (i >= 0) { RT.set(sc.id, old[i].rt); if (!sc.fp && old[i].rt.fp) sc.fp = old[i].rt.fp; old.splice(i, 1); } }
-  for (const o of old) { VW.scene.remove(o.rt.root); try { o.rt.mesh.dispose(); } catch { /* gone */ } }
+  for (const o of old) VW.freeScan(o.rt);
   if (v && Array.isArray(v.pos) && Array.isArray(v.quat)) { cam.position.fromArray(v.pos); cam.quaternion.fromArray(v.quat); U.speed = v.speed || 3; VW.applyQualityNow(); } // picture quality is this computer's (Settings), not the file's
   // where it is kept: a project from the store carries on where it is; one from a file goes into the store, as the newest
   // revision of the same project if the store has it
@@ -20879,7 +22280,7 @@ async function newProject() {
   if (!(await beforeLeaving('Start a new project?', 'Start new'))) return;
   const was = worthKeeping() ? S().name : '';
   resetSession();
-  for (const [, rt] of RT) { VW.scene.remove(rt.root); try { rt.mesh.dispose(); } catch { /* gone */ } }
+  for (const [, rt] of RT) VW.freeScan(rt);
   RT.clear(); A.S = blankProject(); for (const k of Object.keys(A.T)) delete A.T[k];
   store.pid = newPid(); store.rev = 0; store.adopt = false; store.newer = 0; store.fileAt = -1; store.base = null; presenceSay(true);
   VW.refreshStats(); resetHistory(); projHandle = null; store.savedAt = edits.n; store.extra = false; store.readOnly = false; setStoreState('idle'); refresh(); checkHandles();
@@ -20891,19 +22292,20 @@ async function newProject() {
 // that big would not fit the graphics card. The size stays within what the card can hold.
 const FRAME_PX = 3840;
 let frameBusy = false;
-async function saveFramePng() {
+async function saveFramePng(copy = false) {
   if (frameBusy || planBusy || sheetBusy || U.recording) return;
   if (U.cutOpen) { if (U.cutPlaying) { U.cutPlaying = false; U.playing = false; U.cutHold = false; U.cutHoldUntil = 0; renderCut(); } cutSettle(); } // the shot on the monitor, held still, not one the cards are being drawn from
   const shot = lookShot();
-  if (!shot) { const s = selected(); if (s && U.sel.t === 'shot' && RT.size) { enterLook(s.id); setTimeout(saveFramePng, 1200); return; } return toast('Look through a camera first.'); }
+  if (!shot) { const s = selected(); if (s && U.sel.t === 'shot' && RT.size) { enterLook(s.id); setTimeout(() => saveFramePng(copy), 1200); return; } return toast('Look through a camera first.'); }
   if (U.playing) { U.playing = false; renderSeq(); } // the frame on screen now is the one saved
   const tn = U.t, blurN = blurWanted() && VW.blur.can() ? BLUR_N.frame : 1; // motion blur: the Export dialog's check
   frameBusy = true; $('#app').classList.add('busy');
   let url = null;
+  if (copy !== true) await OUT.ready();
   try {
     applyView(); IT.updateRigs(); IT.updatePeople();
     const moving = blurN > 1 && movesIn(shutterTimes(shot, tn, blurN), tn);
-    toast(moving ? 'Saving the frame with its motion blur…' : 'Saving the frame…', 4000);
+    toast(`${copy === true ? 'Drawing' : 'Saving'} the frame${moving ? ' with its motion blur' : ''}…`, 4000);
     VW.holdView(() => true); // the frame is drawn here, the frame loop stands aside
     if (view.gate) { U.recRatio = 1; VW.cropGate(FRAME_PX); } // the scan's full detail, and only the frame drawn, at full size
     await VW.settleView(900); // the scan's detail catches up with the bigger picture
@@ -20914,8 +22316,9 @@ async function saveFramePng() {
     if (U.cutOpen) scheduleFrames(1500);
   }
   if (!url) return toast('The frame could not be saved. Try again.');
-  download(`${fileSafe(`${S().name} ${slated(shot)}`)}.png`, await (await fetch(url)).blob());
-  toast(`Frame of ${slated(shot)} saved to your Downloads folder.`, 3500);
+  const png = await picBlob(url);
+  if (copy === true) { if (await OUT.copyPicture(png)) return toast(`${slated(shot)} copied. Paste it into a message, a mail or a document.`, 4500); await sendOut(outName(slated(shot), 'png'), png, 'image/png', `This browser would not copy the picture, so the frame of ${slated(shot)} was`); return; }
+  await sendOut(outName(slated(shot), 'png'), png, 'image/png', `Frame of ${slated(shot)}`);
 }
 
 // ---------- shot list ----------
@@ -20951,11 +22354,14 @@ async function ensureThumbs() {
   if (!RT.size) return;
   // Every frame on the list the same width: one an older build drew narrower (from the Cut's cards) is drawn again.
   const wide = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = u; });
-  const need = []; for (const s of S().shots) if (!A.T[s.id] || (await wide(A.T[s.id])) !== THUMB_W) need.push(s);
+  const scene = sceneSig(); let need = []; for (const s of S().shots) if (!A.T[s.id] || (await wide(A.T[s.id])) !== THUMB_W || (thumbSig.has(s.id) && thumbSig.get(s.id) !== frameSig(s, scene))) need.push(s);
+  while (thumbBusy) await sleep(30);
+  thumbBusy = true; // on the side, without moving the view; only where that cannot be done is the view borrowed
+  try { for (const s of [...need]) { toast(`Drawing the frame for ${s.name}`, 4000); for (let i = 0; i < 100 && !VW.sideReady(); i++) await sleep(30); const url = await sideFrame(s, THUMB_W, () => false); if (url) { setThumb(s, url, frameSig(s, scene)); need = need.filter((x) => x !== s); } } } catch (err) { console.warn('Shot picture:', err); } finally { thumbBusy = false; saveLocal(); }
   if (!need.length) return;
   const wasPlan = U.plan; if (wasPlan) VW.enterPlan(false); // remember the walking view, not the plan's, and go back to the plan after
   const keep = { look: U.look, sel: U.sel, t: U.t, keepShot: U.keepShot, p: cam.position.clone(), q: cam.quaternion.clone() };
-  for (const s of need) { toast(`Drawing the frame for ${s.name}`, 4000); enterLook(s.id); await settle(1600); grabThumb(); }
+  for (const s of need) { toast(`Drawing the frame for ${s.name}`, 4000); enterLook(s.id); await settle(1600); const url = grabFrame(); if (url) setThumb(s, url, frameSig(s, scene)); }
   U.look = keep.look && find('shot', keep.look) ? keep.look : null; U.sel = keep.sel && find(keep.sel.t, keep.sel.id) ? keep.sel : null; U.keepShot = keep.keepShot; U.t = keep.t;
   if (!U.look) { cam.position.copy(keep.p); cam.quaternion.copy(keep.q); }
   refresh();
@@ -20999,18 +22405,21 @@ async function openSheet() {
       planUrl ? [h('h2', null, 'Floor plan'), h('img', { src: planUrl, alt: 'Floor plan', style: { width: '100%', borderRadius: '3px' } })] : null,
       kitList().length ? [h('h2', null, 'People and kit'), h('p', { class: 'sub' }, 'Needed: the most in use at once (setups are shot one after another; an A and a B camera together count as one setup). Shots left out of the cut are not counted.'), h('table', null, h('tr', null, ['Item', 'Needed', 'Used in', 'Fit'].map((x) => h('th', null, x))), kitList().map((k) => h('tr', null, [k.line, String(k.n), k.uses ? `${pl(k.uses, 'shot')}: ${k.on.join(', ')}` : '', k.noFit ? '' : !RT.size ? 'Not checked: scan not loaded' : k.bad ? `${k.bad} touching the scan` : 'Clear'].map((x) => h('td', null, x)))))] : null,
       s.notes.length ? [h('h2', null, 'Location notes'), h('table', null, h('tr', null, ['Department', 'Note', 'Detail'].map((x) => h('th', null, x))), [...s.notes].sort((a, b) => a.cat.localeCompare(b.cat)).map((n) => h('tr', null, h('td', null, D.catById(n.cat).name), h('td', null, h('b', null, n.title)), h('td', { style: { whiteSpace: 'pre-wrap' } }, n.text))))] : null,
-      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Distance', 'Along floor', 'Rise'].map((x) => h('th', null, x))), s.measures.map((m) => { const a = V3(m.a), b = V3(m.b); return h('tr', null, [m.name, fmtLen(a.distanceTo(b)), fmtLen(Math.hypot(b.x - a.x, b.z - a.z)), fmtLen(Math.abs(b.y - a.y))].map((x) => h('td', null, x))); }))] : null,
+      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Measures', 'Along floor', 'Rise', 'Note'].map((x) => h('th', null, x))), s.measures.map((m) => { const r = MS.read(m); return h('tr', null, [m.name, MS.headline(r), r.kind === 'height' ? '' : fmtLen(r.level), fmtLen(Math.abs(r.rise)), r.kind === 'path' ? `${r.legs.length} legs, ${fmtLen(r.total)} in all` : r.kind === 'height' ? 'Straight up' : MS.slopeWord(r)].map((x) => h('td', null, x))); }))] : null,
       h('p', { class: 'sub', style: { marginTop: '24px' } }, 'Heights and distances are read from the scan. Verify critical clearances on site.')));
   el.hidden = false;
 }
-function exportCsv() {
+function shotCsv() {
   const rows = S().shots.map(shotRow);
-  if (!rows.length) return toast('No shots yet. Add a camera first.');
   const cols = [['slate', 'Slate'], ['name', 'Shot'], ['cam', 'A or B camera'], ['body', 'Camera'], ['lens', 'Lens'], ['tstop', 'Stop'], ['frame', 'Frame'], ['fps', 'Frame rate'], ['hfov', 'Horizontal view'], ['height', 'Lens height'], ['tilt', 'Tilt'], ['heading', 'Heading'], ['focus', 'Focus'], ['rig', 'Rig'], ['move', 'Move'], ['action', 'Action'], ['type', 'Shot type'], ['tech', 'Techniques'], ['grade', 'Colour as seen'], ['gradeBase', 'Colour, all shots'], ['gradeShot', 'Colour, this shot'], ['notes', 'Notes']];
-  const esc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const esc = (v) => `"${SCH.csvSafe(v).replace(/"/g, '""')}"`;
   // The mark at the front tells Excel the file is UTF-8, so degree signs and names in any script come through.
-  download(`${fileSafe(S().name)} shot list.csv`, String.fromCharCode(0xFEFF) + [cols.map((c) => esc(c[1])).join(','), ...rows.map((r) => cols.map((c) => esc(r[c[0]])).join(','))].join('\r\n'), 'text/csv;charset=utf-8');
-  toast('Shot list saved to your Downloads folder as a spreadsheet.', 4000);
+  return String.fromCharCode(0xFEFF) + [cols.map((c) => esc(c[1])).join(','), ...rows.map((r) => cols.map((c) => esc(r[c[0]])).join(','))].join('\r\n');
+}
+async function exportCsv() {
+  if (!S().shots.length) return toast('No shots yet. Add a camera first.');
+  await OUT.ready();
+  await sendOut(outName('shot list', 'csv'), shotCsv(), 'text/csv;charset=utf-8', 'Shot list', 'It opens in Excel, Numbers or Google Sheets.');
 }
 
 // ---------- the shooting day (Phase 4): where and when, the order to shoot the setups in, the day on the clock, the sun ----------
@@ -21109,14 +22518,12 @@ function dayDialog() {
   modal(h('div', { class: 'dlg wide day-dlg' }, xBtn(closeModal), h('span', { class: 'eyebrow' }, 'Plan'), h('h2', null, 'The shooting day'),
     h('p', { class: 'sub' }, 'The order to shoot the setups in, the day on the clock and where the sun is, worked out on this computer.'), body));
 }
-function saveDayCsv() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); download(`${fileSafe(S().name)} shooting day ${p.d.date}.csv`, SCH.scheduleCsv(p.day, p.order), 'text/csv;charset=utf-8'); toast('The shooting day saved to your Downloads folder as a spreadsheet.', 4000); }
-function saveDayIcs() {
-  const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.');
-  // A time zone the calendar can name exactly is only known for this computer's own; else floating times (the clock at the place).
-  const own = p.d.tz == null ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
-  download(`${fileSafe(S().name)} shooting day ${p.d.date}.ics`, SCH.scheduleIcs(p.day, { date: p.d.date, tz: own || null, title: dayTitle(p), location: placeLine(p.w), uidSeed: store.pid || S().name }), 'text/calendar;charset=utf-8');
-  toast('The shooting day saved to your Downloads folder as a calendar file. Open it to add the setups to your calendar.', 5000);
-}
+const dayCsv = (p) => SCH.scheduleCsv(p.day, p.order);
+// A time zone the calendar can name exactly is only known for this computer's own; else floating times (the clock at the place).
+const dayIcs = (p) => SCH.scheduleIcs(p.day, { date: p.d.date, tz: (p.d.tz == null ? Intl.DateTimeFormat().resolvedOptions().timeZone : null) || null, title: dayTitle(p), location: placeLine(p.w), uidSeed: store.pid || S().name });
+const dayFile = (p, ext) => outName(`shooting day ${p.d.date}`, ext, { date: '' }); // it has its own date
+async function saveDayCsv() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); await OUT.ready(); await sendOut(dayFile(p, 'csv'), dayCsv(p), 'text/csv;charset=utf-8', 'The shooting day', 'It opens in Excel, Numbers or Google Sheets.'); }
+async function saveDayIcs() { const p = dayPlan(); if (!p.day.length) return toast('No shots in the cut yet.'); await OUT.ready(); await sendOut(dayFile(p, 'ics'), dayIcs(p), 'text/calendar;charset=utf-8', 'The shooting day', 'Open it to add the setups to your calendar.', 6000); }
 function callSheet() {
   if (U.recording || sheetOpen()) return;
   const p = dayPlan(), s = S(), el = $('#sheet'), kit = kitList();
@@ -21189,17 +22596,16 @@ function matchSun(sh) {
 // The video is 24 frames a second, the shots in cut order, each as long as it plays on screen (editorial.js). The editor
 // links the MP4 from Export, Previs video, as the one source clip.
 function cutForEditor() {
-  const s = S(), tall = s.cut.size === 720 ? 720 : 1080;
-  return { title: s.name, movie: `${fileSafe(s.name)} previs.mp4`, fps: 24, start: '01:00:00:00', width: Math.round((tall * 16) / 9), height: tall,
+  const s = S(), z = videoFrame(cutShots());
+  return { title: s.name, movie: lastMovie && lastMovie.pid === store.pid ? lastMovie.name : outName('previs', 'mp4'), fps: 24, start: '01:00:00:00', width: z.W, height: z.H,
     shots: cutShots().map((sh) => ({ ...shotRow(sh), dur: screenDur(sh) })) };
 }
-function saveEditorial(kind) {
+const EDITORIAL = { edl: { what: 'cut', ext: 'edl', type: 'text/plain;charset=utf-8', name: 'The EDL', make: (c) => ED.edl(c) }, fcpxml: { what: 'cut', ext: 'fcpxml', type: 'application/xml;charset=utf-8', name: 'The Final Cut XML', make: (c) => ED.fcpxml(c) }, notes: { what: 'cut camera notes', ext: 'json', type: 'application/json', name: 'The camera notes', make: (c) => JSON.stringify(ED.sidecar(c), null, 2) } };
+async function saveEditorial(kind) {
   if (!cutShots().length) return toast('No shots in the cut yet.');
-  const c = cutForEditor(), base = `${fileSafe(S().name)} cut`;
-  if (kind === 'edl') download(`${base}.edl`, ED.edl(c), 'text/plain;charset=utf-8');
-  else if (kind === 'fcpxml') download(`${base}.fcpxml`, ED.fcpxml(c), 'application/xml;charset=utf-8');
-  else download(`${base} camera notes.json`, JSON.stringify(ED.sidecar(c), null, 2), 'application/json');
-  toast(`${kind === 'edl' ? 'The EDL' : kind === 'fcpxml' ? 'The Final Cut XML' : 'The camera notes'} saved to your Downloads folder. Link it to ${c.movie} from Export, Previs video.`, 5000);
+  const c = cutForEditor(), k = EDITORIAL[kind];
+  await OUT.ready();
+  await sendOut(outName(k.what, k.ext), k.make(c), k.type, k.name, `Link it to ${c.movie} from Export, Previs video.`);
 }
 
 // ---------- the practice room (practice.js) and the tutorial (tour.js) ----------
@@ -21300,12 +22706,15 @@ const TOUR_STEPS = [
     prep: async () => { if (!RT.size || U.look || tabNow() !== 'scene') await tourFree(); if (!$('#modal .libx:not(.pbx)')) openLibrary('People'); }, done: () => !modalOpen() && U.tool === 'place', auto: () => { closeModal(); armPlace('person'); } },
   { id: 'place', ch: 'scene', view: true, dock: 'bl', title: 'Put them in the scene', act: 'Click the floor where they should stand.', why: 'They land on the floor you click, facing you. The + beside People, on the left, does the same.',
     prep: async () => { if (U.tool === 'place' && !modalOpen()) return; await tourFree(); armPlace('person'); }, base: () => S().props.length, done: (b) => S().props.length > b, auto: () => { addProp('person', aheadOnFloor(3)); setTool('select'); } },
+  { id: 'drag', clear: true, ch: 'scene', view: true, dock: 'bl', title: 'Move them', act: `${touch ? 'Drag' : 'Press on and drag'} one of the coloured arrows.`, why: 'Red and green go along the floor, blue goes up. The bar over the view turns things, snaps to steps, and puts them back on the ground.',
+    prep: async () => { await tourThing(); IT.gizmo.mode = 'move'; invalidate(); }, base: () => (tourLast('props') || selected()).pos.slice(), done: (b) => { const p = tourLast('props'); return !!p && !press.down && !IT.gizmo.busy && Math.hypot(...p.pos.map((v, i) => v - b[i])) > 0.05; },
+    auto: () => { const p = tourLast('props'); if (p) { p.pos = [p.pos[0] + 0.6, p.pos[1], p.pos[2]]; commit(); refresh(); } } },
   { id: 'settings', clear: true, ch: 'scene', title: 'Change something', act: () => { const f = fieldOf('#right', 'Pose'); return f && f.offsetParent ? 'Now choose another Pose.' : innerWidth > 640 ? 'On the right, open Body, then choose another Pose.' : 'Open Body, then choose another Pose.'; }, why: () => (innerWidth > 640 ? 'Whatever you select shows its settings on the right. Click anything in the view, or in the list on the left, to select it.' : 'Whatever you select shows its settings under the lists. Tap anything in the view, or its name in a list, to select it.'),
     target: () => fieldOf('#right', 'Pose') && fieldOf('#right', 'Pose').offsetParent ? fieldOf('#right', 'Pose') : byText('#right .grp > h4', /^Body/), prep: tourThing, base: () => JSON.stringify(S().props), done: (b) => JSON.stringify(S().props) !== b && !press.down,
     auto: () => { const p = U.sel && find('prop', U.sel.id); if (p) { p.p.pose = p.p.pose === 'sit' ? 'stand' : 'sit'; commit(); refresh(); } } },
   { id: 'undo', ch: 'scene', title: 'Changed your mind?', act: 'Click Undo.', why: 'Every change can be taken back, one step at a time. Redo is beside it.',
     target: () => $('#barRight button[title^="Undo"]'), prep: async () => { await tourFree(); if (!canUndo()) await tourThing(); }, base: () => edits.n, done: (b) => edits.n > b && canRedo(), auto: () => undo() },
-  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. Note, beside it, pins a note for the crew to a spot.',
+  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. The bar over the view also measures a height, or a path and the area inside it.',
     target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: tourFree, base: () => S().measures.length, done: (b) => S().measures.length > b,
     auto: () => { const a = aheadOnFloor(2.5), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: a.clone().addScaledVector(r, 1.5).toArray() }; S().measures.push(m); commit(); select('measure', m.id); setTool('select'); } },
   { id: 'camera', clear: true, ch: 'shots', title: 'Your first shot', act: 'Find a view you like, then click Add a camera here.', why: 'The view you are in becomes a camera, with a real body and lens.',
@@ -21334,7 +22743,7 @@ const TOUR_STEPS = [
     target: () => fieldOf('#cutside', 'Exposure'), prep: async () => { await tourCut(); if (ui.cutSide === false) setCutSide(true); }, base: gradeNow, done: (b) => gradeNow() !== b && !press.down && !gradeWait,
     auto: () => { const i = $('#cutside .f input[type=range]'); i.value = Number(i.value) > 0.2 ? 0 : 0.5; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); } },
   { id: 'export', ch: 'out', title: 'Give it to the crew', act: 'Click Export.', why: 'Everything the crew needs comes from here.', target: () => byText('#barRight .btn', /^Export$/), prep: async () => { await tourShot(); tourScene(); }, done: () => !!$('#modal .xp'), auto: () => exportDialog() },
-  { id: 'exported', ch: 'out', dock: 'br', title: 'What you can take', act: 'Have a look, then close it with the cross.', why: 'The previs video, the shot list to print, the shooting day, an edit list, the floor plan and single frames. Files go to your Downloads folder.',
+  { id: 'exported', ch: 'out', dock: 'br', title: 'What you can take', act: 'Have a look, then close it with the cross.', why: 'At the top you choose the folder and the file names. Below: the video, a web page to send to anyone, a storyboard, the shot list, and all of it in one crew pack. Each can be shared from here.',
     target: () => $('#modal .dlg > .x'), prep: () => { if (!$('#modal .xp')) { tourScene(); exportDialog(); } }, done: () => !modalOpen(), auto: () => closeModal() },
   { id: 'file', ch: 'out', title: 'Your projects', act: 'Click File.', why: () => `Your work saves itself, ${storeWhere()}. File has your recent projects, earlier versions, and a copy to send to someone.`, hold: 2800,
     target: () => $('#barRight [data-menu=file]'), prep: tourRoom, done: () => !!menu.close && !settingsOpen(), auto: () => fileMenu($('#barRight [data-menu=file]')) },
@@ -21398,11 +22807,14 @@ const booted = (async () => {
   }
 })();
 window.__techvis = { A, VW, IT, PR, SH, LK, TH, PB, SP, openProject, playbookMenu, playbookBuild, pbSettled: async () => { while (pbBusy) await pbBusy; }, tagShot, shotReading, pbAdj, pbStep, pbGo, pbPreview, pbState, setPlaybook: (o) => { if (o.who !== undefined) pbWho = o.who; if (o.with !== undefined) pbWith = o.with; if (o.mirror) pbMirror = o.mirror; if (o.cat) pbCat = o.cat; if (o.turn !== undefined) pbTurn = !!o.turn; if (o.car !== undefined) pbCar = o.car; }, libraryMenu, newRigShot, changeRig, setCh, keyAllHere, togglePlay, renderSeq, exitLook, enterLook, newShot, addProp, addNote, select, refresh, goTab, exportDialog, pickFile, newProject, saveProject, openSheet, setTool, playCut, exportCut, capturePlan, layTrack, openCut, closeCut, cutSeek, cutToggle, cutPos, cutFrames, renderCut, slateOf, camOf, slates, screenDur, cutRuntime, cutReorder, setOthers, othersOn, gradeOf, fisheyeOf, finalPicture, setCutSide, shotRow, kitList, exportCsv, WK, setKeySel, selKeys, allKeys, copyKeys, pasteKeys, nudgeKeys, startWalk, previewWalk, editPath, cameraPackageGroup, setProjectCam, makeProjectCam, setLensKit, adjustShot, ADJUST, cycleGuide, setGuide, keyMenu, D, settingsMenu, turnScanUp, setScanDetail, startScalePick, scalePick, applyScale, askLoadOptions, kitNote };
+Object.assign(window.__techvis, { MS, measPath }); // measuring (test/measure.mjs)
+Object.assign(window.__techvis, { grabFrame, sideFrame, drawThumbs, thumbsDue, thumbSig }); // shot pictures (test/thumbs.mjs)
 Object.assign(window.__techvis, { exportAllProjects, bringInDialog, readProjectFiles, browserLeft, restoreAssets }); // moving projects (Phase 2.4)
 Object.assign(window.__techvis, { reportError, localErrors }); // errors (Phase 2.6)
 Object.assign(window.__techvis, { commit, presence, followNewer, reloadInPlace, MG, reviewDialog, loadReview }); // working together (Phase 4)
 Object.assign(window.__techvis, { convertOnServer, convJobs, loadConverted, renderSrvWork, serverStill });
 Object.assign(window.__techvis, { dayDialog, dayPlan, sunFor, matchSun, callSheet, cutForEditor, saveEditorial, drawSun, sunMark, sunInfo: () => sunInfo, SUN, SCH, ED }); // the shooting day and the cut for an editor (Phase 4)
+Object.assign(window.__techvis, { OUT, madeWindow, passOn, makeVideos, makeBoard, makeStills, makeWebPage, crewPack, videoFrame, videoBits, outName, storyboard, webPage, saveMeasures }); // Export (1.0.3)
 Object.assign(window.__techvis, { exportCut, cutShots, loadServerScan, fetchServerScans, sendScanToServer, serverLoading: () => serverScans.busy > 0 || serverScans.up.size > 0 }); // the server (1.0.2)
 Object.assign(window.__techvis, { tour, openPractice, practiceFile, TG }); // the tutorial (test/tour.mjs)
 Object.assign(window.__techvis, { store, storeSave, flush, booted, frameSplit, calibrate, choose, recentDialog, versionsDialog, openStored, ST, edits, newPid }); // the project store (1.0.2)

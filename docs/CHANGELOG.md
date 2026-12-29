@@ -1,11 +1,44 @@
 # Changelog
 
+## Build 1.0.3, updated 29 December 2026
+
+The first round of test feedback, in the same build. Projects made in 1.0.3 before this open as they were.
+
+### Export
+- **Choose where files go.** Pick a folder at the top of Export and everything is saved there from then on (Chrome and Edge). A file is never written over: the second one gets a 2.
+- **Choose what files are called:** the project and what it is, or with the date or a version number.
+- **Share.** After an export you can watch it and press Share: the computer's own share window opens with the file, and you pick the app. WhatsApp and Email open with your message written; you attach the file there. There is Share on the message for smaller files too, and a list of what you exported since you opened the app.
+- **Video:** 4K, full HD or HD; three qualities, Small being for messages; the whole cut, one shot, or every shot as a file of its own; wide with bars or in the shot's own shape, so a 9:16 shot fills a phone; a watermark; and the time left while it is made.
+- **A web page for stakeholders:** one file with the video, every shot and the floor plan inside it. It opens in any browser, on a phone too. Press a shot to play from it.
+- **A storyboard** as a PDF, six shots to a page. **A picture of every shot** in a ZIP, with the end of those that move. **Copy picture**, to paste a frame into a message. **Measurements** as a spreadsheet.
+- **The crew pack:** tick what you want and get it all in one ZIP.
+
+### Moving and turning things
+- **Nothing jumps to the ground by itself any more.** A thing stays where you put it. Snap to ground is a button, off until you press it, and Drop to ground puts the selected thing down once.
+- **New handles that work as in Unreal Engine:** arrows, squares between them and a ball to move, rings to turn, boxes to scale. What you took hold of stays under the pointer.
+- **A bar over the view:** Move, Rotate, Scale, World or Local, steps for moving and turning, Snap to ground. W, E and R do the same when tapped (or 1, 2, 3). Hold Ctrl to snap for a moment, Alt-drag to leave a copy.
+
+### Measuring
+- **You see the measurement as you point,** before the second click.
+- **Distance, Height, or a Path** with as many points as you like; close it to get the area. Shift keeps a line straight.
+- **Ends can be dragged, and hold on** to a camera or a person, so the measurement follows when they move.
+- Rise, distance along the floor and slope in the panel. Copy one or all of them as text.
+
+### The Playbook
+- **Everything is in dropdowns:** Build in the scan, By feeling, and Learn. The cards that only explain are all in Learn, on their own.
+
+### Fixed
+- **Setting off again right after a stop no longer stutters on a light graphics chip.** The sharp picture is now made on the side, and the view itself stays light behind it.
+- **Shot pictures on the left** are drawn for every shot, without looking through it first.
+- **Height, tilt and heading** follow the camera as it moves.
+- **Hitches while moving in a big scan are gone.** Large copies to and from the graphics card now go a slice at a time. See the test report for the measurements.
+
 ## Build 1.0.3: 24 December 2026
 
 Navigation, rebuilt, and a tutorial that teaches the app as you click. A separate release: 1.0.1 and 1.0.2 are unchanged.
 
 ### Learn it by doing
-- **A click-along tutorial.** A card points at the real control and asks you to try it, then moves on once you have: 26 short steps in five parts, from looking around to exporting. It offers itself once, to someone who has never used TechVis in that browser.
+- **A click-along tutorial.** A card points at the real control and asks you to try it, then moves on once you have: 27 short steps in five parts, from looking around to exporting. It offers itself once, to someone who has never used TechVis in that browser.
 - **The Tutorial button,** top right, brings it back at any time: from the beginning, one part at a time, or where you stopped. It is on the start screen and in Help too.
 - **Never stuck:** every step has Back and Do it for me, the cross ends it at any point, and every other control keeps working.
 - **A practice room comes with the app,** a small made-up loft, so you can try everything without a scan. The start screen has a button for it. Nothing is downloaded.
@@ -46,7 +79,7 @@ On the RTX 5080, a picture while looking around takes 2.8 ms of graphics time, w
 
 ### Known limits
 - **With no graphics card at all, moving is not smooth:** about 4 pictures a second on a 400,000-splat scan. 1.0.2 took 2 to 7 seconds for each one.
-- **On very light graphics chips** the picture at rest has fewer splats than in 1.0.2: about 2.3 million against 3.7 million on the AMD chip above, five seconds after a stop. Setting off again within a few seconds of the last sharpening step can hitch for about a tenth of a second.
+- **On very light graphics chips** the picture at rest has fewer splats than in 1.0.2: about 2.3 million against 3.7 million on the AMD chip above, five seconds after a stop.
 - **Not tried** on a phone, a tablet, a Mac, Safari, Firefox or a real high-refresh screen. Those cases are covered by simulated tests only.
 
 ## Build 1.0.2: 17 December 2026

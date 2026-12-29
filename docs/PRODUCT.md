@@ -17,6 +17,31 @@
 - **On a trackpad:** pinching pushes in and out.
 - **If Settings says the browser draws without the graphics card,** moving cannot be smooth until that is turned on. The message says where.
 
+## Export (new on 29 December)
+
+- **Save to:** the bar at the top of Export says where files go. **Choose a folder…** changes it for every export from then on; **Use Downloads** goes back. This needs Chrome or Edge; other browsers save to their Downloads folder. After a restart the browser may ask once more whether TechVis may write there. If the folder is gone or not allowed, the file goes to Downloads and the message says so.
+- **File names:** the project and what it is, or with today's date, or with a version number you set.
+- **Previs video:** choose which shots, the size, the quality and the shape, then **Export video**. It says how long and roughly how big the file will be. Small is for messages, Best for a big screen.
+- **When it is done** you can watch it, press **Share…** to hand the file to another app on this computer, save another copy, or open WhatsApp or Email with the message written. TechVis itself sends nothing anywhere.
+- **Web page for stakeholders** makes one `.html` file with a small HD video, the shots and the floor plan in it. Send it or put it on a drive; whoever opens it needs only a browser.
+- **Storyboard**, **A picture of every shot**, **Shot list**, **Shooting day**, **Floor plan**, **Measurements**, **For the editor** and **Project file** each have a card.
+- **Crew pack** puts what you tick into one ZIP. The ticks are remembered.
+
+## Moving, turning and scaling things (new on 29 December)
+
+- Select something. **Drag an arrow** to move along one line, the small **square** between two arrows to slide on a plane, the **ball** to move freely.
+- The **bar over the view** changes to **Rotate** or **Scale**, and between **World** (the scan's directions) and **Local** (the thing's own). With something selected, tapping W, E or R does the same; held down, W and E still fly.
+- **Steps:** the numbers on the bar snap moves to a distance and turns to an angle. Ctrl turns snapping on or off for one drag.
+- **Snap to ground** keeps what you drag on the floor under it. It is off until you press it. **Drop to ground** puts the thing down once; so does End, when no shot's timeline is open (there, End goes to the end of the shot).
+- **Alt-drag** an arrow to drag a copy away. **Esc** in the middle of a drag puts it back.
+
+## Measuring (new on 29 December)
+
+- Click **Measure** (M). The bar over the view offers **Distance**, **Height** and **Path**. Point and click; the figure shows as you point.
+- **Straight**, or Shift, keeps the line level or upright. Backspace takes back a point; Enter or a double-click ends a path; clicking its first point closes it and gives the area.
+- Drag an end to correct it. An end put on a camera or a person, or on their name, stays on it when they move. The area is that of the shape itself, so a wall or a window can be measured too.
+- The panel gives the distance along the floor, the rise and the slope. The buttons on the list copy them all, or hide them in the view.
+
 ## Where your work is kept
 
 - **Saving is automatic.** You never need to press Save: TechVis keeps each project a moment after you change it.

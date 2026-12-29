@@ -185,10 +185,10 @@ const shotLabel = (sh) => [sh.name, sh.cam].filter(Boolean).join(' ');
 // ---------- CSV (RFC 4180) ----------
 // A field with a comma, a quote or a line break is quoted, its quotes doubled. A field that starts with = + - @ (or a
 // tab or return) gets a leading apostrophe, so a spreadsheet shows it as text and never runs it as a formula: shot
-// names come from project files that may come from someone else.
-const csvField = (v) => {
-  let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+// names come from project files that may come from someone else. A number is a number: -1.5 and -12° stay as they are.
+export const csvSafe = (v) => { const s = v == null ? '' : String(v); return typeof v !== 'number' && /^[=+\-@\t\r]/.test(s) && !/^-[\d.,]+ ?[°%a-z]{0,3}$/i.test(s) ? "'" + s : s; };
+export const csvField = (v) => {
+  const s = csvSafe(v);
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 // day: from daySchedule; order: from shootingOrder, to look setups up by key (the day's own copies are used without it).

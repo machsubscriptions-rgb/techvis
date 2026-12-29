@@ -65,6 +65,27 @@ export function gradeUniforms(g) {
   return { wb, gain, sat: Math.max(0, 1 + (g.saturation || 0)), con: Math.max(0.2, 1 + 0.6 * (g.contrast || 0)), roll: top > 1 ? (top - 1) / ((1 - knee) * (top - knee)) : 0 };
 }
 
+// The same grade and bend worked out by the processor, for a small picture drawn on the side (viewer.js sidePicture).
+// src: rows from the bottom up, as the graphics card gives them. out: rows from the top down, as a page wants them.
+export function paintPixels(src, w, h, p, out) {
+  const g = p || NONE, plainGrade = !p || (g.gain === 1 && g.sat === 1 && g.con === 1 && !g.roll && g.wb.every((x) => x === 1));
+  const dec = [0, 1, 2].map((c) => { const t = new Float32Array(256); for (let i = 0; i < 256; i++) t[i] = Math.pow(i / 255, 2.2) * g.wb[c] * g.gain; return t; });
+  const enc = plainGrade ? null : (() => { const t = new Uint8ClampedArray(4097); for (let i = 0; i <= 4096; i++) t[i] = Math.round(((Math.pow((i / 4096) ** 2, 1 / 2.2) - 0.46) * g.con + 0.46) * 255); return t; })();
+  const f = p && p.fish, tone = (v) => { v = Math.max(0, v); const over = Math.max(v - 0.8, 0); return enc[Math.min(4096, Math.round(Math.sqrt(Math.min(v, 0.8) + over / (1 + g.roll * over)) * 4096))]; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sx = x, sy = h - 1 - y;
+    if (f) { const dx = sx + 0.5 - f.cx, dy = sy + 0.5 - f.cy, r = Math.hypot(dx, dy); if (r > 0.001 && r < f.R) { const k = (f.f * Math.tan(2 * Math.asin(Math.min(r / (2 * f.fp), 1)))) / r; sx = Math.max(0, Math.min(w - 1, Math.round(f.cx + dx * k - 0.5))); sy = Math.max(0, Math.min(h - 1, Math.round(f.cy + dy * k - 0.5))); } }
+    const i = (sy * w + sx) * 4, o = (y * w + x) * 4;
+    if (plainGrade) { out[o] = src[i]; out[o + 1] = src[i + 1]; out[o + 2] = src[i + 2]; }
+    else {
+      const r = dec[0][src[i]], gr = dec[1][src[i + 1]], b = dec[2][src[i + 2]], l = r * 0.2126 + gr * 0.7152 + b * 0.0722;
+      out[o] = tone(l + (r - l) * g.sat); out[o + 1] = tone(l + (gr - l) * g.sat); out[o + 2] = tone(l + (b - l) * g.sat);
+    }
+    out[o + 3] = 255;
+  }
+  return out;
+}
+
 export function createFinalPass(renderer) {
   const gl = renderer.getContext();
   let prog = null, vao = null, tex = null, tw = 0, th = 0, loc = null, broken = false;

@@ -1,11 +1,12 @@
 // Shots, people and kit, notes and measurements: maths, 3D helpers, labels, gizmo.
 import * as THREE from 'three';
-import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { A, $, h, V3, Q4, deg, rad, clamp, commit, fmtLen } from './core.js';
 import * as D from './data.js';
 import { scene, cam, canvas, view, fx, spark, invalidate, touchSplats, RT } from './viewer.js';
 const hasScan = () => RT.size > 0;
 import { buildProp, catEntry, animatePerson } from './props.js';
+import { createGizmo, AXIS_COLOR } from './gizmo.js';
+import * as MS from './measure.js';
 import * as WK from './walks.js';
 import * as LK from './links.js';
 import * as VWX from './viewer.js';
@@ -44,10 +45,14 @@ export const shotTime = (shot) => { const a = activeShot(); return a && a.id ===
 export const poseOf = (shot) => SH.evalShot(shot, shotTime(shot));
 
 // ---------- 3D helpers ----------
+const UPV = new THREE.Vector3(0, 1, 0);
 const helpers = new THREE.Group();
 helpers.renderOrder = 900;
 scene.add(helpers);
-const lineMat = (color, opacity = 1) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+// One material for each colour, kept: throwing the last one away threw the compiled shader away with it, and the next line
+// drawn waited for the graphics card to compile it again.
+const lineMats = new Map();
+const lineMat = (color, opacity = 1) => { const c = new THREE.Color(color), k = c.getHex() + '|' + opacity; let m = lineMats.get(k); if (!m) lineMats.set(k, m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false })); return m; };
 function lines(points, color, opacity) {
   const g = new THREE.BufferGeometry().setFromPoints(points);
   const l = new THREE.LineSegments(g, lineMat(color, opacity));
@@ -83,7 +88,7 @@ function circle(r, axis, seg = 40) {
 }
 
 export function rebuildHelpers() {
-  for (const c of [...helpers.children]) { helpers.remove(c); c.traverse((o) => { if (o.geometry && o.geometry !== unitBox) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  for (const c of [...helpers.children]) { helpers.remove(c); c.traverse((o) => { if (o.geometry && o.geometry !== unitBox) o.geometry.dispose(); }); }
   const { S, U } = A;
   helpers.visible = hasScan() && !cutView();
   const isSel = (t, id) => U.sel && U.sel.t === t && U.sel.id === id;
@@ -141,12 +146,6 @@ export function rebuildHelpers() {
       outer.position.copy(rt.group.position); outer.rotation.y = rt.group.rotation.y;
     }
   }
-  for (const m of S.measures) {
-    const a = V3(m.a), b = V3(m.b);
-    helpers.add(polyline([a, b], 0xffffff, 0.95));
-    const t = 0.06;
-    helpers.add(lines([a.clone().add(new THREE.Vector3(0, t, 0)), a.clone().add(new THREE.Vector3(0, -t, 0)), b.clone().add(new THREE.Vector3(0, t, 0)), b.clone().add(new THREE.Vector3(0, -t, 0))], 0xffffff, 0.95));
-  }
   if (pendingA) helpers.add(lines(circle(0.08, 'y', 16).map((p) => p.add(pendingA)), 0xffffff, 1));
   invalidate();
 }
@@ -162,10 +161,10 @@ function syncProps() {
     let rt = propRT.get(pr.id);
     if (!rt || rt.sig !== sig) {
       if (rt) { propRoot.remove(rt.group); rt.group.traverse((o) => o.geometry && o.geometry.dispose()); }
-      rt = { group: buildProp(pr), sig, fit: null, at: '' };
+      rt = { group: buildProp(pr), sig, fit: null, at: '', size: (pr.p && pr.p.scale) || 1 };
       propRoot.add(rt.group); propRT.set(pr.id, rt);
     }
-    rt.group.position.fromArray(pr.pos); rt.group.rotation.y = rad(pr.rotY); rt.group.visible = !pr.hidden;
+    rt.group.position.fromArray(pr.pos); rt.group.rotation.y = rad(pr.rotY); rt.group.scale.setScalar(1); rt.group.visible = !pr.hidden;
     { // a lamp's beam outline shows by itself when the lamp is selected, and for every lamp in the Plan; never in the cut
       const picked = A.U.sel && A.U.sel.t === 'prop' && A.U.sel.id === pr.id, show = !cutView() && (picked || (!!A.U.plan && !A.U.look));
       rt.group.traverse((o) => { if (o.userData.guide) o.visible = show; });
@@ -176,6 +175,19 @@ function syncProps() {
   for (const [id, rt] of propRT) if (!seen.has(id)) { propRoot.remove(rt.group); rt.group.traverse((o) => o.geometry && o.geometry.dispose()); propRT.delete(id); }
   propRoot.visible = hasScan();
   updatePeople();
+}
+// One shot's picture drawn on the side (viewer.js sidePicture): people, kit and rigs stand where its first frame has them,
+// with no outline, guide or handle in sight, while fn draws; then everything is put back. The screen is not drawn meanwhile.
+export function asPictured(shot, fn) {
+  const U = A.U, keep = { look: U.look, t: U.t, walkPrev: U.walkPrev, playing: U.playing }, off = [];
+  const hide = (o) => { if (o && o.visible) { o.visible = false; off.push(o); } };
+  try {
+    U.look = shot.id; U.t = 0; U.walkPrev = null; U.playing = false;
+    hide(helpers); hide(measRoot); for (const o of gizmoParts()) hide(o);
+    for (const rt of propRT.values()) if (rt.group.visible) rt.group.traverse((o) => { if (o.userData.guide) hide(o); });
+    updateRigs(); updatePeople();
+    return fn();
+  } finally { Object.assign(U, keep); for (const o of off) o.visible = true; updateRigs(); updatePeople(); }
 }
 const ties = [];
 function updateTies() {
@@ -334,6 +346,65 @@ let pendingA = null;
 export const setPendingA = (p) => { pendingA = p; rebuildHelpers(); };
 export const getPendingA = () => pendingA;
 
+// ---------- measurements in the view ----------
+// Lines as thick on the screen near and far, with a dot at each point. The one selected, or being made, is orange and
+// shows its legs along the floor and up. They are placed every frame: an end can be on someone who is walking.
+MS.where.fn = (t, id) => { if (t === 'shot') { const p = shotPos.get(id); return p ? { pos: p, rotY: 0 } : null; } const pr = find('prop', id), rt = pr && propRT.get(id); return rt ? { pos: rt.group.position, rotY: deg(rt.group.rotation.y) } : null; };
+export const measuring = { pts: [], hover: null, kind: 'line', words: '' }; // the one being made (main.js)
+export const measShow = { on: true };
+const measRoot = new THREE.Group(); scene.add(measRoot);
+const measBar = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), measDot = new THREE.SphereGeometry(1, 14, 10), measMats = new Map(), measPool = { bar: [], dot: [] };
+const measMat = (c, o) => { const k = c + '|' + o; let m = measMats.get(k); if (!m) measMats.set(k, m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, toneMapped: false })); return m; };
+const measUsed = { bar: 0, dot: 0 }, _ma = new THREE.Vector3(), _mb = new THREE.Vector3();
+function measPart(kind, color, opacity, order) {
+  const list = measPool[kind]; let o = list[measUsed[kind]]; if (!o) { o = new THREE.Mesh(kind === 'bar' ? measBar : measDot, measMat(color, opacity)); o.frustumCulled = false; measRoot.add(o); list.push(o); }
+  measUsed[kind]++; o.visible = true; o.material = measMat(color, opacity); o.renderOrder = order; return o;
+}
+const pxAt = (p) => (2 * Math.tan(rad(cam.fov) / 2) * Math.max(0.15, _ma.copy(p).sub(cam.position).dot(_mb.set(0, 0, -1).applyQuaternion(cam.quaternion)))) / view.h; // how big a pixel is, that far away
+function measLine(a, b, color, px, opacity = 1) {
+  const d = b.clone().sub(a), l = d.length(); if (l < 1e-4) return;
+  const o = measPart('bar', color, opacity, 940), n = d.clone().divideScalar(l), k = clamp(_ma.copy(cam.position).sub(a).dot(n), 0, l), r = (pxAt(a.clone().addScaledVector(n, k).lerp(a.clone().lerp(b, 0.5), 0.35)) * px) / 2;
+  o.position.copy(a).lerp(b, 0.5); o.quaternion.setFromUnitVectors(UPV, n); o.scale.set(r, l, r);
+}
+function measPoint(p, color, px) { const s = pxAt(p) / 2, o = measPart('dot', 0x14181c, 0.9, 941); o.position.copy(p); o.scale.setScalar(s * (px + 4)); const i = measPart('dot', color, 1, 942); i.position.copy(p); i.scale.setScalar(s * px); }
+const measLabels = []; // what updateLabels writes beside them this frame
+const MEAS = 0xf4f6f7, MEAS_ON = 0xf9982e;
+function drawMeasure(pts, kind, closed, on, id, words) {
+  const r = MS.readPts(pts, kind, closed), col = on ? MEAS_ON : MEAS, lab = (key, p, text, o = {}) => measLabels.push({ key: `measure:${id}${key}`, t: 'measure', id, pos: p, text, dim: true, center: true, ...o });
+  for (let i = 1; i < pts.length; i++) measLine(pts[i - 1], pts[i], col, on ? 3.2 : 2.2);
+  if (r.closed) measLine(pts[pts.length - 1], pts[0], col, on ? 3.2 : 2.2);
+  for (const p of pts) measPoint(p, col, on ? 9 : 6);
+  const mid = (a, b) => a.clone().lerp(b, 0.5);
+  if (kind === 'path') {
+    if (on && r.legs.length > 1) for (let i = 1; i < pts.length; i++) lab(':' + i, mid(pts[i - 1], pts[i]), fmtLen(r.legs[i - 1]), { small: true });
+    if (on && r.closed) lab(':' + pts.length, mid(pts[0], pts[pts.length - 1]), fmtLen(r.legs[r.legs.length - 1]), { small: true });
+    const c = r.closed ? pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length) : r.legs.length > 1 ? pts[pts.length - 1] : mid(pts[0], pts[1]);
+    lab('', c, words || (r.closed ? `${MS.fmtArea(r.area)}` : r.legs.length > 1 ? `${fmtLen(r.total)} in all` : fmtLen(r.total)), { dy: r.closed || r.legs.length < 2 ? -10 : -40, on });
+  } else {
+    const [a, b] = pts; lab('', mid(a, b), words || MS.headline(r), { dy: -12, on });
+    if (on && kind === 'line' && r.level > 0.06 && Math.abs(r.rise) > 0.06) { // the way there along the floor, and the climb
+      const c = new THREE.Vector3(a.y < b.y ? b.x : a.x, Math.min(a.y, b.y), a.y < b.y ? b.z : a.z), low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
+      measLine(low, c, MEAS, 1.4, 0.75); measLine(c, high, 0x3b8cf5, 1.6, 0.95); lab(':l', mid(low, c), `${fmtLen(r.level)} along`, { small: true }); lab(':r', mid(c, high), `${fmtLen(Math.abs(r.rise))} up`, { small: true });
+    }
+  }
+}
+export function updateMeasures() {
+  const { S, U } = A, live = hasScan() && !cutView(), M = measuring, making = live && U.tool === 'measure' && (M.pts.length || M.hover);
+  measUsed.bar = measUsed.dot = 0; measLabels.length = 0; measRoot.visible = live && (measShow.on || U.tool === 'measure') && (S.measures.length > 0 || !!making);
+  if (measRoot.visible) {
+    for (const m of S.measures) { const on = !!U.sel && U.sel.t === 'measure' && U.sel.id === m.id; if (m.hidden && !on) continue; drawMeasure(MS.ptsOf(m), MS.kindOf(m), !!m.closed, on, m.id); }
+    if (making) { const pts = M.hover && !(M.kind === 'height' && M.pts.length) ? [...M.pts, M.hover] : M.pts; if (pts.length > 1) drawMeasure(pts, M.kind, false, true, 'new'); else { measPoint(pts[0], MEAS_ON, 9); if (M.words) measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: pts[0], text: M.words, dim: true, center: true, dy: -38 }); } }
+  }
+  for (const k of ['bar', 'dot']) for (let i = measUsed[k]; i < measPool[k].length; i++) measPool[k][i].visible = false;
+}
+// The end of the selected measurement under the pointer, if any: { m, i } with i its place among the points.
+export function measEndAt(clientX, clientY, reach = 14) {
+  if (!A.U.sel || A.U.sel.t !== 'measure' || !measRoot.visible) return null; const m = selected(); if (!m) return null;
+  const q = canvas.getBoundingClientRect(); let best = null, bd = reach;
+  MS.ptsOf(m).forEach((p, i) => { _ma.copy(p).project(cam); if (_ma.z > 1 || _ma.z < -1) return; const d = Math.hypot(q.left + (_ma.x * 0.5 + 0.5) * q.width - clientX, q.top + (-_ma.y * 0.5 + 0.5) * q.height - clientY); if (d < bd) { bd = d; best = { m, i }; } });
+  return best;
+}
+
 // ---------- push the ceiling cut into the splat pass ----------
 export function syncFx() {
   const roof = VWX.roofCut(); // one roof cut for the Scene and the Plan (viewer.js)
@@ -344,168 +415,167 @@ export function syncFx() {
 // ---------- labels ----------
 const labRoot = $('#labels');
 const labEls = new Map();
-export const labelHooks = { click: () => {}, dbl: () => {} };
-export const visibleLabels = () => [...labEls.values()].filter((el) => el.style.display !== 'none').map((el) => ({ x: el._x, y: el._y, w: el.offsetWidth, h: el.offsetHeight, text: el._text, color: el._w.dim ? '#14171a' : el._w.color, ink: el._w.dim ? '#ece8df' : '#0b0d0f' }));
+export const labelHooks = { click: () => {}, dbl: () => {}, over: () => {} };
+// Where each one is and how big, read only when a picture of the view wants them drawn into it (the floor plan).
+export const visibleLabels = () => [...labEls.values()].filter((el) => !el._off).map((el) => { const w = el.offsetWidth, h = el.offsetHeight; return { x: el._x - (el._w.pin ? 0 : w / 2), y: el._y - (el._w.pin ? h + 10 : 0), w, h, text: el._text, color: el._w.dim ? '#14171a' : el._w.color, ink: el._w.dim ? '#ece8df' : '#0b0d0f' }; });
 const _v = new THREE.Vector3();
+// Every frame. The browser is told only what is different, and is never asked how big a name is: reading that back in the
+// middle of a frame makes it lay the page out there and then. Names are centred by the style sheet instead.
 export function updateLabels() {
-  const { S, U } = A;
-  const want = new Map();
-  const on = hasScan() && !cutView();
-  if (U.labels && on) {
-    for (const s of S.shots) if (!s.hidden && !U.look) { const sp = shotPos.get(s.id); if (sp) want.set('shot:' + s.id, { t: 'shot', id: s.id, pos: sp.toArray(), text: s.name, color: s.color, dy: -26 }); }
-    for (const pr of S.props) { if (pr.hidden) continue; const sz = propSize(pr.id); const person = catEntry(pr.kind).isPerson; const lp = livePos(pr); want.set('prop:' + pr.id, { t: 'prop', id: pr.id, pos: [lp.x, lp.y + (sz ? sz.y : 1) + 0.12, lp.z], text: pr.name, color: person ? pr.p.color : '#ffd166', dim: !person, dy: -22 }); }
-    for (const n of S.notes) want.set('note:' + n.id, { t: 'note', id: n.id, pos: n.pos, text: n.title || 'Note', color: D.catById(n.cat).color, pin: true });
-  }
-  for (const m of on ? S.measures : []) {
-    const a = V3(m.a), b = V3(m.b);
-    want.set('measure:' + m.id, { t: 'measure', id: m.id, pos: a.clone().lerp(b, 0.5).toArray(), text: fmtLen(a.distanceTo(b)), dim: true, dy: -10, center: true });
-  }
-  for (const [k, el] of labEls) if (!want.has(k)) { el.remove(); labEls.delete(k); }
-  for (const [k, w] of want) {
-    let el = labEls.get(k);
+  updateMeasures();
+  const { S, U } = A, on = hasScan() && !cutView(), hm = gizmoFor && gizmoFor.t === 'shot' ? gz.middle() : null; // a selected camera's name goes over its handles, not on them
+  let n = 0; labTick++;
+  const put = (key, w) => {
+    n++; _v.copy(w.pos).project(cam);
+    const off = _v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2; let el = labEls.get(key);
     if (!el) {
-      el = h('div', { class: 'lab', onclick: (e) => { e.stopPropagation(); labelHooks.click(el._w); }, ondblclick: (e) => { e.stopPropagation(); labelHooks.dbl(el._w); } });
-      labRoot.append(el); labEls.set(k, el);
+      el = h('div', { class: 'lab', onclick: (e) => { e.stopPropagation(); labelHooks.click(el._w); }, ondblclick: (e) => { e.stopPropagation(); labelHooks.dbl(el._w); }, onpointerenter: () => labelHooks.over(el._w) });
+      labRoot.append(el); labEls.set(key, el);
     }
-    el._w = w;
+    el._w = w; el._tick = labTick; if (el._off !== off) { el._off = off; el.style.display = off ? 'none' : ''; } if (off) return;
     if (el._text !== w.text) { el.textContent = w.text; el._text = w.text; }
-    const sel = U.sel && U.sel.t === w.t && U.sel.id === w.id;
-    const cls = 'lab' + (w.pin ? ' pin' : '') + (w.dim ? ' dim' : '') + (sel ? ' sel' : '') + (w.ghost ? ' ghost' : '');
-    if (el.className !== cls) el.className = cls;
-    if (!w.dim) { el.style.background = w.color; el.style.setProperty('--c', w.color); }
-    _v.fromArray(w.pos).project(cam);
-    if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) { el.style.display = 'none'; continue; }
-    el.style.display = '';
-    const x = (_v.x * 0.5 + 0.5) * view.w, y = (-_v.y * 0.5 + 0.5) * view.h;
-    const ox = w.center ? -el.offsetWidth / 2 : w.pin ? 0 : -el.offsetWidth / 2;
-    const oy = w.pin ? -el.offsetHeight - 10 : (w.dy || 0);
-    el._x = x + ox; el._y = y + oy;
-    el.style.transform = `translate(${Math.round(x + ox)}px, ${Math.round(y + oy)}px)`;
+    const cls = 'lab' + (!w.small && !w.on && (w.t === 'prop' || w.t === 'shot') ? ' who' : '') + (w.pin ? ' pin' : '') + (w.dim ? ' dim' : '') + (w.small ? ' small' : '') + (w.on ? ' hot' : '') + (U.sel && U.sel.t === w.t && U.sel.id === w.id && !w.small && !w.on ? ' sel' : ''); if (el._cls !== cls) { el._cls = cls; el.className = cls; }
+    if (!w.dim && el._col !== w.color) { el._col = w.color; el.style.background = w.color; el.style.setProperty('--c', w.color); } else if (w.dim && el._col) { el._col = ''; el.style.background = ''; }
+    const x = Math.round((_v.x * 0.5 + 0.5) * view.w), y = Math.round((-_v.y * 0.5 + 0.5) * view.h + (w.pin ? 0 : w.dy || 0)); if (el._x === x && el._y === y) return;
+    el._x = x; el._y = y; el.style.transform = w.pin ? `translate(${x}px, ${y - 10}px) translateY(-100%)` : `translate(${x}px, ${y}px) translateX(-50%)`;
+  };
+  if (U.labels && on) {
+    if (!U.look) for (const s of S.shots) if (!s.hidden) { const sp = shotPos.get(s.id); if (sp) put('shot:' + s.id, { t: 'shot', id: s.id, pos: sp, text: s.name, color: s.color, dy: hm && gizmoFor.id === s.id && SH.isFree(s) ? -hm.reach - 34 : -26 }); }
+    for (const pr of S.props) { if (pr.hidden) continue; const sz = propSize(pr.id), person = catEntry(pr.kind).isPerson, lp = livePos(pr); put('prop:' + pr.id, { t: 'prop', id: pr.id, pos: _lp.set(lp.x, lp.y + (sz ? sz.y : 1) + 0.12, lp.z), text: pr.name, color: person ? pr.p.color : '#ffd166', dim: !person, dy: -22 }); }
+    for (const nt of S.notes) put('note:' + nt.id, { t: 'note', id: nt.id, pos: _lp.fromArray(nt.pos), text: nt.title || 'Note', color: D.catById(nt.cat).color, pin: true });
   }
+  if (on) for (const m of measLabels) put(m.key, m);
+  if (labEls.size > n) for (const [k, el] of labEls) if (el._tick !== labTick) { el.remove(); labEls.delete(k); }
 }
+let labTick = 0; const _lp = new THREE.Vector3();
 
 // ---------- gizmo ----------
-// Arrows to move the selected thing and a ring round them to turn it, shown together: there is no mode to switch.
-// The ring is drawn bigger than the arrows reach, so a press can only ever land on one of them.
-export const tc = new TransformControls(cam, canvas);
-tc.setSize(0.85);
-const tr = new TransformControls(cam, canvas);
-tr.setSize(1.5); tr.setMode('rotate'); tr.showE = false; tr.showXYZE = false;
-const TCS = [tc, tr];
-for (const c of TCS) { const hp = c.getHelper(); hp.traverse((o) => { o.renderOrder = 950; }); scene.add(hp); }
-const handle = new THREE.Object3D();
-scene.add(handle);
-export const gizmoHooks = { changed: () => {} };
-let gizmoFor = null, gizmoOn = true;
-const benched = new Set(); // the handle not pressed sits the press out, so one press never drags both
-
-export function setupGizmo() {
-  const { U } = A;
-  const it = selected();
-  // Redrawn mid-drag for the same item: the arrow or ring being dragged stays held. A hovered one is found again by the
-  // next move, or by gizmoAt() at the next press.
-  const was = gizmoFor, held = TCS.map((c) => (c.dragging ? c.axis : null));
-  for (const c of TCS) c.detach();
-  gizmoFor = null;
-  tr.showX = tr.showZ = false; tr.showY = true;
-  if (!it || !U.sel || !gizmoOn || !hasScan() || cutView()) { invalidate(); return; }
-  const t = U.sel.t;
-  handle.scale.set(1, 1, 1); handle.quaternion.identity();
-  let ring = true;
+// gizmo.js draws the handles and works out the drag; here is what is held, and what a drag does to it. Nothing goes to
+// the floor by itself: Snap to ground is a choice, off until it is turned on, and so are the grid and the angle steps.
+export const gizmoSet = { space: 'world', gridOn: false, grid: 0.25, angleOn: false, angle: 15, scaleOn: false, scale: 0.25, ground: false };
+export const gizmoHooks = { changed: () => {}, duplicate: () => {}, undup: () => {}, readout: () => {} };
+let gizmoFor = null, gizmoOn = true, grab = null;
+const gz = createGizmo({ scene, cam, canvas, view, invalidate, hooks: {
+  snap: (e) => { const flip = !!(e && (e.ctrlKey || e.metaKey)), s = gizmoSet, on = (v) => v !== flip; return { grid: on(s.gridOn) ? s.grid : 0, angle: on(s.angleOn) ? s.angle * Math.PI / 180 : 0, scale: on(s.scaleOn) ? s.scale : 0, flat: s.ground && groundable() }; }, // Ctrl held: snapping the other way round, for as long as it is held
+  start: (alt) => { grab = grabOf(); if (grab) grab.alt = alt; },
+  move: ({ delta, part }) => { if (!begin()) return; const g = grab, it = g.it, p = g.pos.clone().add(delta); if (gizmoSet.ground && part !== 'z' && groundable()) onGround(p); putAt(it, p); say(it, 'move', { delta: p.clone().sub(g.pos), part }); },
+  turn: ({ ring, angle }) => {
+    if (!begin()) return; const g = grab, it = g.it, a = deg(angle);
+    if (ring === 'yaw') { const v = wrap(g.rotY + a); if (g.t === 'prop') it.rotY = v; else it.rig.rotY = v; } // a turn to the left, seen from above, is plus here and minus on a camera's Pan
+    else SH.setChan(it, ring, g.time, ring === 'tilt' ? clamp(g.ch.tilt + a, -90, 90) : g.ch[ring] - a);
+    shown(it); say(it, 'turn', { ring, a: ring === 'tilt' || ring === 'yaw' ? a : -a });
+  },
+  size: ({ factor }) => { if (!begin()) return; const it = grab.it; it.p.scale = clamp(+(grab.scale * factor).toFixed(4), 0.001, 1000); shown(it); say(it, 'size', { f: it.p.scale / grab.scale }); },
+  end: (cancelled) => {
+    const g = grab; grab = null; gizmoHooks.readout(null); if (!g || !g.went) return;
+    if (cancelled) { if (g.dup) gizmoHooks.undup(g.it.id, g.t, g.from); else { for (const k of Object.keys(g.it)) delete g.it[k]; Object.assign(g.it, JSON.parse(g.was)); } }
+    rebuildHelpers(); setupGizmo(); commit(); gizmoHooks.changed(true);
+  },
+} });
+export const gizmo = gz;
+const gizmoParts = () => [gz.root];
+const wrap = (v) => ((((v + 180) % 360) + 360) % 360) - 180;
+const held = () => (gizmoFor ? find(gizmoFor.t, gizmoFor.id) : null);
+// Things that stand on something: people, kit and rigs. A camera in the hand and a note have a height of their own.
+const groundable = () => { const it = held(); return !!it && (gizmoFor.t === 'prop' || (gizmoFor.t === 'shot' && !SH.isFree(it))); };
+export const canGround = groundable;
+export const canSize = (it, t) => t === 'prop' && it.kind === 'model';
+function grabOf() {
+  const it = held(); if (!it) return null; const t = gizmoFor.t, g = { it, t, was: JSON.stringify(it), pos: gz.held.pos.clone(), time: 0, went: false, floor: null };
+  if (t === 'prop') { g.rotY = it.rotY || 0; g.scale = (it.p && it.p.scale) || 1; }
+  else if (t === 'shot') { g.time = shotTime(it) * it.dur; if (SH.isFree(it)) g.ch = { pan: SH.chan(it, 'pan', g.time), tilt: SH.chan(it, 'tilt', g.time), roll: SH.chan(it, 'roll', g.time) }; else g.rotY = it.rig.rotY || 0; }
+  return g;
+}
+// The drag has really begun: with Alt a copy is made now, and it is the copy that goes along, as in Unreal.
+function begin() {
+  if (!grab) return false; if (grab.went) return !!held();
+  grab.went = true;
+  if (grab.alt) { const from = grab.it.id; gizmoHooks.duplicate(); const g = grabOf(); if (!g) return false; Object.assign(g, { went: true, dup: g.it.id !== from, from }); grab = g; }
+  return true;
+}
+// Standing on the floor under it as it goes: up a ramp, onto a step. The floor it was on is remembered past the scan's edge.
+function onGround(p) { const g = VWX.floorAt(p.x, p.z, (grab.floor ?? grab.pos.y) + 0.7); if (g != null) grab.floor = g; if (grab.floor != null) p.y = grab.floor; }
+function putAt(it, p) {
+  const t = gizmoFor.t;
   if (t === 'shot') {
-    if (U.look === it.id) return invalidate();
-    if (SH.isFree(it)) { // the camera itself: moving it edits the position at the playhead, its rings pan and tilt it
-      const pose = poseOf(it);
-      handle.position.copy(pose.pos); handle.quaternion.copy(pose.quat);
-      ring = it.aim.mode !== 'target'; tr.showX = true; // an aim locked on something decides where it points
-    } else { handle.position.fromArray(it.rig.pos); handle.rotation.set(0, rad(it.rig.rotY), 0); } // the rig: place it on the floor and turn it
-  } else if (t === 'prop') {
-    if (onWalk(it) || U.tool === 'path') return invalidate(); // mid-walk the path decides where they are
-    handle.position.fromArray(it.pos); handle.rotation.set(0, rad(it.rotY), 0);
-  } else if (t === 'note') { handle.position.fromArray(it.pos); ring = false; }
-  else return invalidate();
-  handle.updateMatrixWorld(true);
-  tc.setSpace('world'); tr.setSpace('local');
-  tc.attach(handle); if (ring) tr.attach(handle);
-  gizmoFor = { t, id: it.id };
-  if (was && was.t === t && was.id === it.id) TCS.forEach((c, i) => { if (held[i] != null && c.dragging && c.object) c.axis = held[i]; });
-  invalidate();
+    if (SH.isFree(it)) { const un = it.follow && SH.ext.uncarry ? SH.ext.uncarry(it, grab.time, p) : null; SH.setChan(it, 'pos', grab.time, (un ? un.pos : p).toArray()); } else it.rig.pos = p.toArray();
+  } else it.pos = p.toArray();
+  gz.place(p); shown(it);
+}
+// The thing itself, where the drag has it now. Only it is touched while the pointer moves; the rest is redrawn at the end.
+function shown(it) {
+  const t = gizmoFor.t;
+  if (t === 'prop') {
+    const rt = propRT.get(it.id);
+    if (rt) {
+      rt.group.position.fromArray(it.pos); rt.group.rotation.y = rad(it.rotY); if (canSize(it, t)) rt.group.scale.setScalar((it.p.scale || 1) / rt.size); // built again at that size when the drag ends
+      rt.walkKey = null; rt.group.updateMatrixWorld(true);
+      if (selWire && selWire.rt === rt) { selWire.outer.position.copy(rt.group.position); selWire.outer.rotation.y = rt.group.rotation.y; selWire.outer.scale.copy(rt.group.scale); }
+    }
+    updateTies();
+  } else if (t === 'shot' && (!SH.isFree(it) || SH.moves(it))) rebuildHelpers(); // its path goes with it
+  gizmoHooks.changed(); invalidate();
+}
+// What the drag has done so far, in words, beside the handle.
+const signed = (v, s) => (v < 0 ? '−' : '+') + s, deg1 = (v) => `${Math.abs(v).toFixed(Math.abs(v) < 100 && Math.abs(v - Math.round(v)) > 0.04 ? 1 : 0)}°`;
+function say(it, kind, o) {
+  let big = '', small = '', axis = '';
+  if (kind === 'move') {
+    const d = o.delta, A3 = gz.held.axes; axis = o.part.length === 1 ? o.part : '';
+    if (axis) { const v = d.dot(A3[axis]); big = signed(v, fmtLen(Math.abs(v))); small = axis === 'z' ? (v < 0 ? 'down' : 'up') : gizmoSet.space === 'local' ? (axis === 'x' ? (v < 0 ? 'back' : 'forward') : v < 0 ? 'left' : 'right') : `along ${axis.toUpperCase()}`; } else { big = fmtLen(Math.hypot(d.x, d.z)); small = Math.abs(d.y) > 0.005 ? `${signed(d.y, fmtLen(Math.abs(d.y)))} ${d.y < 0 ? 'down' : 'up'}` : 'moved'; }
+  } else if (kind === 'turn') { axis = { yaw: 'z', pan: 'z', tilt: 'y', roll: 'x' }[o.ring]; big = signed(o.a, deg1(o.a)); small = o.ring === 'yaw' ? `facing ${Math.round(gizmoFor.t === 'prop' ? it.rotY : it.rig.rotY)}°`.replace('-', '−') : `${o.ring} ${SH.chan(it, o.ring, grab.time).toFixed(1).replace('-', '−')}°`; }
+  else { big = `${o.f.toFixed(2)}×`; const sz = propSize(it.id); small = sz ? `${fmtLen(sz.y * o.f)} high` : ''; }
+  gizmoHooks.readout({ big, small, axis });
 }
 
-// Slid along the floor, a thing rides it: up a ramp, onto a step. Its height off the floor when the drag began (given
-// with the up arrow, or a box on a table) is kept as it goes. There is no way to drag things through the floor.
-let ride = null;
-const rideFrom = (p) => { const g = VWX.floorAt(p.x, p.z, p.y + 0.7); return { y: g == null ? p.y : g, lift: g == null ? 0 : Math.max(0, p.y - g) }; };
-function rideFloor() {
-  const p = handle.position;
-  if (!ride) ride = rideFrom(p);
-  const g = VWX.floorAt(p.x, p.z, ride.y + 0.7);
-  if (g != null) ride.y = g;
-  p.y = ride.y + ride.lift;
+// The handles' directions. x (red) and y (green) lie flat, z (blue) is up. World: the scan's own. Local: x the way it
+// faces, y to its right; a camera in the hand tips with its lens.
+function axesOf(it, t) {
+  if (gizmoSet.space !== 'local' || t === 'note') return { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: UPV.clone() };
+  if (t === 'shot' && SH.isFree(it)) { const q = poseOf(it).quat; return { x: new THREE.Vector3(0, 0, -1).applyQuaternion(q), y: new THREE.Vector3(1, 0, 0).applyQuaternion(q), z: new THREE.Vector3(0, 1, 0).applyQuaternion(q) }; }
+  const a = rad(t === 'prop' ? it.rotY : it.rig.rotY); return { x: new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), y: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), z: UPV.clone() };
 }
-function gizmoChanged(c) {
-  const it = gizmoFor && find(gizmoFor.t, gizmoFor.id);
-  if (!it) return;
-  const turn = c === tr, slide = !turn && !!c.axis && !c.axis.includes('Y');
-  if (gizmoFor.t === 'shot') {
-    const t = shotTime(it) * it.dur;
-    if (SH.isFree(it)) {
-      const un = it.follow && SH.ext.uncarry ? SH.ext.uncarry(it, t, handle.position) : null;
-      if (!turn) SH.setChan(it, 'pos', t, (un ? un.pos : handle.position).toArray());
-      else { const e = new THREE.Euler().setFromQuaternion(handle.quaternion, 'YXZ'); SH.setChan(it, 'pan', t, SH.nearAngle(-deg(e.y - (un ? un.dyaw : 0)), SH.chan(it, 'pan', t))); SH.setChan(it, 'tilt', t, deg(e.x)); }
-    } else {
-      if (slide) rideFloor();
-      it.rig.pos = handle.position.toArray();
-      it.rig.rotY = deg(new THREE.Euler().setFromQuaternion(handle.quaternion, 'YXZ').y);
-    }
-  } else if (gizmoFor.t === 'prop') {
-    if (slide) rideFloor();
-    it.pos = handle.position.toArray();
-    it.rotY = deg(new THREE.Euler().setFromQuaternion(handle.quaternion, 'YXZ').y);
-  } else if (gizmoFor.t === 'note') {
-    it.pos = handle.position.toArray();
-  }
-  rebuildHelpers();
-  gizmoHooks.changed();
+let heldKey = '';
+const keyNow = () => { const { U } = A, it = gizmoOn && hasScan() && !cutView() ? selected() : null; return !it ? '' : `${U.sel.t}|${it.id}|${U.look === it.id}|${it.hidden}|${U.tool === 'path'}|${U.sel.t === 'prop' && onWalk(it)}`; };
+export function setupGizmo() {
+  const { U } = A, it = selected(), t = U.sel && U.sel.t; heldKey = keyNow();
+  const none = () => { gizmoFor = null; gz.hold(null); };
+  if (!it || !gizmoOn || !hasScan() || cutView() || it.hidden) return none();
+  const o = { pos: new THREE.Vector3(), axes: null, rings: [], can: { move: true, turn: false, size: canSize(it, t) } };
+  if (t === 'shot') {
+    if (U.look === it.id) return none();
+    if (SH.isFree(it)) { // the camera itself: moving it edits the position at the playhead, its arcs pan, tilt and roll it
+      const pose = poseOf(it), e = new THREE.Euler().setFromQuaternion(pose.quat, 'YXZ'); o.pos.copy(pose.pos);
+      if (it.aim.mode !== 'target') o.rings.push({ id: 'pan', axis: UPV.clone(), color: AXIS_COLOR.z }, { id: 'tilt', axis: new THREE.Vector3(Math.cos(e.y), 0, -Math.sin(e.y)), color: AXIS_COLOR.y }); // an aim locked on something decides where it points
+      if (SH.canRoll(it)) o.rings.push({ id: 'roll', axis: new THREE.Vector3(0, 0, -1).applyQuaternion(pose.quat), color: AXIS_COLOR.x });
+    } else { o.pos.fromArray(it.rig.pos); o.rings.push({ id: 'yaw', axis: UPV.clone(), color: AXIS_COLOR.z, whole: true }); } // the rig: where it stands and which way it is turned
+  } else if (t === 'prop') {
+    if (onWalk(it) || U.tool === 'path') return none(); // mid-walk the path decides where they are
+    o.pos.fromArray(it.pos); o.rings.push({ id: 'yaw', axis: UPV.clone(), color: AXIS_COLOR.z, whole: true });
+  } else if (t === 'note') o.pos.fromArray(it.pos);
+  else return none();
+  o.axes = axesOf(it, t); o.can.turn = o.rings.length > 0;
+  gizmoFor = { t, id: it.id }; gz.hold(o);
 }
-for (const c of TCS) {
-  c.addEventListener('change', invalidate);
-  c.addEventListener('objectChange', () => gizmoChanged(c));
-  c.addEventListener('dragging-changed', (e) => { ride = e.value ? rideFrom(handle.position) : null; if (!e.value) { commit(); gizmoHooks.changed(true); } });
-}
-const unbench = () => setTimeout(() => { for (const c of benched) c.enabled = gizmoOn; benched.clear(); }, 0);
-window.addEventListener('pointerup', unbench, true);
-window.addEventListener('pointercancel', unbench, true);
-export const gizmoBusy = () => gizmoOn && TCS.some((c) => c.dragging || c.axis != null);
-// A free camera's gizmo goes where the camera is at the playhead: moving the playhead, playing, or a Pan or a
-// position typed in the timeline moves the camera without redrawing the gizmo. Not mid-drag: the drag moves it then.
+export const gizmoHeld = () => (gizmoFor && gz.held ? { ...gizmoFor, can: gz.held.can, mode: gz.nowMode() } : null);
+export const gizmoBusy = () => gz.busy || !!gz.hot;
+// Every frame: a free camera's handles go where the camera is at the playhead (moving it, playing, or a Pan typed in the
+// timeline), someone setting off on a path lets go of theirs, and the drag is worked out from where the pointer is now.
 export function syncGizmo() {
-  if (TCS.some((c) => c.dragging) || !gizmoFor || gizmoFor.t !== 'shot' || !tc.object) return;
-  const it = find('shot', gizmoFor.id); if (!it || !SH.isFree(it) || A.U.look === it.id) return;
-  const p = poseOf(it); if (handle.position.equals(p.pos) && handle.quaternion.equals(p.quat)) return;
-  handle.position.copy(p.pos); handle.quaternion.copy(p.quat); handle.updateMatrixWorld(true); invalidate();
-}
-// Whether a press lands on the gizmo, tested at the press itself: the box the press has just applied may have moved
-// the gizmo, or redrawn it and dropped the arrow the pointer was resting on. The arrows are asked first.
-export function gizmoAt(e) {
-  const live = TCS.filter((c) => c.enabled && c.object);
-  if (!gizmoOn || !live.length) return false;
-  if (live.some((c) => c.dragging)) return true;
-  if (e.button > 0) return false; // the gizmo drags with the left button only: a right or middle drag over it pans the view
-  syncGizmo();
-  const r = canvas.getBoundingClientRect(), at = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1, button: e.button };
-  let hit = null;
-  for (const c of live) {
-    if (hit) { c.axis = null; continue; }
-    c.getHelper().updateMatrixWorld(true);
-    c.pointerHover(at);
-    // The plane the drag slides on is built for the arrow found: a touch has no hover before it to build it.
-    if (c.axis != null) { hit = c; c.getHelper().updateMatrixWorld(true); }
+  if (!gz.busy) {
+    if (keyNow() !== heldKey) setupGizmo();
+    else if (gizmoFor && gizmoFor.t === 'shot' && gz.held) { const it = held(); if (it && SH.isFree(it)) { const p = poseOf(it), s = p.pos.toArray().join() + p.quat.toArray().join(); if (s !== syncGizmo.at) { syncGizmo.at = s; setupGizmo(); } } }
   }
-  if (hit) for (const c of live) if (c !== hit) { c.enabled = false; benched.add(c); }
-  return !!hit;
+  gz.tick();
 }
-export function setGizmoEnabled(on) { gizmoOn = on; benched.clear(); for (const c of TCS) c.enabled = on; if (on) setupGizmo(); else { for (const c of TCS) c.detach(); invalidate(); } }
+// A press on the view: true if it took hold of a handle.
+export function gizmoAt(e) { if (!gizmoOn) return false; if (!gz.busy) syncGizmo(); return gz.press(e); }
+export function setGizmoEnabled(on) { gizmoOn = on; gz.enable(on); setupGizmo(); }
+// Down (or up) onto the floor under it: the Drop to ground button.
+export function dropToGround() {
+  const it = held(); if (!it || !groundable()) return null; const p = gizmoFor.t === 'prop' ? it.pos : it.rig.pos, g = VWX.groundBelow(new THREE.Vector3(p[0], p[1] + 0.7, p[2])); if (g == null) return null;
+  const by = p[1] - g; if (Math.abs(by) < 0.002) return 0; p[1] = g; rebuildHelpers(); setupGizmo(); commit(); gizmoHooks.changed(true); return by;
+}
 
 // ---------- frame gate ----------
 // One guide choice per shot. Older projects named them center, phi and diagonal; a shot with none takes the old

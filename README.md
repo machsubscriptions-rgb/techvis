@@ -25,6 +25,14 @@ The first start fetches the server's optional parts. This happens once and takes
 - **Touch screens** can look around and move.
 - **The tutorial and the practice room.**
 
+Added on 29 December, after the first test feedback:
+
+- **Export:** choose the folder and the file names, share a file to another app, 4K, one file per shot, a watermark, a storyboard, a web page for stakeholders, and a crew pack in one ZIP.
+- **Moving things:** handles that work as in Unreal Engine. Nothing snaps to the ground unless you ask.
+- **Measuring:** distance, height, or a path and its area, shown as you point.
+- **The Playbook** in dropdowns, with everything that only explains in Learn.
+- **Fixed:** the shot pictures on the left, the live camera figures, and hitches while moving in a big scan.
+
 This build keeps its projects apart from 1.0.2: this folder has its own `server/data/`. To bring work over from 1.0.2, close both, then copy the `server/data/` folder from your 1.0.2 folder into `server/` here.
 
 ## Things to try
