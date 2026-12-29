@@ -41,6 +41,7 @@ const ICONS = {
   path: 'M5 19l4-9 6 4 4-9M5 19h.01M9 10h.01M15 14h.01M19 5h.01',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   measure: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
+  between: 'M2.5 8.5h5v7h-5zM16.5 8.5h5v7h-5zM10 12h4M11.4 10.4L9.8 12l1.6 1.6M12.6 10.4l1.6 1.6-1.6 1.6',
   box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   add: 'M12 5v14M5 12h14',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',

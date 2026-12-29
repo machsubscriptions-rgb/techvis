@@ -4,13 +4,13 @@
 
 ## Summary
 
-53 suites, 1250 checks passed, 0 failed, all on the build of 29 December. `hash.mjs` and `rclone-s3.mjs` report by their exit code, not by numbered checks. One check in `auth.mjs` failed in the full run and passes since the check waits for the page (see Tests changed). New since 24 December: `export`, `gizmo`, `measure`, `thumbs` and `live`.
+54 suites, 1282 checks passed, 0 failed, all on the build of 29 December. `hash.mjs` and `rclone-s3.mjs` report by their exit code, not by numbered checks. Every suite ran in one go on the last build, the one with Object to object in it. New since 24 December: `export`, `gizmo`, `measure`, `gap`, `thumbs` and `live`.
 
 ## Navigation, measured on 29 December
 
-The same 4.56-million-splat scan in a project with 14 people and 9 shots, 2560 x 1300 window, headless Chrome. "Late" is a picture that comes more than 25 ms after the one before it. The screen ran at 60 Hz for the earlier runs of the day and at 120 Hz for the final build.
+The same 4.56-million-splat scan in a project with 14 people and 9 shots, 2560 x 1300 window, headless Chrome. "Late" is a picture that comes more than 25 ms after the one before it. The screen ran at 60 Hz for the earlier runs of the day and at 120 Hz for the last one. Object to object was added after that; it adds no work to a picture unless there is such a measurement in the scene, and the navigation was not measured again.
 
-**The final build, while moving** (4 to 10 seconds a run, one run each):
+**The build published on 29 December, while moving** (4 to 10 seconds a run, one run each):
 
 | | Pictures a second | Late | Longest gap |
 |---|---|---|---|
@@ -66,65 +66,66 @@ A 4.56-million-splat scan (`point_cloud_4.ply`), 2560 x 1300 window, headless Ch
 
 | Suite | Checks passed | Failed | Time |
 |---|---|---|---|
-| accounts | 57 | 0 | 8 s |
-| auth | 29 | 0 | 72 s |
+| accounts | 57 | 0 | 6 s |
+| auth | 29 | 0 | 63 s |
 | backends | 50 | 0 | 3 s |
-| cache | 10 | 0 | 28 s |
+| cache | 10 | 0 | 26 s |
 | carry | 12 | 0 | 5 s |
 | cast | 9 | 0 | 4 s |
 | collab | 16 | 0 | 14 s |
-| convert | 61 | 0 | 22 s |
-| convertjob | 15 | 0 | 23 s |
+| convert | 61 | 0 | 18 s |
+| convertjob | 15 | 0 | 25 s |
 | cut | 44 | 0 | 16 s |
-| cut-export | 17 | 0 | 29 s |
-| dayplan | 19 | 0 | 7 s |
+| cut-export | 17 | 0 | 27 s |
+| dayplan | 19 | 0 | 5 s |
 | editorial | 45 | 0 | 0 s |
-| export, part files | 18 | 0 | 6 s |
-| export, part packs | 13 | 0 | 42 s |
-| export, part video | 14 | 0 | 22 s |
-| gizmo, part move | 23 | 0 | 7 s |
+| export, part files | 18 | 0 | 5 s |
+| export, part packs | 13 | 0 | 41 s |
+| export, part video | 14 | 0 | 19 s |
+| gap | 32 | 0 | 12 s |
+| gizmo, part move | 23 | 0 | 8 s |
 | gizmo, part turn | 27 | 0 | 13 s |
-| hash | 0 | 0 | 0 s |
+| hash | 0 | 0 | 1 s |
 | layout | 11 | 0 | 8 s |
 | levels | 21 | 0 | 8 s |
-| links | 38 | 0 | 7 s |
-| live | 7 | 0 | 8 s |
+| links | 38 | 0 | 6 s |
+| live | 7 | 0 | 9 s |
 | measure | 27 | 0 | 13 s |
-| merge | 23 | 0 | 0 s |
-| modelrole | 5 | 0 | 6 s |
-| move | 17 | 0 | 15 s |
+| merge | 23 | 0 | 1 s |
+| modelrole | 5 | 0 | 5 s |
+| move | 17 | 0 | 12 s |
 | nav | 22 | 0 | 27 s |
 | nogl | 3 | 0 | 2 s |
 | nonply | 6 | 0 | 6 s |
 | oldkit | 16 | 0 | 6 s |
-| ops | 33 | 0 | 17 s |
-| pacer | 27 | 0 | 0 s |
-| parse | 9 | 0 | 0 s |
-| playbook | 75 | 0 | 26 s |
+| ops | 33 | 0 | 16 s |
+| pacer | 27 | 0 | 1 s |
+| parse | 9 | 0 | 1 s |
+| playbook | 75 | 0 | 22 s |
 | preview | 20 | 0 | 18 s |
 | rclone-s3 | 0 | 0 | 0 s |
 | regress | 12 | 0 | 7 s |
-| remote | 16 | 0 | 30 s |
-| rest | 9 | 0 | 22 s |
-| review | 19 | 0 | 127 s |
+| remote | 16 | 0 | 26 s |
+| rest | 9 | 0 | 21 s |
+| review | 19 | 0 | 92 s |
 | rigs | 36 | 0 | 4 s |
 | s3direct | 10 | 0 | 2 s |
-| s3sign | 5 | 0 | 1 s |
+| s3sign | 5 | 0 | 0 s |
 | scale | 8 | 0 | 8 s |
 | schedule | 39 | 0 | 0 s |
-| server | 23 | 0 | 34 s |
+| server | 23 | 0 | 30 s |
 | shotpanel | 19 | 0 | 3 s |
 | solid | 11 | 0 | 5 s |
 | store | 25 | 0 | 11 s |
 | sun | 33 | 0 | 0 s |
 | thumbs | 10 | 0 | 21 s |
 | tidy | 16 | 0 | 4 s |
-| timeline | 24 | 0 | 5 s |
-| tour, part new | 38 | 0 | 67 s |
+| timeline | 24 | 0 | 4 s |
+| tour, part new | 38 | 0 | 65 s |
 | tour, part own | 17 | 0 | 34 s |
 | tour, part phone | 2 | 0 | 52 s |
-| tour, part rest | 12 | 0 | 54 s |
-| walks | 27 | 0 | 15 s |
+| tour, part rest | 12 | 0 | 44 s |
+| walks | 27 | 0 | 14 s |
 
 ## Faults found and fixed before the update of 29 December
 
@@ -139,6 +140,12 @@ Found by measuring:
 - **A light graphics chip stuttered when you set off while the sharp picture was being made,** for up to a second. The view had taken on the heavy scan and had to go back to a light one first. The sharp picture is now made by a second renderer on the side. `rest.mjs` has a check that fails on the build before.
 - **While the faults below were being fixed, one line lost its second half,** so the time spent copying was not counted and copies were not shared out between frames. It was found the same day, by measuring; no suite had noticed. `live.mjs` now checks it, and fails on that build.
 
+Found while Object to object was added, later the same day:
+
+- **The angle in the panel of a measurement was cut off** ("8.2° do…"), and a long name pushed the number out of the list on the left. `gap.mjs` covers the first.
+- **Finding the closest points of a detailed model took up to 109 ms** while the other thing moved, in the first version. It takes 1 to 3 ms now for a model of 135,200 triangles; `gap.mjs` checks both the speed and the answer. Ten such measurements between people cost 0.1 ms a picture at rest, and about 4 ms when all the people move at once.
+- **The tutorial's Measure step could not be finished by hand** if Object to object had been used last. `tour.mjs` covers it, and fails without the fix.
+
 Found by two reviews of the code, nineteen in all. Each check that covers one was also run on the build before, where it fails, apart from those marked *.
 
 - **Export.** The chosen folder was used only once Export had been opened after a restart. The web page could carry the video of an earlier state of the project. Words for sharing could name the wrong project or the wrong kind of file. Long words and Chinese or Japanese ran out of their storyboard card. Names in other scripts were garbled in the measurements table, and a name could run as a formula. A camera that moves by following something had no end picture. With shots left out of the cut, Export did not say which shots it meant. A frame too big for the computer's encoder led to a recording of the whole cut; it is now made at the next size down, and says so*. Where a browser cannot make the video, the web page and the crew pack now say it is missing (not tested: every browser here can).
@@ -149,9 +156,10 @@ Found by two reviews of the code, nineteen in all. Each check that covers one wa
 ## Tests changed for the update of 29 December
 
 - `cut-export.mjs`: looks at the walking person at every drawn frame. It used a 60 ms clock, which misses frames now that they are drawn on the graphics card. The person's place was the same at all 12 frames in the build before.
-- `auth.mjs`: waits until the sign-in page has fetched who sent the invitation before it reads the sentence. It failed on this once, in the last full run; the wording it demands is unchanged. Run three times after that on the same build: 29 passed each time. The table shows the last of those.
+- `auth.mjs`: waits until the sign-in page has fetched who sent the invitation before it reads the sentence. It failed on this once, in an earlier full run of the day; the wording it demands is unchanged. It has passed in every run since.
 - `rest.mjs`: reads how many splats the picture on the screen was drawn with, as the sharp one no longer comes from the view's own renderer. What it demands is unchanged.
-- `tour.mjs`: the new step, "Move them", 27 steps in all.
+- `tour.mjs`: the new step, "Move them", 27 steps in all. It now comes to the Measure step with Object to object used last.
+- `gap.mjs` is new: 32 checks for measuring from one object to another. One compares the closest points with trying every spot of one thing against every spot of the other, in three positions. The build before has no such option, and the suite fails there.
 
 ## Known issues
 

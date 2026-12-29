@@ -65,8 +65,8 @@ function inspFollow() {
 }
 // A row of figures with a word under each: set(i, text) changes only what is different.
 function figures(...names) {
-  const b = names.map(() => h('b')), el = h('div', { class: 'readout' }, names.map((n, i) => h('div', null, b[i], h('span', null, n))));
-  return { el, set: (i, v) => { if (b[i].textContent !== v) b[i].textContent = v; } };
+  const b = names.map(() => h('b')), w = names.map((n) => h('span', null, n)), el = h('div', { class: 'readout' }, names.map((n, i) => h('div', null, b[i], w[i])));
+  return { el, word: (i, v) => { if (w[i].textContent !== v) w[i].textContent = v; }, set: (i, v) => { if (b[i].textContent !== v) b[i].textContent = v; } };
 }
 
 // ---------- small UI kit ----------
@@ -573,6 +573,7 @@ async function removeSel() {
   if (t === 'prop' && U.tool === 'path') setTool('select');
   if (t === 'shot' && U.look === id) { U.look = null; }
   MS.letGoOf(S().measures, t, id);
+  if (MD.on.some((o) => MS.same(o, { t, id }))) { measClear(); measWords(); } // it was being measured from
   A.S[t + 's'] = A.S[t + 's'].filter((x) => x.id !== id);
   if (t === 'shot') for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => w.shot !== id); // walks made for that shot go with it
   if (t === 'shot' || t === 'prop') LK.unlinkAll(t, id);
@@ -714,7 +715,7 @@ const TOOLS = [
   { id: 'place', name: 'Library', key: 'L', icon: 'shelf', tip: 'Cameras on rigs, stand-in people, vehicles, furniture, lights, grip and your own 3D models. C saves the view you are in as a camera', action: () => openLibrary() },
   { id: 'playbook', name: 'Playbook', key: 'T', icon: 'book', tip: `${PB.TECH.length} film techniques, scene coverage and starter sets. Pick one, or type the shot you want, and it is built for you`, action: () => playbookMenu() },
   { id: 'note', name: 'Note', key: 'N', icon: 'note', tip: 'Pin a note for the crew to a spot in the scan' },
-  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Distances, heights, paths and areas in the scan, to people and cameras too' },
+  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Distances, heights, paths and areas in the scan, and from one object to another' },
 ];
 const toolOn = (t) => (t.id === 'place' ? U.tool === 'place' || U.tool === 'rig' : U.tool === t.id); // a camera, a person or kit being placed all came from the Library
 // p: the size or type picked on the library card. Each pick places one, unless Place another is pressed (or Shift-click).
@@ -1654,9 +1655,11 @@ function section(title, count, onAdd, rows, emptyText, addTitle, extra) {
     h('div', { class: 'sec-h' }, h('h3', null, title), h('span', { class: 'count' }, count || ''), extra || null, onAdd ? h('button', { class: 'add', title: addTitle || 'Add', onclick: onAdd }, '+') : null),
     rows.length ? h('div', { class: 'rows' }, rows) : emptyText ? h('div', { class: 'none' }, emptyText) : null);
 }
+// A row clicked: selected; or, while measuring from one object to another, picked for that.
+const rowPick = (t, id) => (U.tool === 'measure' && MD.kind === 'gap' && (t === 'prop' || t === 'shot') ? measPick({ t, id }) : select(t, id));
 function rowEl(t, it, { label, meta, color, cls = '', extra, dbl } = {}) {
   const sel = U.sel && U.sel.t === t && U.sel.id === it.id;
-  return h('div', { class: `row ${cls}${sel ? ' sel' : ''}`, 'data-id': t + ':' + it.id, onclick: () => select(t, it.id), ondblclick: dbl },
+  return h('div', { class: `row ${cls}${sel ? ' sel' : ''}`, 'data-id': t + ':' + it.id, onclick: () => rowPick(t, it.id), ondblclick: dbl },
     color ? h('i', { class: 'dot', style: { background: color } }) : null,
     h('span', { class: 'nm' }, label), meta ? h('span', { class: 'meta' }, meta) : null, extra);
 }
@@ -1674,7 +1677,7 @@ function renderLeft() {
     // Show only this camera, as a button you can see (Alt-click on the eye still does it). Pressed again, they all come back.
     const solo = s.shots.length > 1 && !sh.hidden && s.shots.every((x) => x === sh || x.hidden);
     const soloBtn = s.shots.length > 1 ? h('button', { class: 'ic cam-solo' + (solo ? ' keep' : ''), 'aria-label': solo ? 'Show every camera' : 'Show only this camera', title: solo ? 'Show every camera again' : 'Show only this camera in the scan. The others hide; their shots stay.', onclick: (e) => { e.stopPropagation(); for (const x of s.shots) x.hidden = solo ? false : x !== sh; commit(); refresh(); invalidate(); } }, 'Only') : null;
-    return h('div', { class: `row shot${sel ? ' sel' : ''}${U.look === sh.id ? ' live' : ''}${sh.hidden ? ' off' : ''}`, 'data-id': 'shot:' + sh.id, onclick: () => select('shot', sh.id), ondblclick: () => enterLook(sh.id), title: 'Click the picture, or double-click, to look through' },
+    return h('div', { class: `row shot${sel ? ' sel' : ''}${U.look === sh.id ? ' live' : ''}${sh.hidden ? ' off' : ''}`, 'data-id': 'shot:' + sh.id, onclick: () => rowPick('shot', sh.id), ondblclick: () => enterLook(sh.id), title: 'Click the picture, or double-click, to look through' },
       thumbEl(sh),
       h('div', { class: 'two' }, h('span', { class: 'nm' }, sh.name), h('span', { class: 'meta' }, `${Math.round(SH.chan(sh, 'lens', 0))}mm  ${SH.rigOf(sh).short}${SH.animated(sh).length ? ', keyed' : ''}  ${sh.dur}s`)),
       soloBtn,
@@ -2135,7 +2138,7 @@ function shotPanel(shot) {
       })())),
     store.server && (store.rev || store.review) ? reviewGroup(shot) : null,
     h('div', { class: 'grp', 'data-open': shot.notes ? '1' : null }, h('h4', null, 'Notes for this shot'), text(shot, 'notes', { area: true, placeholder: 'Blocking, rigging, lens swaps, time of day' })),
-    footButtons(btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Measure from here', () => measFrom('shot', shot.id), '', 'How far it is to another person, thing or camera: click the other one'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // A quick move keys from the playhead to the end of the shot, then plays it.
@@ -2210,7 +2213,7 @@ function propPanel(pr) {
         return field(floor == null ? 'Height' : 'Off the ground', box, h('span', { class: 'unit' }, 'm'), drop);
       })(),
       h('p', { class: 'tip' }, 'Drag the arrows in the view, or type here. It goes exactly where you put it: turn on Snap to ground, over the view, to keep it on the floor as it moves.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Measure from here', () => measFrom('prop', pr.id), '', 'How far it is to another person, thing or camera: click the other one'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // One click, one shot: the same build as the Playbook's, on this person, with the nearest other person (within 8 m) as the second one.
@@ -2398,15 +2401,21 @@ function notePanel(n) {
   ];
 }
 function measurePanel(m) {
-  const kind = MS.kindOf(m), big = h('b'), ro = kind === 'line' ? figures('along floor', 'rise', 'angle') : kind === 'path' ? figures('length', m.closed ? 'area' : 'end to end', 'climb') : null, note = h('p', { class: 'tip', style: { margin: '8px 0 0' } }), legs = h('div', { class: 'legs' }), ends = h('div');
+  const kind = MS.kindOf(m), big = h('b'), flat = kind === 'line' || kind === 'gap', ro = flat ? figures('along floor', 'rise', 'angle') : kind === 'path' ? figures('length', m.closed ? 'area' : 'end to end', 'climb') : null, note = h('p', { class: 'tip', style: { margin: '8px 0 0' } }), legs = h('div', { class: 'legs' }), ends = h('div');
   const draw = () => {
     const r = MS.read(m), t = MS.headline(r); if (big.textContent !== t) big.textContent = t;
-    if (kind === 'line') { ro.set(0, fmtLen(r.level)); ro.set(1, fmtLen(Math.abs(r.rise))); ro.set(2, MS.fmtAngle(r.angle)); }
+    if (flat) { ro.set(0, fmtLen(r.level)); ro.set(1, fmtLen(Math.abs(r.rise))); ro.word(1, r.rise < -0.005 ? 'down' : r.rise > 0.005 ? 'up' : 'rise'); ro.set(2, MS.fmtAngle(r.angle).split(' ')[0]); }
     if (kind === 'path') { ro.set(0, fmtLen(r.total)); ro.set(1, r.closed ? MS.fmtArea(r.area) : fmtLen(r.ahead)); ro.set(2, fmtLen(r.climb)); const w = r.legs.map((v, i) => `${i + 1}  ${fmtLen(v)}`).join('|'); if (legs.dataset.w !== w) { legs.dataset.w = w; legs.replaceChildren(...r.legs.map((v, i) => h('span', null, h('i', null, i + 1), fmtLen(v)))); } }
-    const s = kind === 'line' ? MS.slopeWord(r) : kind === 'height' ? 'Straight up from the floor.' : ''; if (note.textContent !== s) note.textContent = s; note.hidden = !s;
+    const s = kind === 'line' ? MS.slopeWord(r) : kind === 'gap' ? (r.touch ? 'They touch, or one is in the other.' : MS.isRough(m) ? 'One of them is very detailed, so this is to the box round it.' : '') : kind === 'height' ? 'Straight up from the floor.' : ''; if (note.textContent !== s) note.textContent = s; note.hidden = !s;
   };
   draw(); draw.quick = true; inspLive.push(draw);
   if (kind === 'line') for (const [k, word] of [['a', 'From'], ['b', 'To']]) { const on = MS.holds(m, k); if (on) ends.append(field(word, h('span', { class: 'holds' }, find(on.t, on.id).name), btn('Let go', () => { m[k] = MS.endAt(m, k).toArray(); delete m.on[k]; if (!m.on.a && !m.on.b) delete m.on; commit(); refresh(); }, 'sm', 'This end stays where it is now, and no longer goes with them'))); }
+  if (kind === 'gap') {
+    ends.append(h('div', { class: 'gapby' }, seg(MS.BY, () => m.by, (v) => { m.by = MD.by = ui.measBy = v; saveUi(); MS.settle(m); commit(); refresh(); })));
+    for (const [k, word, o] of [['a', 'From', 'b'], ['b', 'To', 'a']]) ends.append(field(word, selectEl([
+      ...S().props.map((p) => ({ v: 'prop:' + p.id, name: p.name, g: PR.catEntry(p.kind).isPerson ? 'People' : 'Things' })), ...S().shots.map((s) => ({ v: 'shot:' + s.id, name: s.name, g: 'Cameras' })),
+    ].filter((x) => x.v !== `${m.on[o].t}:${m.on[o].id}`), `${m.on[k].t}:${m.on[k].id}`, (v) => { const auto = m.name.startsWith(MS.pairName(m)), i = v.indexOf(':'); m.on[k] = { t: v.slice(0, i), id: v.slice(i + 1) }; MS.settle(m); if (auto) m.name = measName(m); commit(); refresh(); })));
+  }
   return [
     head(MS.kindInfo(kind).name === 'Path' && m.closed ? 'Area' : MS.kindInfo(kind).name, m),
     h('div', { class: 'grp' },
@@ -2414,7 +2423,7 @@ function measurePanel(m) {
       ro ? ro.el : null, kind === 'path' ? legs : null, note, ends,
       kind === 'path' && m.pts && m.pts.length > 2 ? h('div', { class: 'opts' }, check('Back to the start, for the area inside', () => !!m.closed, (v) => { if (v) m.closed = true; else delete m.closed; commit(); refresh(); })) : null,
       h('div', { class: 'opts' }, check('Show it in the view', () => !m.hidden, (v) => { if (v) delete m.hidden; else m.hidden = true; commit(); renderLeft(); invalidate(); })),
-      h('p', { class: 'tip keep' }, `Drag ${kind === 'path' ? 'its points' : 'its ends'} in the view to change it${kind === 'line' ? '. An end put on someone goes where they go' : ''}. Accuracy follows the scan: check critical clearances on site.`)),
+      h('p', { class: 'tip keep' }, `${kind === 'gap' ? 'It follows them wherever they go. Pick another here, or drag an end onto it in the view' : `Drag ${kind === 'path' ? 'its points' : 'its ends'} in the view to change it${kind === 'line' ? '. An end put on someone goes where they go' : ''}`}. Accuracy follows the scan: check critical clearances on site.`)),
     footButtons(btn('Measure another', () => setTool('measure'), '', 'Measure (M)'), btn('Go to', goToSel, '', 'Fly the view to it')),
   ];
 }
@@ -3943,21 +3952,22 @@ IT.gizmoHooks.undup = (id, t, from) => { A.S[t + 's'] = A.S[t + 's'].filter((x) 
 // ---------- measuring ----------
 // Distance, Height, or a path with its area (measure.js). The number shows while the pointer moves, before the second
 // click. An end put on a person, a thing or a camera stays with it. Shift, or Straight, keeps it level or straight up.
-const MD = IT.measuring; MD.on = []; MD.straight = false; MD.kind = MS.KINDS.some((k) => k.id === ui.measKind) ? ui.measKind : 'line';
+const MD = IT.measuring; MD.on = []; MD.by = ui.measBy === 'mid' ? 'mid' : 'near'; MD.straight = false; MD.kind = MS.KINDS.some((k) => k.id === ui.measKind) ? ui.measKind : 'line';
 IT.measShow.on = ui.measShow !== false;
 let measAsk = null, measNext = 0; // where the pointer last was, and when it may be looked up again
 const measBarEl = h('div', { id: 'measbar', class: 'viewbar', role: 'toolbar', 'aria-label': 'Measure', hidden: true }); stage.append(measBarEl);
-const measHint = () => { const k = MS.kindInfo(MD.kind), n = MD.pts.length; return k.hint[Math.min(n, k.hint.length - 1)]; };
+const measCan = () => S().props.length + S().shots.length > 1; // is there another to measure to
+const measHint = () => { const k = MS.kindInfo(MD.kind), n = MD.pts.length; if (MD.kind === 'gap') return !measCan() && !n ? 'Add two people, things or cameras first, then measure between them' : n ? `From ${MS.shape.name(MD.on[0].t, MD.on[0].id)}. ${k.hint[1]}` : k.hint[0]; return k.hint[Math.min(n, k.hint.length - 1)]; };
 function measWords() { const el = $('#hint'); if (U.tool !== 'measure') return; el.hidden = false; el.textContent = measHint(); }
-function measClear() { measAsk = null; MD.pts = []; MD.on = []; MD.hover = null; MD.words = ''; invalidate(); }
+function measClear() { measAsk = null; MD.pts = []; MD.on = []; MD.hover = null; MD.over = null; MD.words = ''; canvas.style.cursor = ''; invalidate(); }
 function measKind(k) { MD.kind = k; ui.measKind = k; saveUi(); measClear(); renderMeasBar(); measWords(); if (U.tool !== 'measure') setTool('measure'); }
 function renderMeasBar() {
   canvas.classList.toggle('naming', U.tool === 'measure' && MD.kind !== 'path'); // the names of people, things and cameras can be clicked then
   const on = U.tool === 'measure' && RT.size > 0; measBarEl.hidden = !on; if (!on) return;
-  const b = (ic, label, is, go, title) => h('button', { class: 'gb' + (is ? ' on' : ''), 'aria-pressed': is == null ? null : String(!!is), title, 'aria-label': label, onclick: go }, ic ? icon(ic) : null, h('span', { class: 'lb' }, label));
+  const gap = MD.kind === 'gap', b = (ic, label, is, go, title, off) => h('button', { class: 'gb' + (is ? ' on' : '') + (off ? ' off' : ''), disabled: !!off, 'aria-pressed': is == null ? null : String(!!is), title, 'aria-label': label, onclick: go }, ic ? icon(ic) : null, h('span', { class: 'lb' }, label));
   measBarEl.replaceChildren(
     h('div', { class: 'gg' }, MS.KINDS.map((k) => b(k.icon, k.name, MD.kind === k.id, () => measKind(k.id), k.tip))),
-    h('div', { class: 'gg' }, b('ground', 'Straight', MD.straight, () => { MD.straight = !MD.straight; renderMeasBar(); }, 'Keeps the line level, or straight up, whichever is nearer. Holding Shift does the same')),
+    h('div', { class: 'gg' }, b('ground', 'Straight', MD.straight && !gap, () => { MD.straight = !MD.straight; renderMeasBar(); }, gap ? 'For Distance and Path. From one object to another the line runs between the two' : 'Keeps the line level, or straight up, whichever is nearer. Holding Shift does the same', gap)),
     h('div', { class: 'gg' }, b(null, S().units === 'ft' ? 'Feet' : 'Metres', null, () => { S().units = S().units === 'ft' ? 'm' : 'ft'; commit(); refresh(); renderMeasBar(); }, 'Metres or feet and inches, for the whole project')),
     h('div', { class: 'gg' }, b('check', 'Done', null, () => setTool('select'), 'Stop measuring (Esc)')));
 }
@@ -3968,6 +3978,23 @@ function measUnder(e, quick) {
   if (it && (!hit || it.distance <= hit.distance + 0.05)) return { p: it.point, on: { t: it.t, id: it.id } };
   return hit ? { p: hit.point.clone(), on: null } : null;
 }
+// Object to object: only people, things and cameras answer. Near is near enough, for a thin stand or a finger; not through a wall.
+function measObject(e, quick) {
+  const r = e.pointerType === 'touch' ? 18 : 8; let it = null;
+  for (const [x, y] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if ((it = IT.pickItem(e.clientX + x, e.clientY + y))) break;
+  if (!it) return null; const hit = VW.pickAt(e.clientX, e.clientY, { precise: !quick, beside: quick ? 4 : 12 });
+  return hit && hit.distance < it.distance - 0.3 ? null : { t: it.t, id: it.id };
+}
+function measName(m) { const base = MS.pairName(m), used = (n) => S().measures.some((x) => x !== m && x.name === n); if (!used(base)) return base; let n = 2; while (used(`${base} ${n}`)) n++; return `${base} ${n}`; }
+function measPick(o, e) { // from the view, a name in it, the list on the left, or Measure from here
+  if (!o) return toast(measCan() ? 'Click a person, a thing or a camera. For a spot in the scan, use Distance.' : measHint(), 3500);
+  if (MD.on[0] && !find(MD.on[0].t, MD.on[0].id)) measClear(); // it was removed meanwhile: this one is the first then
+  const from = MD.on[0]; if (MS.same(from, o)) return e && toast('That is where it is measured from. Click another one.', 3000);
+  const p = IT.middleOf(o.t, o.id); if (!p) return toast('That one is not in the scene yet.', 2500);
+  if (!from) { MD.on = [{ t: o.t, id: o.id }]; MD.pts = [p]; MD.hover = null; MD.over = null; measWords(); invalidate(); renderFoot(); return; }
+  const m = MS.settle({ id: uid(), name: '', a: MD.pts[0].toArray(), b: p.toArray(), by: MD.by, on: { a: { t: from.t, id: from.id }, b: { t: o.t, id: o.id } } }); m.name = measName(m); measKeep(m);
+}
+function measFrom(t, id) { MD.kind = 'gap'; setTool('measure'); if (U.tool === 'measure') measPick({ t, id }); } // the button in the panel of a person, a thing or a camera
 const straightNow = (e) => MD.straight || !!(e && e.shiftKey);
 // How high something is off the floor under it; or, clicked on the floor itself, how much room there is above it.
 function measHeight(p) {
@@ -3999,11 +4026,16 @@ function measPath(closed) { // Enter, a double click, or a click on the first po
 const nearPx = (v, e, px) => { const r = canvas.getBoundingClientRect(), q = v.clone().project(cam); return q.z < 1 && Math.hypot(r.left + (q.x * 0.5 + 0.5) * r.width - e.clientX, r.top + (-q.y * 0.5 + 0.5) * r.height - e.clientY) < px; };
 // While the pointer moves: the line to where it is, as often as this computer can look into the scan without the view waiting for it.
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (U.tool === 'measure') { if (!e.buttons) measAsk = e; } else if (U.sel && U.sel.t === 'measure' && !e.buttons) { const g = !!IT.measEndAt(e.clientX, e.clientY); if (g !== !!measHot) { measHot = g; canvas.style.cursor = g ? 'grab' : ''; } } });
-canvas.addEventListener('pointerleave', () => { measAsk = null; if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } });
+canvas.addEventListener('pointerleave', () => { measAsk = null; if (MD.hover) { MD.hover = null; MD.over = null; MD.words = ''; invalidate(); } });
 let measHot = false;
 function measFollow() { // every frame
   if (!measAsk || U.tool !== 'measure') return; const now = performance.now(); if (now < measNext || VW.inMotion()) return;
-  const e = measAsk; measAsk = null; const w = measUnder(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400);
+  const e = measAsk; measAsk = null;
+  if (MD.kind === 'gap') {
+    const o = measObject(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400); canvas.style.cursor = o ? 'pointer' : '';
+    if (o ? !MS.same(o, MD.over) : MD.over) { MD.over = o; MD.hover = o && IT.middleOf(o.t, o.id); invalidate(); } return;
+  }
+  const w = measUnder(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400);
   if (!w) { if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } return; }
   let p = w.p; if (MD.pts.length && straightNow(e)) p = MS.straighten(MD.pts[MD.pts.length - 1], p);
   MD.hover = p; MD.words = ''; if (!MD.pts.length) { const g = VW.floorNear(p.x, p.z, p.y), f = g != null && Math.abs(g - p.y) < 0.12 ? 0 : (() => { const q = VW.floorBelow(p.x, p.z, p.y - 0.05); return q == null ? null : p.y - q; })(); MD.words = w.on ? find(w.on.t, w.on.id).name : f == null ? '' : f === 0 ? 'Floor' : `${fmtLen(f)} up`; }
@@ -4016,6 +4048,7 @@ function measGrab(e) {
   const m = g.m, i = g.i, k = i === 0 ? 'a' : 'b', kind = MS.kindOf(m), was = JSON.stringify(m); let last = e, due = true, raf = 0, moved = false;
   try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic press */ } canvas.style.cursor = 'grabbing';
   const put = (quick) => {
+    if (kind === 'gap') { const o = measObject(last, quick), was = MS.pairName(m); if (!o || MS.same(o, m.on.a) || MS.same(o, m.on.b)) return; const auto = m.name.startsWith(was); m.on[k] = o; MS.settle(m); if (auto) m.name = measName(m); for (const f of inspLive) f(); invalidate(); return; } // onto another one
     const pts = MS.ptsOf(m), other = pts[kind === 'path' ? (i ? i - 1 : 1) : 1 - i]; let p = null, on = null;
     if (kind === 'height') { // up and down its own line
       const r = canvas.getBoundingClientRect(), o = cam.position, d = new THREE.Vector3(((last.clientX - r.left) / r.width) * 2 - 1, -((last.clientY - r.top) / r.height) * 2 + 1, 0.5).unproject(cam).sub(o).normalize(), w = pts[i].clone().sub(o), den = 1 - d.y * d.y; if (den < 1e-3) return;
@@ -4028,7 +4061,7 @@ function measGrab(e) {
   const step = () => { raf = 0; if (!due) return; due = false; const t = performance.now(); put(true); measNext = performance.now() + (performance.now() - t) * 3; };
   const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; last = ev; if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return; moved = true; due = true; if (!raf && performance.now() >= measNext) raf = requestAnimationFrame(step); };
   const up = (ev) => {
-    if (ev.pointerId !== e.pointerId) return; for (const [n, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) canvas.removeEventListener(n, f); cancelAnimationFrame(raf); canvas.style.cursor = ''; if (!moved && ev.type === 'pointerup') { if (U.tool === 'measure') measTake({ p: MS.ptsOf(m)[i], on: (m.on && m.on[k]) || null }, ev); return; } // only clicked: the next one begins at that very point
+    if (ev.pointerId !== e.pointerId) return; for (const [n, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) canvas.removeEventListener(n, f); cancelAnimationFrame(raf); canvas.style.cursor = ''; if (!moved && ev.type === 'pointerup') { if (U.tool === 'measure' && MD.kind === 'gap') measPick(measObject(ev) || (m.on && m.on[k]), ev); else if (U.tool === 'measure') measTake({ p: MS.ptsOf(m)[i], on: (m.on && m.on[k]) || null }, ev); return; } // only clicked: the next one begins at that very point
     if (ev.type === 'pointercancel') { for (const x of Object.keys(m)) delete m[x]; Object.assign(m, JSON.parse(was)); } else if (moved) { last = ev; put(false); }
     commit(); renderLeft(); renderRight(); invalidate();
   };
@@ -4364,10 +4397,11 @@ VW.viewerHooks.scansChanged = () => {
 VW.viewerHooks.error = (m) => toast(m, 12000);
 IT.gizmoHooks.changed = (end) => { if (end) for (const f of inspLive) f(); else inspFollow(); if (U.seqMode === 'curves') U.seqStale = true; seqTick(); if (end) { renderLeft(); renderRight(); renderSeq(); } };
 const handsOff = () => planBusy || sheetBusy || U.pbPreview || U.recording; // the view is borrowed: labels in it are not buttons
-const measSpot = (w) => { const it = find(w.t, w.id); return w.t === 'shot' ? IT.shotPosition(w.id).clone() : IT.livePos(it).clone().add(new THREE.Vector3(0, PR.catEntry(it.kind).isPerson ? PR.eyeHeight(it.p) : ((IT.propSize(it.id) || { y: 1 }).y) / 2, 0)); };
-IT.labelHooks.over = (w) => { if (handsOff() || U.tool !== 'measure' || !(w.t === 'prop' || w.t === 'shot') || MD.kind === 'path') return; measAsk = null; MD.hover = measSpot(w); MD.words = MD.pts.length ? '' : find(w.t, w.id).name; invalidate(); };
+const measSpot = (w) => IT.middleOf(w.t, w.id);
+IT.labelHooks.over = (w) => { if (handsOff() || U.tool !== 'measure' || !(w.t === 'prop' || w.t === 'shot') || MD.kind === 'path') return; measAsk = null; MD.hover = measSpot(w); MD.over = MD.kind === 'gap' ? { t: w.t, id: w.id } : null; MD.words = MD.pts.length ? '' : find(w.t, w.id).name; invalidate(); };
 IT.labelHooks.click = (w) => {
   if (handsOff() || w.id === 'new') return;
+  if (U.tool === 'measure' && (w.t === 'prop' || w.t === 'shot') && MD.kind === 'gap') return measPick({ t: w.t, id: w.id }, true);
   if (U.tool === 'measure' && (w.t === 'prop' || w.t === 'shot') && MD.kind !== 'path') { // measured from or to them: a camera's lens, a person's eyes, the middle of a thing
     return measTake({ p: measSpot(w), on: { t: w.t, id: w.id } });
   }
@@ -4419,6 +4453,7 @@ VW.navHooks.click = (e) => {
     if (shot) { setFocus(shot, d); toast(`Focus pulled to ${fmtLen(d)}`); }
     setTool('select'); refresh(); return;
   }
+  if (tool === 'measure' && MD.kind === 'gap') return measPick(measObject(e, false), e);
   if (tool === 'measure') { const w = measUnder(e, false); return w ? measTake(w, e) : toast('Nothing there. Click on the scan.'); }
   const hit = VW.pickAt(e.clientX, e.clientY);
   if (!hit) return toast('Nothing there. Click on the scan.');
@@ -5691,7 +5726,7 @@ async function openSheet() {
       planUrl ? [h('h2', null, 'Floor plan'), h('img', { src: planUrl, alt: 'Floor plan', style: { width: '100%', borderRadius: '3px' } })] : null,
       kitList().length ? [h('h2', null, 'People and kit'), h('p', { class: 'sub' }, 'Needed: the most in use at once (setups are shot one after another; an A and a B camera together count as one setup). Shots left out of the cut are not counted.'), h('table', null, h('tr', null, ['Item', 'Needed', 'Used in', 'Fit'].map((x) => h('th', null, x))), kitList().map((k) => h('tr', null, [k.line, String(k.n), k.uses ? `${pl(k.uses, 'shot')}: ${k.on.join(', ')}` : '', k.noFit ? '' : !RT.size ? 'Not checked: scan not loaded' : k.bad ? `${k.bad} touching the scan` : 'Clear'].map((x) => h('td', null, x)))))] : null,
       s.notes.length ? [h('h2', null, 'Location notes'), h('table', null, h('tr', null, ['Department', 'Note', 'Detail'].map((x) => h('th', null, x))), [...s.notes].sort((a, b) => a.cat.localeCompare(b.cat)).map((n) => h('tr', null, h('td', null, D.catById(n.cat).name), h('td', null, h('b', null, n.title)), h('td', { style: { whiteSpace: 'pre-wrap' } }, n.text))))] : null,
-      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Measures', 'Along floor', 'Rise', 'Note'].map((x) => h('th', null, x))), s.measures.map((m) => { const r = MS.read(m); return h('tr', null, [m.name, MS.headline(r), r.kind === 'height' ? '' : fmtLen(r.level), fmtLen(Math.abs(r.rise)), r.kind === 'path' ? `${r.legs.length} legs, ${fmtLen(r.total)} in all` : r.kind === 'height' ? 'Straight up' : MS.slopeWord(r)].map((x) => h('td', null, x))); }))] : null,
+      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Measures', 'Along floor', 'Rise', 'Note'].map((x) => h('th', null, x))), s.measures.map((m) => { const r = MS.read(m); return h('tr', null, [m.name, MS.headline(r), r.kind === 'height' ? '' : fmtLen(r.level), fmtLen(Math.abs(r.rise)), r.kind === 'path' ? `${r.legs.length} legs, ${fmtLen(r.total)} in all` : r.kind === 'height' ? 'Straight up' : r.kind === 'gap' ? (m.by === 'mid' ? 'Middle to middle' : 'Closest points') : MS.slopeWord(r)].map((x) => h('td', null, x))); }))] : null,
       h('p', { class: 'sub', style: { marginTop: '24px' } }, 'Heights and distances are read from the scan. Verify critical clearances on site.')));
   el.hidden = false;
 }
@@ -6000,8 +6035,9 @@ const TOUR_STEPS = [
     auto: () => { const p = U.sel && find('prop', U.sel.id); if (p) { p.p.pose = p.p.pose === 'sit' ? 'stand' : 'sit'; commit(); refresh(); } } },
   { id: 'undo', ch: 'scene', title: 'Changed your mind?', act: 'Click Undo.', why: 'Every change can be taken back, one step at a time. Redo is beside it.',
     target: () => $('#barRight button[title^="Undo"]'), prep: async () => { await tourFree(); if (!canUndo()) await tourThing(); }, base: () => edits.n, done: (b) => edits.n > b && canRedo(), auto: () => undo() },
-  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. The bar over the view also measures a height, or a path and the area inside it.',
-    target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: tourFree, base: () => S().measures.length, done: (b) => S().measures.length > b,
+  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. The bar over the view also measures from one object to another, a height, or a path and the area inside it.',
+    target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: async () => { await tourFree(); MD.kind = 'line'; renderMeasBar(); }, // two points: a distance, whatever was used last
+    base: () => S().measures.length, done: (b) => S().measures.length > b,
     auto: () => { const a = aheadOnFloor(2.5), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: a.clone().addScaledVector(r, 1.5).toArray() }; S().measures.push(m); commit(); select('measure', m.id); setTool('select'); } },
   { id: 'camera', clear: true, ch: 'shots', title: 'Your first shot', act: 'Find a view you like, then click Add a camera here.', why: 'The view you are in becomes a camera, with a real body and lens.',
     target: () => byText('#statusAct .btn', /^Add a camera here$/), prep: tourFree, base: () => S().shots.length, done: (b) => S().shots.length > b && !!U.look, auto: () => newShot() },

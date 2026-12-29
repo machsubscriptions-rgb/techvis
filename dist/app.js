@@ -7838,7 +7838,7 @@ function checkProject(data) {
   });
   p.notes = p.notes.filter((n) => n && typeof n === 'object' && isVec(n.pos) || (problems.push('A note had no place in the scan.'), false));
   p.measures = p.measures.filter((m) => m && typeof m === 'object' && isVec(m.a) && isVec(m.b) || (problems.push('A measurement had no ends.'), false));
-  for (const m of p.measures) { if (m.pts && !(Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(isVec))) { delete m.pts; delete m.closed; if (m.kind === 'path') delete m.kind; } if (m.on != null && typeof m.on !== 'object') delete m.on; }
+  for (const m of p.measures) { if (m.pts && !(Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(isVec))) { delete m.pts; delete m.closed; if (m.kind === 'path') delete m.kind; } if (m.on != null && typeof m.on !== 'object') delete m.on; if (m.by != null && m.by !== 'near' && m.by !== 'mid') delete m.by; }
   if (p.look != null && (typeof p.look !== 'object' || Array.isArray(p.look))) { problems.push('Its colour settings were unreadable and are reset.'); p.look = {}; }
   return { ok: true, project: p, problems };
 }
@@ -7965,6 +7965,7 @@ const ICONS = {
   path: 'M5 19l4-9 6 4 4-9M5 19h.01M9 10h.01M15 14h.01M19 5h.01',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   measure: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
+  between: 'M2.5 8.5h5v7h-5zM16.5 8.5h5v7h-5zM10 12h4M11.4 10.4L9.8 12l1.6 1.6M12.6 10.4l1.6 1.6-1.6 1.6',
   box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   add: 'M12 5v14M5 12h14',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
@@ -12716,6 +12717,9 @@ const { csvField } = __tvm_schedule;
 //   closed a path back to where it began: it has an area.
 //   on     { a, b }: an end that holds on to a person, a thing or a camera ({ t, id, off }) and goes where it goes. off is
 //          how far from it, turned with it. a and b keep the last place, for when it is gone.
+//   by     from one object to another: 'near' (between their closest points) or 'mid' (middle to middle). Both ends hold on,
+//          and the points are found again wherever the two are (nearest.js). It has no kind of its own, so an older build
+//          shows it as a distance between the two; with one of them gone it is a distance here too.
 //   hidden not drawn in the view.
 // import * as THREE from 'three';
 // import { A, V3, rad, deg, fmtLen } from './core.js';
@@ -12723,13 +12727,27 @@ const { csvField } = __tvm_schedule;
 
 const KINDS = [
   { id: 'line', name: 'Distance', icon: 'measure', tip: 'Click two points. Click a person, a camera or its name and that end stays with them', hint: ['Click where to measure from', 'Click where to measure to'] },
+  { id: 'gap', name: 'Object to object', icon: 'between', tip: 'Click one person, thing or camera, then another: how far apart they are, wherever they go. Their names and the list on the left can be clicked too', hint: ['Click a person, a thing or a camera to measure from', 'Click what to measure to'] },
   { id: 'height', name: 'Height', icon: 'height', tip: 'One click: on anything, how high it is off the floor. On the floor, how much room there is above it', hint: ['Click anything for its height off the floor, or the floor for the room above it'] },
   { id: 'path', name: 'Path', icon: 'path', tip: 'Click point by point: each leg, the total, and the area if you end where you began', hint: ['Click the first point', 'Click the next point', 'Click the next point. Click the first one again for the area, or press Enter when done'] },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 const where = { fn: () => null }; // (t, id) => { pos, rotY } or null: where a thing is now (items.js)
-const kindOf = (m) => m.kind || 'line';
+const shape = { near: () => null, mid: () => null, name: () => '' }; // the closest points of two things, the middle of one, what one is called (items.js)
+const BY = [{ v: 'near', name: 'Closest points', title: 'The gap between them: from the nearest point of one to the nearest point of the other' }, { v: 'mid', name: 'Middle to middle', title: 'From the middle of one to the middle of the other. For a person it is their eyes, for a camera its lens' }];
+const kindOf = (m) => m.kind || (m.by && holds(m, 'a') && holds(m, 'b') ? 'gap' : 'line');
 const kindInfo = (id) => KINDS.find((k) => k.id === id) || KINDS[0];
+const same = (a, b) => !!a && !!b && a.t === b.t && a.id === b.id;
+
+// Where the line between two things runs: [on the first, on the second], or null when one of them is not in the scene yet.
+function gapPts(a, b, by) {
+  const n = by === 'mid' ? null : shape.near(a, b); if (n) return [n.a.clone(), n.b.clone()];
+  const p = shape.mid(a.t, a.id), q = shape.mid(b.t, b.id); return p && q ? [p, q] : null;
+}
+const isRough = (m) => { const n = m.by === 'near' && holds(m, 'a') && holds(m, 'b') ? shape.near(m.on.a, m.on.b) : null; return !!n && n.rough; };
+const pairName = (m) => (m.on && m.on.a && m.on.b ? `${shape.name(m.on.a.t, m.on.a.id)} to ${shape.name(m.on.b.t, m.on.b.id)}` : '');
+// Its two points as they are now, written down: for the day one of the things is gone, and for a build that knows nothing of by.
+function settle(m) { const p = ptsOf(m); ['a', 'b'].forEach((k, i) => { m[k] = p[i].toArray(); const on = m.on && m.on[k]; if (on) on.off = offsetFrom(on.t, on.id, p[i]); }); return m; }
 
 const holds = (m, k) => { const on = m.on && m.on[k]; return on && where.fn(on.t, on.id) ? on : null; };
 function endAt(m, k) {
@@ -12738,9 +12756,12 @@ function endAt(m, k) {
 }
 // How far a point is from a thing, turned the way the thing is, so the end stays on the same shoulder as they turn.
 function offsetFrom(t, id, p) { const w = where.fn(t, id); return w ? p.clone().sub(w.pos).applyAxisAngle(UP, -rad(w.rotY || 0)).toArray().map((v) => +v.toFixed(4)) : [0, 0, 0]; }
-const ptsOf = (m) => (kindOf(m) === 'path' && Array.isArray(m.pts) && m.pts.length > 1 ? m.pts.map(V3) : [endAt(m, 'a'), endAt(m, 'b')]);
+function ptsOf(m) {
+  const k = kindOf(m); if (k === 'path' && Array.isArray(m.pts) && m.pts.length > 1) return m.pts.map(V3);
+  return (k === 'gap' && gapPts(m.on.a, m.on.b, m.by)) || [endAt(m, 'a'), endAt(m, 'b')];
+}
 // A thing it holds on to is about to go: the end stays where it is now.
-function letGoOf(list, t, id) { for (const m of list) if (m.on) for (const k of ['a', 'b']) { const on = m.on[k]; if (on && on.t === t && on.id === id) { m[k] = endAt(m, k).toArray(); delete m.on[k]; } if (!m.on.a && !m.on.b) { delete m.on; break; } } }
+function letGoOf(list, t, id) { for (const m of list) if (m.on && m.by && (same(m.on.a, { t, id }) || same(m.on.b, { t, id }))) { settle(m); delete m.by; } for (const m of list) if (m.on) for (const k of ['a', 'b']) { const on = m.on[k]; if (on && on.t === t && on.id === id) { m[k] = endAt(m, k).toArray(); delete m.on[k]; } if (!m.on.a && !m.on.b) { delete m.on; break; } } }
 
 // Everything there is to say about some points, in metres and degrees.
 function readPts(pts, kind = 'line', closed = false) {
@@ -12749,33 +12770,239 @@ function readPts(pts, kind = 'line', closed = false) {
   const a = pts[0], b = pts[pts.length - 1], total = legs.reduce((s, v) => s + v, 0), level = Math.hypot(b.x - a.x, b.z - a.z), rise = b.y - a.y;
   let climb = 0; for (let i = 1; i < pts.length; i++) climb += Math.max(0, pts[i].y - pts[i - 1].y);
   let area = 0; if (kind === 'path' && pts.length > 2) { const n = new THREE.Vector3(), o = pts[0]; for (let i = 1; i < pts.length - 1; i++) n.add(pts[i].clone().sub(o).cross(pts[i + 1].clone().sub(o))); area = n.length() / 2; } // of the shape as it lies: a wall or a window too, not only a floor
-  return { kind, closed: closed && pts.length > 2, legs, total, level, rise, climb, area, angle: level > 1e-4 || Math.abs(rise) > 1e-4 ? deg(Math.atan2(rise, level)) : 0, ahead: a.distanceTo(b) };
+  return { kind, touch: kind === 'gap' && total < 0.005, closed: closed && pts.length > 2, legs, total, level, rise, climb, area, angle: level > 1e-4 || Math.abs(rise) > 1e-4 ? deg(Math.atan2(rise, level)) : 0, ahead: a.distanceTo(b) };
 }
 const read = (m) => readPts(ptsOf(m), kindOf(m), !!m.closed);
 const fmtArea = (v) => (A.S.units === 'ft' ? `${(v * 10.7639).toFixed(v * 10.7639 < 100 ? 1 : 0)} ft²` : `${v.toFixed(v < 100 ? 2 : 1)} m²`);
 const fmtAngle = (v) => `${Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)}°${Math.abs(v) < 0.05 ? '' : v > 0 ? ' up' : ' down'}`;
 // The one number it is about.
-const headline = (r) => (r.kind === 'height' ? fmtLen(Math.abs(r.rise)) : r.closed ? fmtArea(r.area) : fmtLen(r.total));
+const headline = (r) => (r.touch ? 'Touching' : r.kind === 'height' ? fmtLen(Math.abs(r.rise)) : r.closed ? fmtArea(r.area) : fmtLen(r.total));
 const slopeWord = (r) => { const p = r.level > 0.02 ? Math.abs(r.rise) / r.level : 0; return p < 0.01 || p > 1.2 ? '' : `Slope ${Math.round(p * 100)}%, about 1 in ${(1 / p).toFixed(1 / p < 10 ? 1 : 0)}${p > 0.12 ? '. Steep for a dolly' : ''}`; };
 // In a line of text: to paste in a message, and for the crew's table.
 function inWords(m) {
   const r = read(m), n = m.name || 'Measurement';
   if (r.kind === 'height') return `${n}: ${fmtLen(Math.abs(r.rise))} high`;
   if (r.kind === 'path') return `${n}: ${fmtLen(r.total)} ${r.closed ? `round, ${fmtArea(r.area)} inside` : `in ${r.legs.length} ${r.legs.length === 1 ? 'leg' : 'legs'} (${r.legs.map((v) => fmtLen(v)).join(', ')})`}`;
-  return `${n}: ${fmtLen(r.total)}, ${fmtLen(r.level)} along the floor, ${fmtLen(Math.abs(r.rise))} ${r.rise < -0.005 ? 'down' : 'up'}`;
+  const who = r.kind === 'gap' && !n.startsWith(pairName(m)) ? `${n} (${pairName(m)})` : n; if (r.touch) return `${who}: touching`;
+  return `${who}: ${fmtLen(r.total)}${r.kind === 'gap' ? (m.by === 'mid' ? ' middle to middle' : ' between them') : ''}, ${fmtLen(r.level)} along the floor, ${fmtLen(Math.abs(r.rise))} ${r.rise < -0.005 ? 'down' : 'up'}`;
 }
 // For a spreadsheet: metres, whatever the units on screen.
 function csv(list) {
   const n = (v) => +v.toFixed(3);
   const rows = [['Name', 'Kind', 'Distance (m)', 'Along the floor (m)', 'Rise (m)', 'Angle (deg)', 'Area (m2)', 'Legs (m)', 'From X', 'From Y', 'From Z (up)', 'To X', 'To Y', 'To Z (up)']];
-  for (const m of list) { const r = read(m), p = ptsOf(m), a = p[0], b = p[p.length - 1]; rows.push([m.name || '', kindInfo(r.kind).name, n(r.kind === 'height' ? Math.abs(r.rise) : r.total), n(r.level), n(r.rise), n(r.angle), r.closed ? n(r.area) : '', r.kind === 'path' ? r.legs.map(n).join(' + ') : '', n(a.x), n(a.z), n(a.y), n(b.x), n(b.z), n(b.y)]); }
+  for (const m of list) { const r = read(m), p = ptsOf(m), a = p[0], b = p[p.length - 1]; rows.push([m.name || '', kindInfo(r.kind).name + (r.kind === 'gap' ? `, ${BY.find((x) => x.v === m.by)?.name.toLowerCase() || 'closest points'}` : ''), n(r.kind === 'height' ? Math.abs(r.rise) : r.total), n(r.level), n(r.rise), n(r.angle), r.closed ? n(r.area) : '', r.kind === 'path' ? r.legs.map(n).join(' + ') : '', n(a.x), n(a.z), n(a.y), n(b.x), n(b.z), n(b.y)]); }
   return String.fromCharCode(0xFEFF) + rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n'; // the mark at the front: Excel then reads names in any script right
 }
 
 // Kept level, or straight up, from the last point: whichever the pointer is nearer to.
 function straighten(from, p) { const lvl = Math.hypot(p.x - from.x, p.z - from.z), up = Math.abs(p.y - from.y); return up > lvl ? new THREE.Vector3(from.x, p.y, from.z) : new THREE.Vector3(p.x, from.y, p.z); }
 
-return { KINDS, where, kindOf, kindInfo, holds, endAt, offsetFrom, ptsOf, letGoOf, readPts, read, fmtArea, fmtAngle, headline, slopeWord, inWords, csv, straighten };
+return { KINDS, where, shape, BY, kindOf, kindInfo, same, gapPts, isRough, pairName, settle, holds, endAt, offsetFrom, ptsOf, letGoOf, readPts, read, fmtArea, fmtAngle, headline, slopeWord, inWords, csv, straighten };
+})();
+// ---- src/nearest.js ----
+const __tvm_nearest = (() => {
+const THREE = __TVV.three;
+// The closest points of two things, from their real shapes: a hand held out counts, the empty corner of a box does not.
+//
+// Each mesh gets a tree of balls: a ball round all of it, two round its halves, and so on down to a few triangles. A ball
+// stays a ball however the thing is moved or turned, so a person can walk and nothing is made again. A ball is halved only
+// when somebody looks into it, so a model of a hundred thousand triangles costs next to nothing where it is far away.
+// Two trees are gone down together, nearer balls first, leaving out every pair that is already further than the best.
+// import * as THREE from 'three';
+
+const LEAF = 4;          // triangles in the smallest balls
+const MOST = 150000;     // triangles in one mesh: above that the box round the mesh is used, and the answer says so
+const trees = new WeakMap(), bodies = new WeakMap(), pairs = new Map();
+const _v = new THREE.Vector3(), _boxG = new THREE.BoxGeometry(1, 1, 1);
+
+function trisOf(mesh, boxed) { // nine numbers a triangle, in the mesh's own space
+  const g = mesh.geometry;
+  if (boxed) {
+    if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox, s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), p = _boxG.attributes.position, ix = _boxG.index, out = new Float32Array(ix.count * 3);
+    for (let i = 0; i < ix.count; i++) { const k = ix.getX(i); out[i * 3] = p.getX(k) * s.x + c.x; out[i * 3 + 1] = p.getY(k) * s.y + c.y; out[i * 3 + 2] = p.getZ(k) * s.z + c.z; }
+    return out;
+  }
+  const p = g.attributes.position, ix = g.index, n = Math.floor((ix ? ix.count : p.count) / 3) * 3, out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const k = ix ? ix.getX(i) : i;
+    if (mesh.isSkinnedMesh) { mesh.getVertexPosition(k, _v); out[i * 3] = _v.x; out[i * 3 + 1] = _v.y; out[i * 3 + 2] = _v.z; }
+    else { out[i * 3] = p.getX(k); out[i * 3 + 1] = p.getY(k); out[i * 3 + 2] = p.getZ(k); }
+  }
+  return out;
+}
+function treeOf(mesh) {
+  const g = mesh.geometry, p = g.attributes.position, key = mesh.isSkinnedMesh ? mesh : g, ver = p.version ?? 0, was = trees.get(key);
+  if (was && was.p === p && was.ver === ver) return was;
+  const rough = Math.floor((g.index ? g.index.count : p.count) / 3) > MOST, T = trisOf(mesh, rough), n = T.length / 9, order = new Uint32Array(n); for (let i = 0; i < n; i++) order[i] = i;
+  const tree = { p, ver, T, n, order, balls: [], left: [], right: [], start: [], many: [], rough }; if (n) ballOf(tree, 0, n); // left: 0 not halved yet
+  trees.set(key, tree); return tree;
+}
+function ballOf(t, from, to) { // a new ball round some of the triangles; its number
+  const T = t.T, order = t.order, me = t.left.length; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, r2 = 0;
+  for (let i = from; i < to; i++) { const o = order[i] * 9; for (let k = o; k < o + 9; k += 3) { const x = T[k], y = T[k + 1], z = T[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+  for (let i = from; i < to; i++) { const o = order[i] * 9; for (let k = o; k < o + 9; k += 3) { const x = T[k] - cx, y = T[k + 1] - cy, z = T[k + 2] - cz, d = x * x + y * y + z * z; if (d > r2) r2 = d; } }
+  t.left.push(0); t.right.push(0); t.start.push(from); t.many.push(to - from); t.balls.push(cx, cy, cz, Math.sqrt(r2)); return me;
+}
+function halve(t, me) {
+  const T = t.T, order = t.order, from = t.start[me], to = from + t.many[me], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], mid = (q, a) => T[q * 9 + a] + T[q * 9 + 3 + a] + T[q * 9 + 6 + a]; // three times the middle of a triangle
+  for (let i = from; i < to; i++) for (let a = 0; a < 3; a++) { const v = mid(order[i], a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+  let a = 0; if (hi[1] - lo[1] > hi[a] - lo[a]) a = 1; if (hi[2] - lo[2] > hi[a] - lo[a]) a = 2;
+  const at = (lo[a] + hi[a]) / 2; let i = from, j = to - 1;
+  while (i <= j) { if (mid(order[i], a) < at) i++; else { const q = order[i]; order[i] = order[j]; order[j] = q; j--; } }
+  if (i === from || i === to) i = (from + to) >> 1; // all in one spot: halved as they come
+  t.left[me] = ballOf(t, from, i); t.right[me] = ballOf(t, i, to);
+}
+
+// What a thing is made of now, and where each part is. rev goes up when anything of it has moved or changed.
+function bodyOf(root) {
+  root.updateWorldMatrix(true, true);
+  const list = []; const go = (o) => { if (o !== root && !o.visible) return; if (o.isMesh && !o.userData.guide && o.geometry && o.geometry.attributes.position) list.push(o); for (const c of o.children) go(c); }; go(root);
+  let b = bodies.get(root); if (!b) bodies.set(root, b = { id: root.id, rev: 0, parts: [], rough: false });
+  let moved = false; const parts = [];
+  for (const o of list) {
+    const tree = treeOf(o); if (!tree.n) continue;
+    const e = o.matrixWorld.elements, was = b.parts[parts.length]; let part = was && was.mesh === o && was.tree === tree ? was : null, same = !!part;
+    if (part) for (let i = 0; i < 16; i++) if (part.m[i] !== e[i]) { same = false; break; }
+    if (!part) part = { mesh: o, tree, m: new Float64Array(16), s: 1, moves: 0, kept: new Map() };
+    if (!same) { moved = true; part.moves++; part.m.set(e); part.s = o.matrixWorld.getMaxScaleOnAxis(); }
+    parts.push(part);
+  }
+  if (moved || parts.length !== b.parts.length) { b.rev++; b.parts = parts; b.rough = parts.some((p) => p.tree.rough); }
+  return b;
+}
+
+// ---------- two triangles ----------
+const best = { d2: Infinity, p: [0, 0, 0], q: [0, 0, 0], at: null }; // the closest so far: p on the first thing, q on the second
+let here = null; // the pair of small balls being looked at
+function take(d2, px, py, pz, qx, qy, qz, flip) {
+  if (!(d2 < best.d2)) return; best.d2 = d2; best.at = here; const p = flip ? best.q : best.p, q = flip ? best.p : best.q;
+  p[0] = px; p[1] = py; p[2] = pz; q[0] = qx; q[1] = qy; q[2] = qz;
+}
+const _q = new Float64Array(3);
+function onTri(px, py, pz, t, o) { // the point of a triangle nearest to a point, into _q; how far, squared
+  const ax = t[o], ay = t[o + 1], az = t[o + 2], bx = t[o + 3], by = t[o + 4], bz = t[o + 5], cx = t[o + 6], cy = t[o + 7], cz = t[o + 8], abx = bx - ax, aby = by - ay, abz = bz - az, acx = cx - ax, acy = cy - ay, acz = cz - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az, d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz; let v = 0, w = 0;
+  if (!(d1 <= 0 && d2 <= 0)) {
+    const bpx = px - bx, bpy = py - by, bpz = pz - bz, d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+    if (d3 >= 0 && d4 <= d3) v = 1;
+    else {
+      const vc = d1 * d4 - d3 * d2;
+      if (vc <= 0 && d1 >= 0 && d3 <= 0) v = d1 / (d1 - d3 || 1);
+      else {
+        const cpx = px - cx, cpy = py - cy, cpz = pz - cz, d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+        if (d6 >= 0 && d5 <= d6) w = 1;
+        else {
+          const vb = d5 * d2 - d1 * d6;
+          if (vb <= 0 && d2 >= 0 && d6 <= 0) w = d2 / (d2 - d6 || 1);
+          else {
+            const va = d3 * d6 - d5 * d4;
+            if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + (d5 - d6) || 1); v = 1 - w; }
+            else { const k = 1 / (va + vb + vc || 1); v = vb * k; w = vc * k; }
+          }
+        }
+      }
+    }
+  }
+  const qx = ax + abx * v + acx * w, qy = ay + aby * v + acy * w, qz = az + abz * v + acz * w, x = px - qx, y = py - qy, z = pz - qz;
+  _q[0] = qx; _q[1] = qy; _q[2] = qz; return x * x + y * y + z * z;
+}
+function pointTri(px, py, pz, t, flip) { const d = onTri(px, py, pz, t, 0); if (d < best.d2) take(d, px, py, pz, _q[0], _q[1], _q[2], flip); }
+const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+function edgeEdge(A, i, i2, B, j, j2) { // the nearest points of two edges
+  const px = A[i], py = A[i + 1], pz = A[i + 2], ux = A[i2] - px, uy = A[i2 + 1] - py, uz = A[i2 + 2] - pz, qx = B[j], qy = B[j + 1], qz = B[j + 2], vx = B[j2] - qx, vy = B[j2 + 1] - qy, vz = B[j2 + 2] - qz;
+  const rx = px - qx, ry = py - qy, rz = pz - qz, a = ux * ux + uy * uy + uz * uz, e = vx * vx + vy * vy + vz * vz, f = vx * rx + vy * ry + vz * rz; let s = 0, t = 0;
+  if (a <= 1e-14) t = e <= 1e-14 ? 0 : c01(f / e);
+  else {
+    const c = ux * rx + uy * ry + uz * rz;
+    if (e <= 1e-14) s = c01(-c / a);
+    else { const b = ux * vx + uy * vy + uz * vz, den = a * e - b * b; s = den > 1e-12 * a * e ? c01((b * f - c * e) / den) : 0; t = (b * s + f) / e; if (t < 0) { t = 0; s = c01(-c / a); } else if (t > 1) { t = 1; s = c01((b - c) / a); } }
+  }
+  const x1 = px + ux * s, y1 = py + uy * s, z1 = pz + uz * s, x2 = qx + vx * t, y2 = qy + vy * t, z2 = qz + vz * t, x = x1 - x2, y = y1 - y2, z = z1 - z2;
+  take(x * x + y * y + z * z, x1, y1, z1, x2, y2, z2, false);
+}
+const h = new Float64Array(3);
+function crosses(E, t) { // an edge of one goes through the face of the other: they are in each other
+  const ax = t[0], ay = t[1], az = t[2], ux = t[3] - ax, uy = t[4] - ay, uz = t[5] - az, vx = t[6] - ax, vy = t[7] - ay, vz = t[8] - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  for (let k = 0; k < 3; k++) h[k] = (E[k * 3] - ax) * nx + (E[k * 3 + 1] - ay) * ny + (E[k * 3 + 2] - az) * nz;
+  if ((h[0] > 0 && h[1] > 0 && h[2] > 0) || (h[0] < 0 && h[1] < 0 && h[2] < 0)) return false;
+  const uu = ux * ux + uy * uy + uz * uz, uv = ux * vx + uy * vy + uz * vz, vv = vx * vx + vy * vy + vz * vz, D = uu * vv - uv * uv; if (D <= 0) return false;
+  for (let k = 0; k < 3; k++) {
+    const l = (k + 1) % 3; if (h[k] === h[l] || h[k] * h[l] > 0) continue; const s = h[k] / (h[k] - h[l]), i = k * 3, j = l * 3;
+    const x = E[i] + (E[j] - E[i]) * s, y = E[i + 1] + (E[j + 1] - E[i + 1]) * s, z = E[i + 2] + (E[j + 2] - E[i + 2]) * s, wx = x - ax, wy = y - ay, wz = z - az, wu = wx * ux + wy * uy + wz * uz, wv = wx * vx + wy * vy + wz * vz;
+    const m = (vv * wu - uv * wv) / D, n = (uu * wv - uv * wu) / D; if (m >= 0 && n >= 0 && m + n <= 1) { take(0, x, y, z, x, y, z, false); return true; }
+  }
+  return false;
+}
+// The triangles of a small ball, where they are now, and the boxes round them. Kept with the part until it moves: going down
+// the two trees asks for the same few again and again.
+const ta = new Float64Array(9), tb = new Float64Array(9);
+function load(P, node) {
+  let s = P.kept.get(node); if (s && s.moves === P.moves) return s;
+  if (!s && P.kept.size > 4000) P.kept.clear(); // a very detailed model, looked at from all sides
+  if (!s) P.kept.set(node, s = { moves: 0, n: 0, t: new Float64Array(P.tree.many[node] * 9), box: new Float64Array(P.tree.many[node] * 6) });
+  const t = P.tree, m = P.m, n = t.many[node], from = t.start[node], out = s.t; s.moves = P.moves; s.n = n;
+  for (let i = 0; i < n; i++) { const o = t.order[from + i] * 9; for (let k = 0; k < 9; k += 3) { const x = t.T[o + k], y = t.T[o + k + 1], z = t.T[o + k + 2]; out[i * 9 + k] = m[0] * x + m[4] * y + m[8] * z + m[12]; out[i * 9 + k + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; out[i * 9 + k + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; } }
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const u = out[i * 9 + a], v = out[i * 9 + 3 + a], w = out[i * 9 + 6 + a]; s.box[i * 6 + a] = Math.min(u, v, w); s.box[i * 6 + 3 + a] = Math.max(u, v, w); }
+  return s;
+}
+function boxes(p, i, q, j) { // how far apart the boxes round two triangles are, squared: the triangles are no nearer
+  let d = 0; for (let a = 0; a < 3; a++) { const g = Math.max(p[i + a] - q[j + 3 + a], q[j + a] - p[i + 3 + a]); if (g > 0) d += g * g; } return d;
+}
+function leaf(A, i, B, j) {
+  here = [A, i, B, j]; const a = load(A, i), b = load(B, j);
+  for (let x = 0; x < a.n; x++) {
+    for (let k = 0; k < 9; k++) ta[k] = a.t[x * 9 + k];
+    for (let y = 0; y < b.n; y++) {
+      const gap = boxes(a.box, x * 6, b.box, y * 6); if (gap > 0 && gap >= best.d2) continue;
+      for (let k = 0; k < 9; k++) tb[k] = b.t[y * 9 + k];
+      if (gap === 0 && (crosses(ta, tb) || crosses(tb, ta))) return;
+      for (let k = 0; k < 9; k += 3) { pointTri(ta[k], ta[k + 1], ta[k + 2], tb, false); pointTri(tb[k], tb[k + 1], tb[k + 2], ta, true); }
+      for (let k = 0; k < 3; k++) for (let l = 0; l < 3; l++) edgeEdge(ta, k * 3, ((k + 1) % 3) * 3, tb, l * 3, ((l + 1) % 3) * 3);
+      if (best.d2 === 0) return;
+    }
+  }
+}
+const isSmall = (P, i) => P.tree.many[i] <= LEAF, worth = (d) => (d <= 0 ? best.d2 > 0 : d * d < best.d2), _c = new Float64Array(8);
+function ball(P, i, at) { const B = P.tree.balls, m = P.m, k = i * 4, x = B[k], y = B[k + 1], z = B[k + 2]; _c[at] = m[0] * x + m[4] * y + m[8] * z + m[12]; _c[at + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; _c[at + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; _c[at + 3] = B[k + 3] * P.s; }
+function toFaces(P, i, at) { const s = load(P, i); let d = Infinity; for (let k = 0; k < s.n; k++) d = Math.min(d, onTri(_c[at], _c[at + 1], _c[at + 2], s.t, k * 9)); return Math.sqrt(d) - _c[at + 3]; }
+// No two points in these two balls are nearer than this. Of a small ball the faces themselves are asked: a wall is two big
+// triangles, and the ball round them says next to nothing about what is near the wall.
+function apart(A, i, B, j) {
+  ball(A, i, 0); ball(B, j, 4); const x = _c[0] - _c[4], y = _c[1] - _c[5], z = _c[2] - _c[6]; let d = Math.sqrt(x * x + y * y + z * z) - _c[3] - _c[7]; if (!worth(d)) return d;
+  if (isSmall(A, i)) d = Math.max(d, toFaces(A, i, 4)); if (isSmall(B, j) && worth(d)) d = Math.max(d, toFaces(B, j, 0)); return d;
+}
+function down(A, i, B, j) {
+  const sa = isSmall(A, i), sb = isSmall(B, j); if (sa && sb) return leaf(A, i, B, j);
+  if (sb || (!sa && A.tree.balls[i * 4 + 3] * A.s >= B.tree.balls[j * 4 + 3] * B.s)) {
+    const t = A.tree; if (!t.left[i]) halve(t, i); const l = t.left[i], r = t.right[i], d = apart(A, l, B, j), e = apart(A, r, B, j);
+    if (d <= e) { if (worth(d)) down(A, l, B, j); if (worth(e)) down(A, r, B, j); } else { if (worth(e)) down(A, r, B, j); if (worth(d)) down(A, l, B, j); }
+  } else {
+    const t = B.tree; if (!t.left[j]) halve(t, j); const l = t.left[j], r = t.right[j], d = apart(A, i, B, l), e = apart(A, i, B, r);
+    if (d <= e) { if (worth(d)) down(A, i, B, l); if (worth(e)) down(A, i, B, r); } else { if (worth(e)) down(A, i, B, r); if (worth(d)) down(A, i, B, l); }
+  }
+}
+
+// The box round all of a thing, square to the room.
+function boxOf(root, out) { out.makeEmpty(); for (const p of bodyOf(root).parts) { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); out.union(_b.copy(g.boundingBox).applyMatrix4(p.mesh.matrixWorld)); } return out; }
+const _b = new THREE.Box3();
+
+// The closest points of two things in the scene: { a, b, rough }, a on the first and b on the second; the same point when
+// they touch or are in each other. rough: one was too detailed, and the box round a part of it was used. Null if either has
+// no shape. Asked again with nothing moved, it answers from memory; after a small move, it begins where it ended before.
+function between(rootA, rootB) {
+  const A = bodyOf(rootA), B = bodyOf(rootB); if (!A.parts.length || !B.parts.length) return null;
+  const key = A.id + '|' + B.id, was = pairs.get(key); if (was && was.ra === A.rev && was.rb === B.rev) return was.out;
+  best.d2 = Infinity; best.at = null;
+  if (was && was.at && A.parts.includes(was.at[0]) && B.parts.includes(was.at[2])) leaf(...was.at);
+  const todo = []; for (const a of A.parts) for (const b of B.parts) todo.push([apart(a, 0, b, 0), a, b]); todo.sort((x, y) => x[0] - y[0]);
+  for (const [d, a, b] of todo) if (worth(d)) down(a, 0, b, 0);
+  const out = { a: new THREE.Vector3(...best.p), b: new THREE.Vector3(...best.q), rough: A.rough || B.rough };
+  if (pairs.size > 60) pairs.clear(); pairs.set(key, { ra: A.rev, rb: B.rev, at: best.at, out }); return out;
+}
+
+return { boxOf, between };
 })();
 // ---- src/walks.js ----
 const __tvm_walks = (() => {
@@ -13095,9 +13322,10 @@ const THREE = __TVV.three;
 const { A, $, h, V3, Q4, deg, rad, clamp, commit, fmtLen } = __tvm_core;
 const D = __tvm_data;
 const { scene, cam, canvas, view, fx, spark, invalidate, touchSplats, RT } = __tvm_viewer;
-const { buildProp, catEntry, animatePerson } = __tvm_props;
+const { buildProp, catEntry, animatePerson, eyeHeight } = __tvm_props;
 const { createGizmo, AXIS_COLOR } = __tvm_gizmo;
 const MS = __tvm_measure;
+const NR = __tvm_nearest;
 const WK = __tvm_walks;
 const LK = __tvm_links;
 const VWX = __tvm_viewer;
@@ -13108,9 +13336,10 @@ const SH = __tvm_shots;
 // import * as D from './data.js';
 // import { scene, cam, canvas, view, fx, spark, invalidate, touchSplats, RT } from './viewer.js';
 const hasScan = () => RT.size > 0;
-// import { buildProp, catEntry, animatePerson } from './props.js';
+// import { buildProp, catEntry, animatePerson, eyeHeight } from './props.js';
 // import { createGizmo, AXIS_COLOR } from './gizmo.js';
 // import * as MS from './measure.js';
+// import * as NR from './nearest.js';
 // import * as WK from './walks.js';
 // import * as LK from './links.js';
 // import * as VWX from './viewer.js';
@@ -13454,7 +13683,18 @@ const getPendingA = () => pendingA;
 // Lines as thick on the screen near and far, with a dot at each point. The one selected, or being made, is orange and
 // shows its legs along the floor and up. They are placed every frame: an end can be on someone who is walking.
 MS.where.fn = (t, id) => { if (t === 'shot') { const p = shotPos.get(id); return p ? { pos: p, rotY: 0 } : null; } const pr = find('prop', id), rt = pr && propRT.get(id); return rt ? { pos: rt.group.position, rotY: deg(rt.group.rotation.y) } : null; };
-const measuring = { pts: [], hover: null, kind: 'line', words: '' }; // the one being made (main.js)
+const bodyOf = (t, id) => { const rt = t === 'shot' ? rigRT.get(id) : propRT.get(id); return rt ? (t === 'shot' ? rt.rig.group : rt.group) : null; };
+// The middle of one of them, for measuring: a camera's lens, a person's eyes, else the middle of the thing.
+function middleOf(t, id) {
+  if (t === 'shot') { const p = shotPos.get(id); return p ? p.clone() : null; }
+  const pr = find('prop', id), rt = pr && propRT.get(id); if (!rt) return null; const g = rt.group, bb = g.userData.bb;
+  if (catEntry(pr.kind).isPerson) return g.position.clone().add(new THREE.Vector3(0, eyeHeight(pr.p), 0));
+  return (bb && !bb.isEmpty() ? bb.getCenter(new THREE.Vector3()) : new THREE.Vector3(0, 0.5, 0)).applyQuaternion(g.quaternion).add(g.position);
+}
+MS.shape.near = (a, b) => { const p = bodyOf(a.t, a.id), q = bodyOf(b.t, b.id); return p && q ? NR.between(p, q) : null; };
+MS.shape.mid = middleOf;
+MS.shape.name = (t, id) => (find(t, id) || {}).name || '';
+const measuring = { pts: [], hover: null, over: null, kind: 'line', words: '' }; // the one being made (main.js); over: in Object to object, what the pointer is on
 const measShow = { on: true };
 const measRoot = new THREE.Group(); scene.add(measRoot);
 const measBar = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), measDot = new THREE.SphereGeometry(1, 14, 10), measMats = new Map(), measPool = { bar: [], dot: [] };
@@ -13485,19 +13725,35 @@ function drawMeasure(pts, kind, closed, on, id, words) {
     const c = r.closed ? pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length) : r.legs.length > 1 ? pts[pts.length - 1] : mid(pts[0], pts[1]);
     lab('', c, words || (r.closed ? `${MS.fmtArea(r.area)}` : r.legs.length > 1 ? `${fmtLen(r.total)} in all` : fmtLen(r.total)), { dy: r.closed || r.legs.length < 2 ? -10 : -40, on });
   } else {
-    const [a, b] = pts; lab('', mid(a, b), words || MS.headline(r), { dy: -12, on });
-    if (on && kind === 'line' && r.level > 0.06 && Math.abs(r.rise) > 0.06) { // the way there along the floor, and the climb
+    const [a, b] = pts, c0 = mid(a, b); lab('', c0, words || MS.headline(r), { dy: Math.hypot(r.level, r.rise) / pxAt(c0) < 110 ? -36 : -12, on }); // over a short line, not on it
+    if (on && kind !== 'height' && r.level > 0.06 && Math.abs(r.rise) > 0.06) { // the way there along the floor, and the climb
       const c = new THREE.Vector3(a.y < b.y ? b.x : a.x, Math.min(a.y, b.y), a.y < b.y ? b.z : a.z), low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
       measLine(low, c, MEAS, 1.4, 0.75); measLine(c, high, 0x3b8cf5, 1.6, 0.95); lab(':l', mid(low, c), `${fmtLen(r.level)} along`, { small: true }); lab(':r', mid(c, high), `${fmtLen(Math.abs(r.rise))} up`, { small: true });
     }
   }
 }
+// Object to object: a box round the one it is measured from, and round the one under the pointer.
+const measBox = [0, 1].map(() => { const l = new THREE.LineSegments(unitBox, lineMat(MEAS_ON, 0.95)); l.renderOrder = 939; l.frustumCulled = false; l.visible = false; measRoot.add(l); return l; });
+function boxRound(l, o) {
+  const g = o && bodyOf(o.t, o.id); l.visible = !!g; if (!g) return;
+  const bb = g.userData.bb; if (bb && !bb.isEmpty()) { bb.getSize(l.scale); bb.getCenter(l.position).applyQuaternion(g.quaternion).add(g.position); l.quaternion.copy(g.quaternion); }
+  else { NR.boxOf(g, _mbb); _mbb.getSize(l.scale); _mbb.getCenter(l.position); l.quaternion.identity(); }
+  l.scale.addScalar(0.06);
+}
+const _mbb = new THREE.Box3();
+function drawGap(M) {
+  const a = M.on[0], b = M.over, pts = a && b && !MS.same(a, b) ? MS.gapPts(a, b, M.by) : null; boxRound(measBox[0], a); boxRound(measBox[1], b && !MS.same(a, b) ? b : null);
+  if (pts) { drawMeasure(pts, 'gap', false, true, 'new'); return; }
+  const o = a || b, p = o && middleOf(o.t, o.id); if (!p) return; measPoint(p, MEAS_ON, 9); measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: p, text: `${a ? 'From ' : ''}${MS.shape.name(o.t, o.id)}`, dim: true, center: true, dy: -38 });
+}
 function updateMeasures() {
   const { S, U } = A, live = hasScan() && !cutView(), M = measuring, making = live && U.tool === 'measure' && (M.pts.length || M.hover);
   measUsed.bar = measUsed.dot = 0; measLabels.length = 0; measRoot.visible = live && (measShow.on || U.tool === 'measure') && (S.measures.length > 0 || !!making);
+  for (const l of measBox) l.visible = false;
   if (measRoot.visible) {
     for (const m of S.measures) { const on = !!U.sel && U.sel.t === 'measure' && U.sel.id === m.id; if (m.hidden && !on) continue; drawMeasure(MS.ptsOf(m), MS.kindOf(m), !!m.closed, on, m.id); }
-    if (making) { const pts = M.hover && !(M.kind === 'height' && M.pts.length) ? [...M.pts, M.hover] : M.pts; if (pts.length > 1) drawMeasure(pts, M.kind, false, true, 'new'); else { measPoint(pts[0], MEAS_ON, 9); if (M.words) measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: pts[0], text: M.words, dim: true, center: true, dy: -38 }); } }
+    if (making && M.kind === 'gap') drawGap(M);
+    else if (making) { const pts = M.hover && !(M.kind === 'height' && M.pts.length) ? [...M.pts, M.hover] : M.pts; if (pts.length > 1) drawMeasure(pts, M.kind, false, true, 'new'); else { measPoint(pts[0], MEAS_ON, 9); if (M.words) measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: pts[0], text: M.words, dim: true, center: true, dy: -38 }); } }
   }
   for (const k of ['bar', 'dot']) for (let i = measUsed[k]; i < measPool[k].length; i++) measPool[k][i].visible = false;
 }
@@ -13739,7 +13995,7 @@ function tiltPanRoll(quat) {
   return { pan: ((-deg(e.y) % 360) + 360) % 360, tilt: deg(e.x), roll: deg(e.z) };
 }
 
-return { evalShot: __tvm_shots.evalShot, pathPoints: __tvm_shots.pathPoints, travel: __tvm_shots.travel, cutView, find, selected, lookShot, sensorOf, optics, dofLimits, activeShot, shotTime, poseOf, rebuildHelpers, asPictured, updatePeople, pickItem, livePos, onWalk, propSize, invalidateProp, fitCheck, updateRigs, shotPosition, rigShown, rigFit, moveCheck, setPendingA, getPendingA, measuring, measShow, updateMeasures, measEndAt, syncFx, labelHooks, visibleLabels, updateLabels, gizmoSet, gizmoHooks, gizmo, canGround, canSize, setupGizmo, gizmoHeld, gizmoBusy, syncGizmo, gizmoAt, setGizmoEnabled, dropToGround, GUIDES, guideOf, fisheyeOf, getLiveLens, getLiveFocus, applyView, tiltPanRoll };
+return { evalShot: __tvm_shots.evalShot, pathPoints: __tvm_shots.pathPoints, travel: __tvm_shots.travel, cutView, find, selected, lookShot, sensorOf, optics, dofLimits, activeShot, shotTime, poseOf, rebuildHelpers, asPictured, updatePeople, pickItem, livePos, onWalk, propSize, invalidateProp, fitCheck, updateRigs, shotPosition, rigShown, rigFit, moveCheck, setPendingA, getPendingA, bodyOf, middleOf, measuring, measShow, updateMeasures, measEndAt, syncFx, labelHooks, visibleLabels, updateLabels, gizmoSet, gizmoHooks, gizmo, canGround, canSize, setupGizmo, gizmoHeld, gizmoBusy, syncGizmo, gizmoAt, setGizmoEnabled, dropToGround, GUIDES, guideOf, fisheyeOf, getLiveLens, getLiveFocus, applyView, tiltPanRoll };
 })();
 // ---- src/outbox.js ----
 const __tvm_outbox = (() => {
@@ -16779,8 +17035,8 @@ function inspFollow() {
 }
 // A row of figures with a word under each: set(i, text) changes only what is different.
 function figures(...names) {
-  const b = names.map(() => h('b')), el = h('div', { class: 'readout' }, names.map((n, i) => h('div', null, b[i], h('span', null, n))));
-  return { el, set: (i, v) => { if (b[i].textContent !== v) b[i].textContent = v; } };
+  const b = names.map(() => h('b')), w = names.map((n) => h('span', null, n)), el = h('div', { class: 'readout' }, names.map((n, i) => h('div', null, b[i], w[i])));
+  return { el, word: (i, v) => { if (w[i].textContent !== v) w[i].textContent = v; }, set: (i, v) => { if (b[i].textContent !== v) b[i].textContent = v; } };
 }
 
 // ---------- small UI kit ----------
@@ -17287,6 +17543,7 @@ async function removeSel() {
   if (t === 'prop' && U.tool === 'path') setTool('select');
   if (t === 'shot' && U.look === id) { U.look = null; }
   MS.letGoOf(S().measures, t, id);
+  if (MD.on.some((o) => MS.same(o, { t, id }))) { measClear(); measWords(); } // it was being measured from
   A.S[t + 's'] = A.S[t + 's'].filter((x) => x.id !== id);
   if (t === 'shot') for (const pr of S().props) if (pr.walks) pr.walks = pr.walks.filter((w) => w.shot !== id); // walks made for that shot go with it
   if (t === 'shot' || t === 'prop') LK.unlinkAll(t, id);
@@ -17428,7 +17685,7 @@ const TOOLS = [
   { id: 'place', name: 'Library', key: 'L', icon: 'shelf', tip: 'Cameras on rigs, stand-in people, vehicles, furniture, lights, grip and your own 3D models. C saves the view you are in as a camera', action: () => openLibrary() },
   { id: 'playbook', name: 'Playbook', key: 'T', icon: 'book', tip: `${PB.TECH.length} film techniques, scene coverage and starter sets. Pick one, or type the shot you want, and it is built for you`, action: () => playbookMenu() },
   { id: 'note', name: 'Note', key: 'N', icon: 'note', tip: 'Pin a note for the crew to a spot in the scan' },
-  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Distances, heights, paths and areas in the scan, to people and cameras too' },
+  { id: 'measure', name: 'Measure', key: 'M', icon: 'measure', tip: 'Distances, heights, paths and areas in the scan, and from one object to another' },
 ];
 const toolOn = (t) => (t.id === 'place' ? U.tool === 'place' || U.tool === 'rig' : U.tool === t.id); // a camera, a person or kit being placed all came from the Library
 // p: the size or type picked on the library card. Each pick places one, unless Place another is pressed (or Shift-click).
@@ -18368,9 +18625,11 @@ function section(title, count, onAdd, rows, emptyText, addTitle, extra) {
     h('div', { class: 'sec-h' }, h('h3', null, title), h('span', { class: 'count' }, count || ''), extra || null, onAdd ? h('button', { class: 'add', title: addTitle || 'Add', onclick: onAdd }, '+') : null),
     rows.length ? h('div', { class: 'rows' }, rows) : emptyText ? h('div', { class: 'none' }, emptyText) : null);
 }
+// A row clicked: selected; or, while measuring from one object to another, picked for that.
+const rowPick = (t, id) => (U.tool === 'measure' && MD.kind === 'gap' && (t === 'prop' || t === 'shot') ? measPick({ t, id }) : select(t, id));
 function rowEl(t, it, { label, meta, color, cls = '', extra, dbl } = {}) {
   const sel = U.sel && U.sel.t === t && U.sel.id === it.id;
-  return h('div', { class: `row ${cls}${sel ? ' sel' : ''}`, 'data-id': t + ':' + it.id, onclick: () => select(t, it.id), ondblclick: dbl },
+  return h('div', { class: `row ${cls}${sel ? ' sel' : ''}`, 'data-id': t + ':' + it.id, onclick: () => rowPick(t, it.id), ondblclick: dbl },
     color ? h('i', { class: 'dot', style: { background: color } }) : null,
     h('span', { class: 'nm' }, label), meta ? h('span', { class: 'meta' }, meta) : null, extra);
 }
@@ -18388,7 +18647,7 @@ function renderLeft() {
     // Show only this camera, as a button you can see (Alt-click on the eye still does it). Pressed again, they all come back.
     const solo = s.shots.length > 1 && !sh.hidden && s.shots.every((x) => x === sh || x.hidden);
     const soloBtn = s.shots.length > 1 ? h('button', { class: 'ic cam-solo' + (solo ? ' keep' : ''), 'aria-label': solo ? 'Show every camera' : 'Show only this camera', title: solo ? 'Show every camera again' : 'Show only this camera in the scan. The others hide; their shots stay.', onclick: (e) => { e.stopPropagation(); for (const x of s.shots) x.hidden = solo ? false : x !== sh; commit(); refresh(); invalidate(); } }, 'Only') : null;
-    return h('div', { class: `row shot${sel ? ' sel' : ''}${U.look === sh.id ? ' live' : ''}${sh.hidden ? ' off' : ''}`, 'data-id': 'shot:' + sh.id, onclick: () => select('shot', sh.id), ondblclick: () => enterLook(sh.id), title: 'Click the picture, or double-click, to look through' },
+    return h('div', { class: `row shot${sel ? ' sel' : ''}${U.look === sh.id ? ' live' : ''}${sh.hidden ? ' off' : ''}`, 'data-id': 'shot:' + sh.id, onclick: () => rowPick('shot', sh.id), ondblclick: () => enterLook(sh.id), title: 'Click the picture, or double-click, to look through' },
       thumbEl(sh),
       h('div', { class: 'two' }, h('span', { class: 'nm' }, sh.name), h('span', { class: 'meta' }, `${Math.round(SH.chan(sh, 'lens', 0))}mm  ${SH.rigOf(sh).short}${SH.animated(sh).length ? ', keyed' : ''}  ${sh.dur}s`)),
       soloBtn,
@@ -18849,7 +19108,7 @@ function shotPanel(shot) {
       })())),
     store.server && (store.rev || store.review) ? reviewGroup(shot) : null,
     h('div', { class: 'grp', 'data-open': shot.notes ? '1' : null }, h('h4', null, 'Notes for this shot'), text(shot, 'notes', { area: true, placeholder: 'Blocking, rigging, lens swaps, time of day' })),
-    footButtons(btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Measure from here', () => measFrom('shot', shot.id), '', 'How far it is to another person, thing or camera: click the other one'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // A quick move keys from the playhead to the end of the shot, then plays it.
@@ -18924,7 +19183,7 @@ function propPanel(pr) {
         return field(floor == null ? 'Height' : 'Off the ground', box, h('span', { class: 'unit' }, 'm'), drop);
       })(),
       h('p', { class: 'tip' }, 'Drag the arrows in the view, or type here. It goes exactly where you put it: turn on Snap to ground, over the view, to keep it on the floor as it moves.')),
-    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
+    footButtons(btn('Go to', goToSel, '', 'Fly the view to it'), btn('Measure from here', () => measFrom('prop', pr.id), '', 'How far it is to another person, thing or camera: click the other one'), btn('Duplicate', () => duplicateSel(), '', 'Duplicate (Ctrl+D)')),
   ];
 }
 // One click, one shot: the same build as the Playbook's, on this person, with the nearest other person (within 8 m) as the second one.
@@ -19112,15 +19371,21 @@ function notePanel(n) {
   ];
 }
 function measurePanel(m) {
-  const kind = MS.kindOf(m), big = h('b'), ro = kind === 'line' ? figures('along floor', 'rise', 'angle') : kind === 'path' ? figures('length', m.closed ? 'area' : 'end to end', 'climb') : null, note = h('p', { class: 'tip', style: { margin: '8px 0 0' } }), legs = h('div', { class: 'legs' }), ends = h('div');
+  const kind = MS.kindOf(m), big = h('b'), flat = kind === 'line' || kind === 'gap', ro = flat ? figures('along floor', 'rise', 'angle') : kind === 'path' ? figures('length', m.closed ? 'area' : 'end to end', 'climb') : null, note = h('p', { class: 'tip', style: { margin: '8px 0 0' } }), legs = h('div', { class: 'legs' }), ends = h('div');
   const draw = () => {
     const r = MS.read(m), t = MS.headline(r); if (big.textContent !== t) big.textContent = t;
-    if (kind === 'line') { ro.set(0, fmtLen(r.level)); ro.set(1, fmtLen(Math.abs(r.rise))); ro.set(2, MS.fmtAngle(r.angle)); }
+    if (flat) { ro.set(0, fmtLen(r.level)); ro.set(1, fmtLen(Math.abs(r.rise))); ro.word(1, r.rise < -0.005 ? 'down' : r.rise > 0.005 ? 'up' : 'rise'); ro.set(2, MS.fmtAngle(r.angle).split(' ')[0]); }
     if (kind === 'path') { ro.set(0, fmtLen(r.total)); ro.set(1, r.closed ? MS.fmtArea(r.area) : fmtLen(r.ahead)); ro.set(2, fmtLen(r.climb)); const w = r.legs.map((v, i) => `${i + 1}  ${fmtLen(v)}`).join('|'); if (legs.dataset.w !== w) { legs.dataset.w = w; legs.replaceChildren(...r.legs.map((v, i) => h('span', null, h('i', null, i + 1), fmtLen(v)))); } }
-    const s = kind === 'line' ? MS.slopeWord(r) : kind === 'height' ? 'Straight up from the floor.' : ''; if (note.textContent !== s) note.textContent = s; note.hidden = !s;
+    const s = kind === 'line' ? MS.slopeWord(r) : kind === 'gap' ? (r.touch ? 'They touch, or one is in the other.' : MS.isRough(m) ? 'One of them is very detailed, so this is to the box round it.' : '') : kind === 'height' ? 'Straight up from the floor.' : ''; if (note.textContent !== s) note.textContent = s; note.hidden = !s;
   };
   draw(); draw.quick = true; inspLive.push(draw);
   if (kind === 'line') for (const [k, word] of [['a', 'From'], ['b', 'To']]) { const on = MS.holds(m, k); if (on) ends.append(field(word, h('span', { class: 'holds' }, find(on.t, on.id).name), btn('Let go', () => { m[k] = MS.endAt(m, k).toArray(); delete m.on[k]; if (!m.on.a && !m.on.b) delete m.on; commit(); refresh(); }, 'sm', 'This end stays where it is now, and no longer goes with them'))); }
+  if (kind === 'gap') {
+    ends.append(h('div', { class: 'gapby' }, seg(MS.BY, () => m.by, (v) => { m.by = MD.by = ui.measBy = v; saveUi(); MS.settle(m); commit(); refresh(); })));
+    for (const [k, word, o] of [['a', 'From', 'b'], ['b', 'To', 'a']]) ends.append(field(word, selectEl([
+      ...S().props.map((p) => ({ v: 'prop:' + p.id, name: p.name, g: PR.catEntry(p.kind).isPerson ? 'People' : 'Things' })), ...S().shots.map((s) => ({ v: 'shot:' + s.id, name: s.name, g: 'Cameras' })),
+    ].filter((x) => x.v !== `${m.on[o].t}:${m.on[o].id}`), `${m.on[k].t}:${m.on[k].id}`, (v) => { const auto = m.name.startsWith(MS.pairName(m)), i = v.indexOf(':'); m.on[k] = { t: v.slice(0, i), id: v.slice(i + 1) }; MS.settle(m); if (auto) m.name = measName(m); commit(); refresh(); })));
+  }
   return [
     head(MS.kindInfo(kind).name === 'Path' && m.closed ? 'Area' : MS.kindInfo(kind).name, m),
     h('div', { class: 'grp' },
@@ -19128,7 +19393,7 @@ function measurePanel(m) {
       ro ? ro.el : null, kind === 'path' ? legs : null, note, ends,
       kind === 'path' && m.pts && m.pts.length > 2 ? h('div', { class: 'opts' }, check('Back to the start, for the area inside', () => !!m.closed, (v) => { if (v) m.closed = true; else delete m.closed; commit(); refresh(); })) : null,
       h('div', { class: 'opts' }, check('Show it in the view', () => !m.hidden, (v) => { if (v) delete m.hidden; else m.hidden = true; commit(); renderLeft(); invalidate(); })),
-      h('p', { class: 'tip keep' }, `Drag ${kind === 'path' ? 'its points' : 'its ends'} in the view to change it${kind === 'line' ? '. An end put on someone goes where they go' : ''}. Accuracy follows the scan: check critical clearances on site.`)),
+      h('p', { class: 'tip keep' }, `${kind === 'gap' ? 'It follows them wherever they go. Pick another here, or drag an end onto it in the view' : `Drag ${kind === 'path' ? 'its points' : 'its ends'} in the view to change it${kind === 'line' ? '. An end put on someone goes where they go' : ''}`}. Accuracy follows the scan: check critical clearances on site.`)),
     footButtons(btn('Measure another', () => setTool('measure'), '', 'Measure (M)'), btn('Go to', goToSel, '', 'Fly the view to it')),
   ];
 }
@@ -20657,21 +20922,22 @@ IT.gizmoHooks.undup = (id, t, from) => { A.S[t + 's'] = A.S[t + 's'].filter((x) 
 // ---------- measuring ----------
 // Distance, Height, or a path with its area (measure.js). The number shows while the pointer moves, before the second
 // click. An end put on a person, a thing or a camera stays with it. Shift, or Straight, keeps it level or straight up.
-const MD = IT.measuring; MD.on = []; MD.straight = false; MD.kind = MS.KINDS.some((k) => k.id === ui.measKind) ? ui.measKind : 'line';
+const MD = IT.measuring; MD.on = []; MD.by = ui.measBy === 'mid' ? 'mid' : 'near'; MD.straight = false; MD.kind = MS.KINDS.some((k) => k.id === ui.measKind) ? ui.measKind : 'line';
 IT.measShow.on = ui.measShow !== false;
 let measAsk = null, measNext = 0; // where the pointer last was, and when it may be looked up again
 const measBarEl = h('div', { id: 'measbar', class: 'viewbar', role: 'toolbar', 'aria-label': 'Measure', hidden: true }); stage.append(measBarEl);
-const measHint = () => { const k = MS.kindInfo(MD.kind), n = MD.pts.length; return k.hint[Math.min(n, k.hint.length - 1)]; };
+const measCan = () => S().props.length + S().shots.length > 1; // is there another to measure to
+const measHint = () => { const k = MS.kindInfo(MD.kind), n = MD.pts.length; if (MD.kind === 'gap') return !measCan() && !n ? 'Add two people, things or cameras first, then measure between them' : n ? `From ${MS.shape.name(MD.on[0].t, MD.on[0].id)}. ${k.hint[1]}` : k.hint[0]; return k.hint[Math.min(n, k.hint.length - 1)]; };
 function measWords() { const el = $('#hint'); if (U.tool !== 'measure') return; el.hidden = false; el.textContent = measHint(); }
-function measClear() { measAsk = null; MD.pts = []; MD.on = []; MD.hover = null; MD.words = ''; invalidate(); }
+function measClear() { measAsk = null; MD.pts = []; MD.on = []; MD.hover = null; MD.over = null; MD.words = ''; canvas.style.cursor = ''; invalidate(); }
 function measKind(k) { MD.kind = k; ui.measKind = k; saveUi(); measClear(); renderMeasBar(); measWords(); if (U.tool !== 'measure') setTool('measure'); }
 function renderMeasBar() {
   canvas.classList.toggle('naming', U.tool === 'measure' && MD.kind !== 'path'); // the names of people, things and cameras can be clicked then
   const on = U.tool === 'measure' && RT.size > 0; measBarEl.hidden = !on; if (!on) return;
-  const b = (ic, label, is, go, title) => h('button', { class: 'gb' + (is ? ' on' : ''), 'aria-pressed': is == null ? null : String(!!is), title, 'aria-label': label, onclick: go }, ic ? icon(ic) : null, h('span', { class: 'lb' }, label));
+  const gap = MD.kind === 'gap', b = (ic, label, is, go, title, off) => h('button', { class: 'gb' + (is ? ' on' : '') + (off ? ' off' : ''), disabled: !!off, 'aria-pressed': is == null ? null : String(!!is), title, 'aria-label': label, onclick: go }, ic ? icon(ic) : null, h('span', { class: 'lb' }, label));
   measBarEl.replaceChildren(
     h('div', { class: 'gg' }, MS.KINDS.map((k) => b(k.icon, k.name, MD.kind === k.id, () => measKind(k.id), k.tip))),
-    h('div', { class: 'gg' }, b('ground', 'Straight', MD.straight, () => { MD.straight = !MD.straight; renderMeasBar(); }, 'Keeps the line level, or straight up, whichever is nearer. Holding Shift does the same')),
+    h('div', { class: 'gg' }, b('ground', 'Straight', MD.straight && !gap, () => { MD.straight = !MD.straight; renderMeasBar(); }, gap ? 'For Distance and Path. From one object to another the line runs between the two' : 'Keeps the line level, or straight up, whichever is nearer. Holding Shift does the same', gap)),
     h('div', { class: 'gg' }, b(null, S().units === 'ft' ? 'Feet' : 'Metres', null, () => { S().units = S().units === 'ft' ? 'm' : 'ft'; commit(); refresh(); renderMeasBar(); }, 'Metres or feet and inches, for the whole project')),
     h('div', { class: 'gg' }, b('check', 'Done', null, () => setTool('select'), 'Stop measuring (Esc)')));
 }
@@ -20682,6 +20948,23 @@ function measUnder(e, quick) {
   if (it && (!hit || it.distance <= hit.distance + 0.05)) return { p: it.point, on: { t: it.t, id: it.id } };
   return hit ? { p: hit.point.clone(), on: null } : null;
 }
+// Object to object: only people, things and cameras answer. Near is near enough, for a thin stand or a finger; not through a wall.
+function measObject(e, quick) {
+  const r = e.pointerType === 'touch' ? 18 : 8; let it = null;
+  for (const [x, y] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if ((it = IT.pickItem(e.clientX + x, e.clientY + y))) break;
+  if (!it) return null; const hit = VW.pickAt(e.clientX, e.clientY, { precise: !quick, beside: quick ? 4 : 12 });
+  return hit && hit.distance < it.distance - 0.3 ? null : { t: it.t, id: it.id };
+}
+function measName(m) { const base = MS.pairName(m), used = (n) => S().measures.some((x) => x !== m && x.name === n); if (!used(base)) return base; let n = 2; while (used(`${base} ${n}`)) n++; return `${base} ${n}`; }
+function measPick(o, e) { // from the view, a name in it, the list on the left, or Measure from here
+  if (!o) return toast(measCan() ? 'Click a person, a thing or a camera. For a spot in the scan, use Distance.' : measHint(), 3500);
+  if (MD.on[0] && !find(MD.on[0].t, MD.on[0].id)) measClear(); // it was removed meanwhile: this one is the first then
+  const from = MD.on[0]; if (MS.same(from, o)) return e && toast('That is where it is measured from. Click another one.', 3000);
+  const p = IT.middleOf(o.t, o.id); if (!p) return toast('That one is not in the scene yet.', 2500);
+  if (!from) { MD.on = [{ t: o.t, id: o.id }]; MD.pts = [p]; MD.hover = null; MD.over = null; measWords(); invalidate(); renderFoot(); return; }
+  const m = MS.settle({ id: uid(), name: '', a: MD.pts[0].toArray(), b: p.toArray(), by: MD.by, on: { a: { t: from.t, id: from.id }, b: { t: o.t, id: o.id } } }); m.name = measName(m); measKeep(m);
+}
+function measFrom(t, id) { MD.kind = 'gap'; setTool('measure'); if (U.tool === 'measure') measPick({ t, id }); } // the button in the panel of a person, a thing or a camera
 const straightNow = (e) => MD.straight || !!(e && e.shiftKey);
 // How high something is off the floor under it; or, clicked on the floor itself, how much room there is above it.
 function measHeight(p) {
@@ -20713,11 +20996,16 @@ function measPath(closed) { // Enter, a double click, or a click on the first po
 const nearPx = (v, e, px) => { const r = canvas.getBoundingClientRect(), q = v.clone().project(cam); return q.z < 1 && Math.hypot(r.left + (q.x * 0.5 + 0.5) * r.width - e.clientX, r.top + (-q.y * 0.5 + 0.5) * r.height - e.clientY) < px; };
 // While the pointer moves: the line to where it is, as often as this computer can look into the scan without the view waiting for it.
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (U.tool === 'measure') { if (!e.buttons) measAsk = e; } else if (U.sel && U.sel.t === 'measure' && !e.buttons) { const g = !!IT.measEndAt(e.clientX, e.clientY); if (g !== !!measHot) { measHot = g; canvas.style.cursor = g ? 'grab' : ''; } } });
-canvas.addEventListener('pointerleave', () => { measAsk = null; if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } });
+canvas.addEventListener('pointerleave', () => { measAsk = null; if (MD.hover) { MD.hover = null; MD.over = null; MD.words = ''; invalidate(); } });
 let measHot = false;
 function measFollow() { // every frame
   if (!measAsk || U.tool !== 'measure') return; const now = performance.now(); if (now < measNext || VW.inMotion()) return;
-  const e = measAsk; measAsk = null; const w = measUnder(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400);
+  const e = measAsk; measAsk = null;
+  if (MD.kind === 'gap') {
+    const o = measObject(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400); canvas.style.cursor = o ? 'pointer' : '';
+    if (o ? !MS.same(o, MD.over) : MD.over) { MD.over = o; MD.hover = o && IT.middleOf(o.t, o.id); invalidate(); } return;
+  }
+  const w = measUnder(e, true); measNext = performance.now() + clamp((performance.now() - now) * 5, 0, 400);
   if (!w) { if (MD.hover) { MD.hover = null; MD.words = ''; invalidate(); } return; }
   let p = w.p; if (MD.pts.length && straightNow(e)) p = MS.straighten(MD.pts[MD.pts.length - 1], p);
   MD.hover = p; MD.words = ''; if (!MD.pts.length) { const g = VW.floorNear(p.x, p.z, p.y), f = g != null && Math.abs(g - p.y) < 0.12 ? 0 : (() => { const q = VW.floorBelow(p.x, p.z, p.y - 0.05); return q == null ? null : p.y - q; })(); MD.words = w.on ? find(w.on.t, w.on.id).name : f == null ? '' : f === 0 ? 'Floor' : `${fmtLen(f)} up`; }
@@ -20730,6 +21018,7 @@ function measGrab(e) {
   const m = g.m, i = g.i, k = i === 0 ? 'a' : 'b', kind = MS.kindOf(m), was = JSON.stringify(m); let last = e, due = true, raf = 0, moved = false;
   try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic press */ } canvas.style.cursor = 'grabbing';
   const put = (quick) => {
+    if (kind === 'gap') { const o = measObject(last, quick), was = MS.pairName(m); if (!o || MS.same(o, m.on.a) || MS.same(o, m.on.b)) return; const auto = m.name.startsWith(was); m.on[k] = o; MS.settle(m); if (auto) m.name = measName(m); for (const f of inspLive) f(); invalidate(); return; } // onto another one
     const pts = MS.ptsOf(m), other = pts[kind === 'path' ? (i ? i - 1 : 1) : 1 - i]; let p = null, on = null;
     if (kind === 'height') { // up and down its own line
       const r = canvas.getBoundingClientRect(), o = cam.position, d = new THREE.Vector3(((last.clientX - r.left) / r.width) * 2 - 1, -((last.clientY - r.top) / r.height) * 2 + 1, 0.5).unproject(cam).sub(o).normalize(), w = pts[i].clone().sub(o), den = 1 - d.y * d.y; if (den < 1e-3) return;
@@ -20742,7 +21031,7 @@ function measGrab(e) {
   const step = () => { raf = 0; if (!due) return; due = false; const t = performance.now(); put(true); measNext = performance.now() + (performance.now() - t) * 3; };
   const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; last = ev; if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return; moved = true; due = true; if (!raf && performance.now() >= measNext) raf = requestAnimationFrame(step); };
   const up = (ev) => {
-    if (ev.pointerId !== e.pointerId) return; for (const [n, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) canvas.removeEventListener(n, f); cancelAnimationFrame(raf); canvas.style.cursor = ''; if (!moved && ev.type === 'pointerup') { if (U.tool === 'measure') measTake({ p: MS.ptsOf(m)[i], on: (m.on && m.on[k]) || null }, ev); return; } // only clicked: the next one begins at that very point
+    if (ev.pointerId !== e.pointerId) return; for (const [n, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) canvas.removeEventListener(n, f); cancelAnimationFrame(raf); canvas.style.cursor = ''; if (!moved && ev.type === 'pointerup') { if (U.tool === 'measure' && MD.kind === 'gap') measPick(measObject(ev) || (m.on && m.on[k]), ev); else if (U.tool === 'measure') measTake({ p: MS.ptsOf(m)[i], on: (m.on && m.on[k]) || null }, ev); return; } // only clicked: the next one begins at that very point
     if (ev.type === 'pointercancel') { for (const x of Object.keys(m)) delete m[x]; Object.assign(m, JSON.parse(was)); } else if (moved) { last = ev; put(false); }
     commit(); renderLeft(); renderRight(); invalidate();
   };
@@ -21078,10 +21367,11 @@ VW.viewerHooks.scansChanged = () => {
 VW.viewerHooks.error = (m) => toast(m, 12000);
 IT.gizmoHooks.changed = (end) => { if (end) for (const f of inspLive) f(); else inspFollow(); if (U.seqMode === 'curves') U.seqStale = true; seqTick(); if (end) { renderLeft(); renderRight(); renderSeq(); } };
 const handsOff = () => planBusy || sheetBusy || U.pbPreview || U.recording; // the view is borrowed: labels in it are not buttons
-const measSpot = (w) => { const it = find(w.t, w.id); return w.t === 'shot' ? IT.shotPosition(w.id).clone() : IT.livePos(it).clone().add(new THREE.Vector3(0, PR.catEntry(it.kind).isPerson ? PR.eyeHeight(it.p) : ((IT.propSize(it.id) || { y: 1 }).y) / 2, 0)); };
-IT.labelHooks.over = (w) => { if (handsOff() || U.tool !== 'measure' || !(w.t === 'prop' || w.t === 'shot') || MD.kind === 'path') return; measAsk = null; MD.hover = measSpot(w); MD.words = MD.pts.length ? '' : find(w.t, w.id).name; invalidate(); };
+const measSpot = (w) => IT.middleOf(w.t, w.id);
+IT.labelHooks.over = (w) => { if (handsOff() || U.tool !== 'measure' || !(w.t === 'prop' || w.t === 'shot') || MD.kind === 'path') return; measAsk = null; MD.hover = measSpot(w); MD.over = MD.kind === 'gap' ? { t: w.t, id: w.id } : null; MD.words = MD.pts.length ? '' : find(w.t, w.id).name; invalidate(); };
 IT.labelHooks.click = (w) => {
   if (handsOff() || w.id === 'new') return;
+  if (U.tool === 'measure' && (w.t === 'prop' || w.t === 'shot') && MD.kind === 'gap') return measPick({ t: w.t, id: w.id }, true);
   if (U.tool === 'measure' && (w.t === 'prop' || w.t === 'shot') && MD.kind !== 'path') { // measured from or to them: a camera's lens, a person's eyes, the middle of a thing
     return measTake({ p: measSpot(w), on: { t: w.t, id: w.id } });
   }
@@ -21133,6 +21423,7 @@ VW.navHooks.click = (e) => {
     if (shot) { setFocus(shot, d); toast(`Focus pulled to ${fmtLen(d)}`); }
     setTool('select'); refresh(); return;
   }
+  if (tool === 'measure' && MD.kind === 'gap') return measPick(measObject(e, false), e);
   if (tool === 'measure') { const w = measUnder(e, false); return w ? measTake(w, e) : toast('Nothing there. Click on the scan.'); }
   const hit = VW.pickAt(e.clientX, e.clientY);
   if (!hit) return toast('Nothing there. Click on the scan.');
@@ -22405,7 +22696,7 @@ async function openSheet() {
       planUrl ? [h('h2', null, 'Floor plan'), h('img', { src: planUrl, alt: 'Floor plan', style: { width: '100%', borderRadius: '3px' } })] : null,
       kitList().length ? [h('h2', null, 'People and kit'), h('p', { class: 'sub' }, 'Needed: the most in use at once (setups are shot one after another; an A and a B camera together count as one setup). Shots left out of the cut are not counted.'), h('table', null, h('tr', null, ['Item', 'Needed', 'Used in', 'Fit'].map((x) => h('th', null, x))), kitList().map((k) => h('tr', null, [k.line, String(k.n), k.uses ? `${pl(k.uses, 'shot')}: ${k.on.join(', ')}` : '', k.noFit ? '' : !RT.size ? 'Not checked: scan not loaded' : k.bad ? `${k.bad} touching the scan` : 'Clear'].map((x) => h('td', null, x)))))] : null,
       s.notes.length ? [h('h2', null, 'Location notes'), h('table', null, h('tr', null, ['Department', 'Note', 'Detail'].map((x) => h('th', null, x))), [...s.notes].sort((a, b) => a.cat.localeCompare(b.cat)).map((n) => h('tr', null, h('td', null, D.catById(n.cat).name), h('td', null, h('b', null, n.title)), h('td', { style: { whiteSpace: 'pre-wrap' } }, n.text))))] : null,
-      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Measures', 'Along floor', 'Rise', 'Note'].map((x) => h('th', null, x))), s.measures.map((m) => { const r = MS.read(m); return h('tr', null, [m.name, MS.headline(r), r.kind === 'height' ? '' : fmtLen(r.level), fmtLen(Math.abs(r.rise)), r.kind === 'path' ? `${r.legs.length} legs, ${fmtLen(r.total)} in all` : r.kind === 'height' ? 'Straight up' : MS.slopeWord(r)].map((x) => h('td', null, x))); }))] : null,
+      s.measures.length ? [h('h2', null, 'Measurements'), h('table', null, h('tr', null, ['Name', 'Measures', 'Along floor', 'Rise', 'Note'].map((x) => h('th', null, x))), s.measures.map((m) => { const r = MS.read(m); return h('tr', null, [m.name, MS.headline(r), r.kind === 'height' ? '' : fmtLen(r.level), fmtLen(Math.abs(r.rise)), r.kind === 'path' ? `${r.legs.length} legs, ${fmtLen(r.total)} in all` : r.kind === 'height' ? 'Straight up' : r.kind === 'gap' ? (m.by === 'mid' ? 'Middle to middle' : 'Closest points') : MS.slopeWord(r)].map((x) => h('td', null, x))); }))] : null,
       h('p', { class: 'sub', style: { marginTop: '24px' } }, 'Heights and distances are read from the scan. Verify critical clearances on site.')));
   el.hidden = false;
 }
@@ -22714,8 +23005,9 @@ const TOUR_STEPS = [
     auto: () => { const p = U.sel && find('prop', U.sel.id); if (p) { p.p.pose = p.p.pose === 'sit' ? 'stand' : 'sit'; commit(); refresh(); } } },
   { id: 'undo', ch: 'scene', title: 'Changed your mind?', act: 'Click Undo.', why: 'Every change can be taken back, one step at a time. Redo is beside it.',
     target: () => $('#barRight button[title^="Undo"]'), prep: async () => { await tourFree(); if (!canUndo()) await tourThing(); }, base: () => edits.n, done: (b) => edits.n > b && canRedo(), auto: () => undo() },
-  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. The bar over the view also measures a height, or a path and the area inside it.',
-    target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: tourFree, base: () => S().measures.length, done: (b) => S().measures.length > b,
+  { id: 'measure', clear: true, ch: 'scene', view: () => U.tool === 'measure', dock: () => (U.tool === 'measure' ? 'bl' : null), title: 'Measure', act: 'Click Measure, then click two points in the view.', why: 'Will the crane fit? Is the door wide enough? The scan is real size. The bar over the view also measures from one object to another, a height, or a path and the area inside it.',
+    target: () => (U.tool === 'measure' ? canvas : byText('#tools .tool', /^Measure$/)), prep: async () => { await tourFree(); MD.kind = 'line'; renderMeasBar(); }, // two points: a distance, whatever was used last
+    base: () => S().measures.length, done: (b) => S().measures.length > b,
     auto: () => { const a = aheadOnFloor(2.5), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), m = { id: uid(), name: nextName(S().measures, 'Measure'), a: a.toArray(), b: a.clone().addScaledVector(r, 1.5).toArray() }; S().measures.push(m); commit(); select('measure', m.id); setTool('select'); } },
   { id: 'camera', clear: true, ch: 'shots', title: 'Your first shot', act: 'Find a view you like, then click Add a camera here.', why: 'The view you are in becomes a camera, with a real body and lens.',
     target: () => byText('#statusAct .btn', /^Add a camera here$/), prep: tourFree, base: () => S().shots.length, done: (b) => S().shots.length > b && !!U.look, auto: () => newShot() },

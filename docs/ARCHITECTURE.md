@@ -152,6 +152,7 @@ Spark 2.4.0 is not changed; its methods are wrapped. Left alone it reworks and r
 | `handout.js` | none | Draws the storyboard pages and writes the web page. It is handed finished words and pictures |
 | `gizmo.js` | three | The move, turn and scale handles, drawn at one size on the screen. It replaces three's TransformControls |
 | `measure.js` | core; three | What a measurement is, its readings, and their words and CSV. No drawing |
+| `nearest.js` | three | The closest points of two things from their real triangles, for Object to object |
 | `slices.js` | three | Large copies to and from the graphics card, a slice at a time |
 
 - **Files.** Every export calls `OUT.save(name, data, type)`. The folder handle is kept in IndexedDB beside the scan handles. The browser only asks for permission straight after a click, so long jobs call `OUT.ready()` before they start.

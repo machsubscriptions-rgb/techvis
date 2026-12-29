@@ -37,7 +37,11 @@
 
 ## Measuring (new on 29 December)
 
-- Click **Measure** (M). The bar over the view offers **Distance**, **Height** and **Path**. Point and click; the figure shows as you point.
+- Click **Measure** (M). The bar over the view offers **Distance**, **Object to object**, **Height** and **Path**. Point and click; the figure shows as you point.
+- **Object to object** is for how far two things are apart: click a person, a thing or a camera, then another one. Click them in the view, by their names, or in the list on the left. **Measure from here**, in the panel of any of them, starts it with that one.
+  - The panel then lets you choose **Closest points** (the gap between them, from their real shapes: a hand held out counts) or **Middle to middle** (a person's eyes, a camera's lens). It also lets you pick another one for From or To.
+  - It follows them both: when you move one, when somebody walks, when the camera travels. Things that meet read "Touching".
+  - Remove one of the two and it becomes an ordinary distance, where it was.
 - **Straight**, or Shift, keeps the line level or upright. Backspace takes back a point; Enter or a double-click ends a path; clicking its first point closes it and gives the area.
 - Drag an end to correct it. An end put on a camera or a person, or on their name, stays on it when they move. The area is that of the shape itself, so a wall or a window can be measured too.
 - The panel gives the distance along the floor, the rise and the slope. The buttons on the list copy them all, or hide them in the view.

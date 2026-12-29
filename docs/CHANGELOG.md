@@ -21,6 +21,7 @@ The first round of test feedback, in the same build. Projects made in 1.0.3 befo
 ### Measuring
 - **You see the measurement as you point,** before the second click.
 - **Distance, Height, or a Path** with as many points as you like; close it to get the area. Shift keeps a line straight.
+- **Object to object:** click a person, a thing or a camera, then another, for how far apart they are. Between their closest points or from middle to middle, and it follows them wherever they go. The list on the left can be clicked too, and **Measure from here** is in the panel of each.
 - **Ends can be dragged, and hold on** to a camera or a person, so the measurement follows when they move.
 - Rise, distance along the floor and slope in the panel. Copy one or all of them as text.
 

@@ -29,7 +29,7 @@ Added on 29 December, after the first test feedback:
 
 - **Export:** choose the folder and the file names, share a file to another app, 4K, one file per shot, a watermark, a storyboard, a web page for stakeholders, and a crew pack in one ZIP.
 - **Moving things:** handles that work as in Unreal Engine. Nothing snaps to the ground unless you ask.
-- **Measuring:** distance, height, or a path and its area, shown as you point.
+- **Measuring:** distance, from one object to another, height, or a path and its area, shown as you point.
 - **The Playbook** in dropdowns, with everything that only explains in Learn.
 - **Fixed:** the shot pictures on the left, the live camera figures, and hitches while moving in a big scan.
 

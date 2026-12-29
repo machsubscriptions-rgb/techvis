@@ -4,9 +4,10 @@ import { A, $, h, V3, Q4, deg, rad, clamp, commit, fmtLen } from './core.js';
 import * as D from './data.js';
 import { scene, cam, canvas, view, fx, spark, invalidate, touchSplats, RT } from './viewer.js';
 const hasScan = () => RT.size > 0;
-import { buildProp, catEntry, animatePerson } from './props.js';
+import { buildProp, catEntry, animatePerson, eyeHeight } from './props.js';
 import { createGizmo, AXIS_COLOR } from './gizmo.js';
 import * as MS from './measure.js';
+import * as NR from './nearest.js';
 import * as WK from './walks.js';
 import * as LK from './links.js';
 import * as VWX from './viewer.js';
@@ -350,7 +351,18 @@ export const getPendingA = () => pendingA;
 // Lines as thick on the screen near and far, with a dot at each point. The one selected, or being made, is orange and
 // shows its legs along the floor and up. They are placed every frame: an end can be on someone who is walking.
 MS.where.fn = (t, id) => { if (t === 'shot') { const p = shotPos.get(id); return p ? { pos: p, rotY: 0 } : null; } const pr = find('prop', id), rt = pr && propRT.get(id); return rt ? { pos: rt.group.position, rotY: deg(rt.group.rotation.y) } : null; };
-export const measuring = { pts: [], hover: null, kind: 'line', words: '' }; // the one being made (main.js)
+export const bodyOf = (t, id) => { const rt = t === 'shot' ? rigRT.get(id) : propRT.get(id); return rt ? (t === 'shot' ? rt.rig.group : rt.group) : null; };
+// The middle of one of them, for measuring: a camera's lens, a person's eyes, else the middle of the thing.
+export function middleOf(t, id) {
+  if (t === 'shot') { const p = shotPos.get(id); return p ? p.clone() : null; }
+  const pr = find('prop', id), rt = pr && propRT.get(id); if (!rt) return null; const g = rt.group, bb = g.userData.bb;
+  if (catEntry(pr.kind).isPerson) return g.position.clone().add(new THREE.Vector3(0, eyeHeight(pr.p), 0));
+  return (bb && !bb.isEmpty() ? bb.getCenter(new THREE.Vector3()) : new THREE.Vector3(0, 0.5, 0)).applyQuaternion(g.quaternion).add(g.position);
+}
+MS.shape.near = (a, b) => { const p = bodyOf(a.t, a.id), q = bodyOf(b.t, b.id); return p && q ? NR.between(p, q) : null; };
+MS.shape.mid = middleOf;
+MS.shape.name = (t, id) => (find(t, id) || {}).name || '';
+export const measuring = { pts: [], hover: null, over: null, kind: 'line', words: '' }; // the one being made (main.js); over: in Object to object, what the pointer is on
 export const measShow = { on: true };
 const measRoot = new THREE.Group(); scene.add(measRoot);
 const measBar = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), measDot = new THREE.SphereGeometry(1, 14, 10), measMats = new Map(), measPool = { bar: [], dot: [] };
@@ -381,19 +393,35 @@ function drawMeasure(pts, kind, closed, on, id, words) {
     const c = r.closed ? pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length) : r.legs.length > 1 ? pts[pts.length - 1] : mid(pts[0], pts[1]);
     lab('', c, words || (r.closed ? `${MS.fmtArea(r.area)}` : r.legs.length > 1 ? `${fmtLen(r.total)} in all` : fmtLen(r.total)), { dy: r.closed || r.legs.length < 2 ? -10 : -40, on });
   } else {
-    const [a, b] = pts; lab('', mid(a, b), words || MS.headline(r), { dy: -12, on });
-    if (on && kind === 'line' && r.level > 0.06 && Math.abs(r.rise) > 0.06) { // the way there along the floor, and the climb
+    const [a, b] = pts, c0 = mid(a, b); lab('', c0, words || MS.headline(r), { dy: Math.hypot(r.level, r.rise) / pxAt(c0) < 110 ? -36 : -12, on }); // over a short line, not on it
+    if (on && kind !== 'height' && r.level > 0.06 && Math.abs(r.rise) > 0.06) { // the way there along the floor, and the climb
       const c = new THREE.Vector3(a.y < b.y ? b.x : a.x, Math.min(a.y, b.y), a.y < b.y ? b.z : a.z), low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
       measLine(low, c, MEAS, 1.4, 0.75); measLine(c, high, 0x3b8cf5, 1.6, 0.95); lab(':l', mid(low, c), `${fmtLen(r.level)} along`, { small: true }); lab(':r', mid(c, high), `${fmtLen(Math.abs(r.rise))} up`, { small: true });
     }
   }
 }
+// Object to object: a box round the one it is measured from, and round the one under the pointer.
+const measBox = [0, 1].map(() => { const l = new THREE.LineSegments(unitBox, lineMat(MEAS_ON, 0.95)); l.renderOrder = 939; l.frustumCulled = false; l.visible = false; measRoot.add(l); return l; });
+function boxRound(l, o) {
+  const g = o && bodyOf(o.t, o.id); l.visible = !!g; if (!g) return;
+  const bb = g.userData.bb; if (bb && !bb.isEmpty()) { bb.getSize(l.scale); bb.getCenter(l.position).applyQuaternion(g.quaternion).add(g.position); l.quaternion.copy(g.quaternion); }
+  else { NR.boxOf(g, _mbb); _mbb.getSize(l.scale); _mbb.getCenter(l.position); l.quaternion.identity(); }
+  l.scale.addScalar(0.06);
+}
+const _mbb = new THREE.Box3();
+function drawGap(M) {
+  const a = M.on[0], b = M.over, pts = a && b && !MS.same(a, b) ? MS.gapPts(a, b, M.by) : null; boxRound(measBox[0], a); boxRound(measBox[1], b && !MS.same(a, b) ? b : null);
+  if (pts) { drawMeasure(pts, 'gap', false, true, 'new'); return; }
+  const o = a || b, p = o && middleOf(o.t, o.id); if (!p) return; measPoint(p, MEAS_ON, 9); measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: p, text: `${a ? 'From ' : ''}${MS.shape.name(o.t, o.id)}`, dim: true, center: true, dy: -38 });
+}
 export function updateMeasures() {
   const { S, U } = A, live = hasScan() && !cutView(), M = measuring, making = live && U.tool === 'measure' && (M.pts.length || M.hover);
   measUsed.bar = measUsed.dot = 0; measLabels.length = 0; measRoot.visible = live && (measShow.on || U.tool === 'measure') && (S.measures.length > 0 || !!making);
+  for (const l of measBox) l.visible = false;
   if (measRoot.visible) {
     for (const m of S.measures) { const on = !!U.sel && U.sel.t === 'measure' && U.sel.id === m.id; if (m.hidden && !on) continue; drawMeasure(MS.ptsOf(m), MS.kindOf(m), !!m.closed, on, m.id); }
-    if (making) { const pts = M.hover && !(M.kind === 'height' && M.pts.length) ? [...M.pts, M.hover] : M.pts; if (pts.length > 1) drawMeasure(pts, M.kind, false, true, 'new'); else { measPoint(pts[0], MEAS_ON, 9); if (M.words) measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: pts[0], text: M.words, dim: true, center: true, dy: -38 }); } }
+    if (making && M.kind === 'gap') drawGap(M);
+    else if (making) { const pts = M.hover && !(M.kind === 'height' && M.pts.length) ? [...M.pts, M.hover] : M.pts; if (pts.length > 1) drawMeasure(pts, M.kind, false, true, 'new'); else { measPoint(pts[0], MEAS_ON, 9); if (M.words) measLabels.push({ key: 'measure:new', t: 'measure', id: 'new', pos: pts[0], text: M.words, dim: true, center: true, dy: -38 }); } }
   }
   for (const k of ['bar', 'dot']) for (let i = measUsed[k]; i < measPool[k].length; i++) measPool[k][i].visible = false;
 }
